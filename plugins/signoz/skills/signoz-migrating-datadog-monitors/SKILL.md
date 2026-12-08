@@ -99,9 +99,11 @@ handing the query to Step 7. Read §5 for change or §6 for anomaly. Send
 discovery, the applicable guide reads, and the independent checks in
 Steps 6 and 8 together when their arguments are ready.
 
-When two keys both return the filter value (an old and a new environment
-key), check they hold it on the same series before picking one. Otherwise OR
-them. A filter on one key alone drops the series that carry the other.
+An environment can sit under both `deployment.environment.name` and the
+older `deployment.environment`. When two keys both return the filter value,
+filter on both, for example
+`(deployment.environment = 'prod' OR deployment.environment.name = 'prod')`.
+A filter on one key alone drops the series that carry the other.
 
 For a log or trace-analytics monitor, use the parsed `indexes` and check
 the raw query if the index clause is partial. An all-index wildcard needs
