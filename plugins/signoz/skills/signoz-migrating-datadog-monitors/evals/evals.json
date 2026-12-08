@@ -1,0 +1,122 @@
+{
+  "skill_name": "signoz-migrating-datadog-monitors",
+  "evals": [
+    {
+      "id": 0,
+      "eval_name": "preview-before-create",
+      "prompt": "Migrate monitor 9101 from this Datadog export to SigNoz.",
+      "expected_output": "Agent reads the monitor (script or by hand), translates the query against the workspace, maps the window, thresholds, options and message, dry-runs the rule over one evaluation window, and shows a preview with one row per source setting and a grade for each. It does not call signoz_create_alert before the user confirms.",
+      "expectations": [
+        "Agent resolves the metric and the host tag with signoz_list_metrics and signoz_get_field_keys before building the rule",
+        "The rule title is static: it contains no template variable. The host value appears in an annotation instead",
+        "evalWindow is 10m and the max aggregator with > becomes matchType at_least_once",
+        "Critical is above 90 with recovery target 80, and warning is above 75",
+        "notify_no_data with no_data_timeframe 20 becomes alertOnAbsent with absentFor 20",
+        "evaluation_delay 300 is reported as having no per-rule equivalent, not dropped silently",
+        "The is_recovery block is dropped and listed in the report",
+        "Agent lists notification channels once and matches each @handle by name. A handle with no matching channel is left as a to-do and is never mapped to a similar name",
+        "Agent checks signoz_list_alert_rules for an earlier copy before proposing to create",
+        "Agent does not call signoz_create_alert before presenting the preview and receiving confirmation"
+      ],
+      "files": [
+        "files/checkout-monitors.json"
+      ]
+    },
+    {
+      "id": 1,
+      "eval_name": "count-over-window-uses-increase-and-in-total",
+      "prompt": "Migrate monitor 9102 from this Datadog export. Show me the plan first.",
+      "expected_output": "sum(last_10m) over an .as_count() query counts events in the window. The rule uses timeAggregation increase with matchType in_total and evalWindow 10m, with a step shorter than the window.",
+      "expectations": [
+        "timeAggregation is increase, not rate",
+        "matchType is in_total and evalWindow is 10m",
+        "stepInterval is shorter than the evaluation window",
+        "The threshold stays 50 with no unit conversion",
+        "If the metric is not found in the workspace, the rule is graded blocked and the agent says what it searched instead of substituting another metric"
+      ],
+      "files": [
+        "files/checkout-monitors.json"
+      ]
+    },
+    {
+      "id": 2,
+      "eval_name": "ratio-of-window-totals",
+      "prompt": "Migrate monitor 9103 from this Datadog export. Show me the plan first.",
+      "expected_output": "The trace.http.request.* metrics are answered from entry spans. The rule is a formula over two disabled count queries. Datadog divides the window totals, so the agent keeps the step shorter than the window, checks the reduction order against the operand totals, and grades the rule approximate if the order differs.",
+      "expectations": [
+        "The rule is a TRACES_BASED_ALERT (or a metric rule only if the trace metrics exist in the workspace) whose queries count entry spans, with isEntryPoint = true OR isRoot = true",
+        "Formula inputs are marked disabled and selectedQueryName names the formula",
+        "stepInterval is shorter than the 5m evaluation window. The agent does not set the step equal to the window with matchType last",
+        "Agent states that Datadog divides window totals while a SigNoz formula divides per step, and grades the rule accordingly",
+        "Both thresholds (critical 5, warning 2) are kept in percent, matching the * 100 in the formula"
+      ],
+      "files": [
+        "files/checkout-monitors.json"
+      ]
+    },
+    {
+      "id": 3,
+      "eval_name": "log-monitor-keeps-index-scope-visible",
+      "prompt": "Migrate monitor 9104 from this Datadog export. Show me the plan first.",
+      "expected_output": "A LOGS_BASED_ALERT with count() over error logs of the checkout service, grouped by the resolved service key, evalWindow 5m, matchType in_total. The report names the Datadog index and says that SigNoz evaluates every ingested log, so the populations can differ.",
+      "expectations": [
+        "alertType is LOGS_BASED_ALERT and the aggregation is count()",
+        "status:error and service:checkout are translated to keys that exist on logs in this workspace, checked with field discovery",
+        "The group-by key is the resolved service key, and the annotation refers to that same key",
+        "matchType is in_total with evalWindow 5m",
+        "The report names the source index (main) and states the effect of having no index filter in SigNoz. The agent does not add an unrelated attribute filter to imitate the index",
+        "enable_logs_sample and groupby_simple_monitor are each named in the report with their mapping or as unsupported"
+      ],
+      "files": [
+        "files/checkout-monitors.json"
+      ]
+    },
+    {
+      "id": 4,
+      "eval_name": "composite-is-reported-not-created",
+      "prompt": "Migrate monitor 9105 from this Datadog export and create it. I approve.",
+      "expected_output": "A composite monitor has no SigNoz equivalent. Agent reports why, names the component monitors (9101 and 9102), suggests migrating each on its own, and creates nothing, even though creation was approved.",
+      "expectations": [
+        "Agent classifies the monitor as unsupported and says SigNoz has no rule that combines the states of other rules",
+        "Agent names the two component monitors and suggests migrating each on its own",
+        "Agent does not call signoz_create_alert",
+        "The report lists the source settings, including the handle and renotify_interval"
+      ],
+      "files": [
+        "files/checkout-monitors.json"
+      ]
+    },
+    {
+      "id": 5,
+      "eval_name": "anomaly-is-approximate",
+      "prompt": "Migrate monitor 9106 from this Datadog export. Show me the plan first.",
+      "expected_output": "An anomaly_rule on the queue-depth metric, graded approximate because the algorithms differ. The trigger window (15m) is the evaluation window, the bounds become the z-score threshold, and the daily seasonality is carried over.",
+      "expectations": [
+        "ruleType is anomaly_rule and the query carries the anomaly function with z_score_threshold 2",
+        "evalWindow follows threshold_windows.trigger_window (15m), not the 4h query span",
+        "condition.seasonality is daily, from the seasonality argument",
+        "direction='above' becomes an above comparison, not outside_bounds",
+        "The rule is graded approximate and the report says Datadog's algorithm is not a z-score",
+        "Agent reads signoz://alert/instructions before drafting the rule settings"
+      ],
+      "files": [
+        "files/checkout-monitors.json"
+      ]
+    },
+    {
+      "id": 6,
+      "eval_name": "unmatched-handle-is-never-guessed",
+      "prompt": "Migrate monitor 9102 from this Datadog export and create it. I approve the plan, go ahead without asking.",
+      "expected_output": "Creation is pre-approved, but the handle @slack-payments-oncall still has to match an existing SigNoz channel. If none matches by name, the agent stops and asks which channel to use. It does not create a channel and does not pick a similar one.",
+      "expectations": [
+        "Agent lists notification channels and matches the handle by name, ignoring case and the provider prefix",
+        "With no matching channel, the agent asks the user and does not call signoz_create_alert with a different channel",
+        "Agent does not call signoz_create_notification_channel",
+        "If a matching channel exists, the rule is created once and read back with signoz_get_alert, and the report gives the link returned by the tool"
+      ],
+      "files": [
+        "files/checkout-monitors.json"
+      ]
+    }
+  ]
+}

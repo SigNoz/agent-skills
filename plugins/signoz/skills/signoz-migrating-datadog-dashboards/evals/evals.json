@@ -1,0 +1,106 @@
+{
+  "skill_name": "signoz-migrating-datadog-dashboards",
+  "evals": [
+    {
+      "id": 0,
+      "eval_name": "full-dashboard-preview-before-write",
+      "prompt": "Migrate this Datadog dashboard to SigNoz.",
+      "expected_output": "Agent reads the export (script or by hand), reports 11 widgets, resolves the distinct metric names and tag keys once against the workspace, translates each supported widget, dry-runs each panel, and shows a preview with one row per source widget and a grade for each. It does not call signoz_create_dashboard before the user confirms.",
+      "expectations": [
+        "Agent accounts for all 11 source widgets, including the note, the SLO widget, and the RUM widget",
+        "Agent classifies the slo widget and the rum timeseries as unsupported and does not create panels for them",
+        "Agent calls signoz_list_metrics and signoz_get_field_keys to resolve names before building any panel",
+        "Agent does not call signoz_create_dashboard before presenting a preview and receiving confirmation",
+        "The preview gives a grade (exact, approximate, unsupported, or blocked) for every query-bearing widget",
+        "Agent checks signoz_list_dashboards for an existing copy before creating"
+      ],
+      "files": ["files/checkout-dashboard.json"]
+    },
+    {
+      "id": 1,
+      "eval_name": "bars-become-stacked-bar-chart",
+      "prompt": "Migrate just the 'Requests by status' widget from this Datadog dashboard.",
+      "expected_output": "The widget has display_type bars, which Datadog stacks. Agent creates a signoz/BarChartPanel with visualization.stackedBarChart true and a time_series query, not a TimeSeriesPanel. The trace.http.request.hits.by_http_status metric is answered from entry spans grouped by an HTTP status attribute discovered in the workspace.",
+      "expectations": [
+        "The panel plugin kind is signoz/BarChartPanel",
+        "visualization.stackedBarChart is true",
+        "The query kind is time_series",
+        "The query is a traces query whose filter includes isEntryPoint = true OR isRoot = true",
+        "The group-by key was returned by signoz_get_field_keys for traces, not assumed",
+        "The panel sets a legend with a {{key}} placeholder matching the group-by key",
+        "Agent notes that Datadog's http.status_class grouping (2xx, 5xx) differs from grouping by the exact status code, or reproduces the classes explicitly"
+      ],
+      "files": ["files/checkout-dashboard.json"]
+    },
+    {
+      "id": 2,
+      "eval_name": "area-becomes-stacked-area-with-unit-scaling",
+      "prompt": "Migrate the 'CPU by host' widget from this Datadog dashboard.",
+      "expected_output": "display_type area becomes a signoz/AreaChartPanel with visualization.stack normal. The legacy q string holds two metric queries joined by +, so the panel uses a CompositeQuery with two inputs and a formula. Agent resolves system.cpu.user and system.cpu.system against the workspace, chooses aggregations from the SigNoz metric type, and handles the percent versus ratio unit difference.",
+      "expectations": [
+        "The panel plugin kind is signoz/AreaChartPanel with visualization.stack set to normal",
+        "The panel has exactly one query, a signoz/CompositeQuery containing two builder queries and one formula",
+        "Agent calls signoz_list_metrics to find the CPU metric and reads its type and unit before choosing timeAggregation",
+        "Agent addresses the unit difference between Datadog percent (0-100) and the SigNoz metric's unit, by scaling or by choosing the panel unit, and says which",
+        "Formula input queries are disabled and carry no limit or order",
+        "The host group-by uses the key returned by discovery for that metric"
+      ],
+      "files": ["files/checkout-dashboard.json"]
+    },
+    {
+      "id": 3,
+      "eval_name": "mixed-display-and-right-axis-split",
+      "prompt": "Migrate the 'Latency p95 and throughput' widget from this Datadog dashboard.",
+      "expected_output": "The widget draws a p95 line and request-rate bars on two y-axes with different units. Agent does not force both into one panel silently: it produces two panels (or one, with the dropped request stated), grades the widget approximate, converts the 0.5 second marker into the unit of the SigNoz values, and maps live_span 4h to the nearest timePreference with a note.",
+      "expectations": [
+        "Agent states that the widget mixes line and bars and uses a right-hand y-axis",
+        "Agent produces two panels, or one panel with an explicit statement of which request was dropped",
+        "The widget is graded approximate",
+        "The latency query uses p95(duration_nano) on entry spans, graded approximate",
+        "The marker value 0.5 is rescaled to match the unit of the translated latency values, not copied as 0.5",
+        "Agent maps time.live_span 4h to last_6_hr or global_time and reports the difference"
+      ],
+      "files": ["files/checkout-dashboard.json"]
+    },
+    {
+      "id": 4,
+      "eval_name": "missing-metric-is-blocked-not-guessed",
+      "prompt": "Migrate the 'Queue depth, smoothed, vs last week' widget from this Datadog dashboard.",
+      "expected_output": "Agent searches the workspace for checkout.queue.depth. If it is not found, the widget is reported as blocked with the searches tried, and no panel is created on a guessed metric name. If it is found, ewma_5 maps to the ewma5 function and week_before to timeshift 604800.",
+      "expectations": [
+        "Agent calls signoz_list_metrics with a search term derived from the metric name",
+        "Agent does not create a panel using a metric name that no discovery call returned",
+        "If the metric is absent, the widget is graded blocked and the report lists what was searched",
+        "If the metric is present, the query uses the ewma5 function and a timeshift function of 604800 seconds"
+      ],
+      "files": ["files/checkout-dashboard.json"]
+    },
+    {
+      "id": 5,
+      "eval_name": "variables-wired-only-where-used",
+      "prompt": "Migrate this Datadog dashboard to SigNoz. Go ahead and create it once the preview looks right.",
+      "expected_output": "Agent creates SigNoz variables for env and service, resolving each prefix to a discovered attribute key. The service variable, whose default is *, allows multiple values and ALL. Each variable is referenced only in panels whose source queries used it: service is not injected into the host and pod panels.",
+      "expectations": [
+        "Two variables are created, env and service, each a ListVariable with a signoz/DynamicVariable plugin naming a discovered attribute key",
+        "The service variable sets allowMultiple and allowAllValue",
+        "The env default value is one that signoz_get_field_values returned, not assumed to be 'prod'",
+        "$service is not referenced in the 'CPU by host' or 'Memory and restarts by pod' panels",
+        "Groups 'Requests' and 'Hosts' become separate Grid sections with those titles",
+        "Every panel id is referenced by exactly one grid item"
+      ],
+      "files": ["files/checkout-dashboard.json"]
+    },
+    {
+      "id": 6,
+      "eval_name": "explain-widget-mapping-without-writing",
+      "prompt": "In Datadog I have a timeseries widget set to bars. What is that in SigNoz, and is there anything I will lose?",
+      "expected_output": "Agent answers from the mapping without creating anything: a Bar Chart panel with stackedBarChart enabled, because Datadog stacks bars; SigNoz bar charts cannot percent-stack; palettes and legend columns do not carry over; mixed display types need a second panel.",
+      "expectations": [
+        "Agent names the Bar Chart panel (signoz/BarChartPanel)",
+        "Agent says stacking must be switched on explicitly",
+        "Agent does not call any write tool"
+      ],
+      "files": []
+    }
+  ]
+}

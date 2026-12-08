@@ -1,0 +1,263 @@
+#!/usr/bin/env python3
+"""Print what each Datadog monitor in a JSON export means, as JSON.
+
+Usage: python3 read_datadog_monitor.py <monitor.json> [--id N]
+
+Accepts one monitor object, a list of monitors, or {"monitors": [...]}.
+For each monitor prints: id, name, type, class (metric, change, anomaly,
+logs, traces, exceptions, llm, unsupported), the window and time aggregator,
+the inner query or search, op and thresholds, the SigNoz matchType that
+the aggregator implies, every option with its SigNoz mapping status,
+notification handles, template variables, and conditional blocks.
+Includes the raw message, options, and other export fields for the report.
+Parsing is best effort: anything it could not read is listed under
+"unparsed" and must be read by hand.
+"""
+import json
+import re
+import sys
+import time
+
+OPS = {">": "above", ">=": "above_or_equal", "<": "below", "<=": "below_or_equal"}
+UNSUPPORTED_TYPES = {"service check", "event alert", "event-v2 alert", "process alert", "composite",
+                     "slo alert", "rum alert", "synthetics alert", "ci-pipelines alert", "audit alert",
+                     "cost alert", "database-monitoring alert", "network-performance alert"}
+EVENT_TYPES = {"log alert": "logs", "trace-analytics alert": "traces", "error-tracking alert": "exceptions",
+               "llm-observability alert": "llm"}
+QUOTED_STRING = r'"(?:[^"\\]|\\.)*"'
+EVENT_INDEX_RE = re.compile(
+    rf'{QUOTED_STRING}|\.index\s*\(\s*({QUOTED_STRING}(?:\s*,\s*{QUOTED_STRING})*)\s*\)|'
+    r'(?P<unparsed>\.index\s*\()'
+)
+
+
+def match_type(aggr, op):
+    up = op in (">", ">=")
+    return {"avg": "on_average", "sum": "in_total", "last": "last",
+            "max": "at_least_once" if up else "all_the_times",
+            "min": "all_the_times" if up else "at_least_once"}.get(aggr)
+
+
+def window_go(w):
+    m = re.fullmatch(r"(?:last_|current_)?(\d+)([mhdw])", w or "")
+    if not m:
+        return None
+    n, u = int(m.group(1)), m.group(2)
+    if u == "d":
+        return f"{24 * n}h"
+    if u == "w":
+        return f"{168 * n}h"
+    return f"{n}{u}"
+
+
+def split_comparison(q):
+    m = re.search(r"\s*(>=|<=|>|<)\s*(-?[\d.]+(?:e-?\d+)?)\s*$", q)
+    if not m:
+        return q, None, None
+    return q[:m.start()], m.group(1), float(m.group(2))
+
+
+def parse_query(t, q):
+    out = {"unparsed": []}
+    body, op, thr = split_comparison(q.strip())
+    out.update(op=op, threshold=thr, signoz_op=OPS.get(op))
+    if t in UNSUPPORTED_TYPES:
+        out["class"] = "unsupported"
+        if t == "composite":
+            out["components"] = re.findall(r"\d+", q)
+        if t == "service check":
+            m = re.match(r'"([^"]+)"', q)
+            out["check"] = m.group(1) if m else None
+        return out
+    if t in EVENT_TYPES:
+        out["class"] = EVENT_TYPES[t]
+        m = re.match(r'[\w-]+\("((?:[^"\\]|\\.)*)"\)', body)
+        out["search"] = m.group(1) if m else None
+        if t in ("log alert", "trace-analytics alert"):
+            out["indexes"] = []
+            for index in EVENT_INDEX_RE.finditer(body[m.end():] if m else ""):
+                if index.group("unparsed"):
+                    out["unparsed"].append("index clause: " + body)
+                elif index.group(1) is not None:
+                    try:
+                        out["indexes"].extend(json.loads("[" + index.group(1) + "]"))
+                    except ValueError:
+                        out["unparsed"].append("index clause: " + index.group(0))
+        r = re.search(r'\.rollup\("(\w+)"(?:\s*,\s*"([^"]+)")?\)', body)
+        out["rollup"] = r.group(1) if r else None
+        out["rollup_attr"] = r.group(2) if r and r.group(2) else None
+        b = re.search(r"\.by\(([^)]*)\)", body)
+        out["group_by"] = re.findall(r'"([^"]+)"', b.group(1)) if b else []
+        w = re.search(r'\.last\("([^"]+)"\)', body)
+        out["window"] = w.group(1) if w else None
+        out["evalWindow"] = window_go(w.group(1)) if w else None
+        out["new_issue_only"] = ".new()" in body
+        out["matchType"] = "in_total" if out["rollup"] in ("count", "sum") else "last (stepInterval = window)"
+        if not m or not w:
+            out["unparsed"].append(body)
+        return out
+    # metric / query alerts
+    m = re.match(r"(change|pct_change)\((\w+)\((last_\w+)\),\s*(last_\w+)\):(.*)$", body, re.S)
+    if m:
+        out.update({"class": "change", "function": m.group(1), "aggregator": m.group(2),
+                    "window": m.group(3), "evalWindow": window_go(m.group(3)),
+                    "shift": m.group(4), "shift_seconds": seconds(m.group(4)), "query": m.group(5).strip()})
+        out["matchType"] = match_type(m.group(2), op) if op else None
+        return out
+    m = re.match(r"(\w+)(?:\((p\d+)\))?\((last_\w+|current_\w+|next_\w+)\):(.*)$", body, re.S)
+    if not m:
+        out["class"] = "metric"
+        out["unparsed"].append(body)
+        return out
+    aggr, pct, window, inner = m.group(1), m.group(2), m.group(3), m.group(4).strip()
+    out.update(aggregator=aggr if not pct else f"percentile({pct})", window=window,
+               evalWindow=window_go(window), query=inner)
+    out["cumulative"] = window.startswith("current_")
+    out["matchType"] = match_type(aggr, op) if op and not pct else None
+    for fn in ("anomalies", "forecast", "outliers"):
+        if inner.startswith(fn + "("):
+            out["class"] = {"anomalies": "anomaly", "forecast": "unsupported", "outliers": "unsupported"}[fn]
+            out["function"] = fn
+            a = re.match(fn + r"\((.*)\)\s*$", inner, re.S)
+            if a:
+                parts = split_args(a.group(1))
+                out["query"] = parts[0] if parts else inner
+                out["function_args"] = parts[1:]
+            return out
+    out["class"] = "trace_metric" if re.search(r"(^|:)trace\.", inner) else "metric"
+    out["formula"] = bool(re.search(r"\}\s*[-+*/]|\)\s*[-+*/]", inner))
+    out["group_by"] = sorted(set(k.strip() for g in re.findall(r"by\s*\{([^}]*)\}", inner) for k in g.split(",")))
+    out["as_count"] = ".as_count()" in inner
+    if out["formula"] and aggr == "sum":
+        out["matchType"] = None
+        out["note"] = (
+            "Check the formula's evaluation order before choosing matchType. For a ratio of "
+            "window totals, validate the reducer against totals with steps shorter than the window."
+        )
+    elif aggr == "sum" and op:
+        out["note"] = "count over the window: timeAggregation increase per step, matchType in_total"
+    return out
+
+
+def split_args(s):
+    parts, depth, cur, quote = [], 0, "", None
+    for ch in s:
+        if quote:
+            cur += ch
+            if ch == quote:
+                quote = None
+            continue
+        if ch in "'\"":
+            quote = ch
+        elif ch in "({[":
+            depth += 1
+        elif ch in ")}]":
+            depth -= 1
+        elif ch == "," and depth == 0:
+            parts.append(cur.strip())
+            cur = ""
+            continue
+        cur += ch
+    if cur.strip():
+        parts.append(cur.strip())
+    return parts
+
+
+def seconds(w):
+    m = re.fullmatch(r"last_(\d+)([mhdw])", w or "")
+    if not m:
+        return None
+    return int(m.group(1)) * {"m": 60, "h": 3600, "d": 86400, "w": 604800}[m.group(2)]
+
+
+def read_message(msg):
+    msg = msg or ""
+    handles = sorted(set(re.findall(r"(?<![\w{])@([\w.+-]+(?:@[\w.-]+)?)", msg)))
+    blocks = sorted(set(re.findall(r"\{\{[#^](\w+)", msg)))
+    variables = sorted(set(v.strip() for v in re.findall(r"\{\{\s*([\w.@-]+)\s*\}\}", msg)))
+    return {"handles": handles, "conditional_blocks": blocks, "variables": variables}
+
+
+OPTION_MAP = {
+    "thresholds": "condition.thresholds tiers",
+    "notify_no_data": "condition.alertOnAbsent",
+    "no_data_timeframe": "condition.absentFor (minutes)",
+    "on_missing_data": "alertOnAbsent (resolve: unsupported)",
+    "require_full_window": "requireMinPoints (approximate)",
+    "evaluation_delay": "UNSUPPORTED (no evaluation delay)",
+    "new_group_delay": "notificationSettings.newGroupEvalDelay (metric rules only)",
+    "new_host_delay": "notificationSettings.newGroupEvalDelay (metric rules only)",
+    "renotify_interval": "notificationSettings.renotify.interval",
+    "renotify_statuses": "notificationSettings.renotify.alertStates",
+    "renotify_occurrences": "UNSUPPORTED",
+    "escalation_message": "UNSUPPORTED (append to description)",
+    "timeout_h": "UNSUPPORTED (no auto-resolve)",
+    "notify_by": "notificationSettings.groupBy",
+    "threshold_windows": "anomaly evalWindow",
+    "scheduling_options": "evaluation.kind cumulative (check)",
+    "include_tags": "cosmetic, none",
+    "notify_audit": "none",
+    "groupby_simple_monitor": "none",
+    "silenced": "UNSUPPORTED (planned maintenance, separate)",
+}
+
+# option values that mean "not set"
+UNSET = (None, False, {}, [], "", 0)
+
+
+def read_monitor(mon):
+    t = mon.get("type", "")
+    q = mon.get("query", "")
+    opts = mon.get("options") or {}
+    info = {"id": mon.get("id"), "name": mon.get("name"), "type": t, "raw_query": q}
+    info.update(parse_query(t, q))
+    info["thresholds"] = opts.get("thresholds")
+    set_opts = {}
+    for k, v in opts.items():
+        if v in UNSET or k == "thresholds":
+            continue
+        if k == "silenced" and not v:
+            continue
+        if k == "on_missing_data" and v == "default":
+            continue
+        set_opts[k] = {"value": v, "signoz": OPTION_MAP.get(k, "check by hand")}
+    info["options_set"] = set_opts
+    info["raw_message"] = mon.get("message")
+    info["options"] = mon.get("options")
+    info["message"] = read_message((info["raw_message"] or "") + "\n" + (opts.get("escalation_message") or ""))
+    info["tags"] = mon.get("tags", [])
+    info["priority"] = mon.get("priority")
+    info["multi_alert"] = bool(info.get("group_by")) or bool(mon.get("multi"))
+    parsed_fields = {"id", "name", "type", "query", "message", "tags", "priority", "options"}
+    info["source_fields"] = {k: v for k, v in mon.items() if k not in parsed_fields}
+    if not info["unparsed"]:
+        del info["unparsed"]
+    return info
+
+
+def main():
+    if len(sys.argv) < 2:
+        print(__doc__)
+        return 2
+    with open(sys.argv[1], encoding="utf-8") as source:
+        data = json.load(source)
+    mons = data.get("monitors", data) if isinstance(data, dict) and "monitors" in data else data
+    if isinstance(mons, dict):
+        mons = [mons]
+    if "--id" in sys.argv:
+        want = sys.argv[sys.argv.index("--id") + 1]
+        mons = [m for m in mons if str(m.get("id")) == want]
+    out = [read_monitor(m) for m in mons]
+    summary = {}
+    for o in out:
+        summary[o["class"]] = summary.get(o["class"], 0) + 1
+    print(json.dumps({
+        "source_read_at_ms": time.time_ns() // 1_000_000,
+        "monitors": out,
+        "summary_by_class": summary,
+    }, indent=1))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

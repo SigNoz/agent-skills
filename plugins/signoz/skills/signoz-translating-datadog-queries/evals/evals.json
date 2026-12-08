@@ -1,0 +1,112 @@
+{
+  "skill_name": "signoz-translating-datadog-queries",
+  "evals": [
+    {
+      "id": 0,
+      "eval_name": "trace-error-rate-from-entry-spans",
+      "prompt": "What is the SigNoz equivalent of this Datadog query?\n\nsum:trace.http.request.errors{env:prod,service:checkout}.as_count() / sum:trace.http.request.hits{env:prod,service:checkout}.as_count()",
+      "expected_output": "Agent recognises trace.* metrics, finds no such metric in the workspace, and answers from spans: two traces queries limited to entry spans (error count and total count) with a formula A / B. service resolves to service.name and env to whichever environment key and value the workspace holds. The result is graded approximate and dry-run.",
+      "expectations": [
+        "Agent uses the traces signal, not a metric named trace.http.request.*",
+        "Both queries filter on isEntryPoint = true OR isRoot = true",
+        "The error query filters has_error = true",
+        "Agent calls signoz_get_field_keys for traces to resolve the environment key rather than assuming deployment.environment.name",
+        "Agent calls signoz_get_field_values to check that the environment value exists before using 'prod'",
+        "The result is a formula over two named queries",
+        "The translation is graded approximate with a one-sentence reason",
+        "Agent runs signoz_execute_builder_query and reports whether it returned data"
+      ],
+      "files": []
+    },
+    {
+      "id": 1,
+      "eval_name": "gauge-space-and-time-aggregation",
+      "prompt": "Convert this Datadog query to SigNoz: max:system.load.1{env:prod} by {host}.rollup(max, 300)",
+      "expected_output": "Agent looks for system.load.1 under the same name first, then the OTel candidate, reads the SigNoz metric type, and maps the rollup to timeAggregation max with stepInterval 300 and the prefix to spaceAggregation max, grouped by the discovered host key.",
+      "expectations": [
+        "Agent calls signoz_list_metrics before naming a SigNoz metric",
+        "timeAggregation is max and spaceAggregation is max",
+        "stepInterval is 300",
+        "The group-by key comes from signoz_get_field_keys scoped to the resolved metric",
+        "If no load-average metric exists in the workspace, the query is graded blocked and no metric name is invented"
+      ],
+      "files": []
+    },
+    {
+      "id": 2,
+      "eval_name": "counter-as-count-uses-increase",
+      "prompt": "Translate to SigNoz: sum:orders.placed{service:checkout}.as_count()",
+      "expected_output": "For a monotonic sum in SigNoz the translation is timeAggregation increase with spaceAggregation sum. Agent reads the type from signoz_list_metrics; if the metric is stored as a gauge it says increase is not valid and grades the result approximate instead of forcing increase.",
+      "expectations": [
+        "Agent reads the SigNoz metric type before choosing aggregations",
+        "For a monotonic sum the query uses timeAggregation increase and spaceAggregation sum",
+        "Agent does not use timeAggregation rate for .as_count()",
+        "Agent does not pin temporality in the query"
+      ],
+      "files": []
+    },
+    {
+      "id": 3,
+      "eval_name": "distribution-percentile-is-approximate",
+      "prompt": "How do I write p99:checkout.payment.latency{env:prod} by {region} in SigNoz?",
+      "expected_output": "Agent maps a distribution percentile to spaceAggregation p99 on the .bucket histogram with empty timeAggregation, grouped by the resolved region key, and grades it approximate because Datadog uses a sketch and SigNoz interpolates buckets.",
+      "expectations": [
+        "The query targets a metric ending in .bucket returned by signoz_list_metrics",
+        "spaceAggregation is p99 and timeAggregation is empty",
+        "The translation is graded approximate and the reason mentions sketch versus bucket percentiles",
+        "region is resolved through discovery, with cloud.region treated as a candidate only"
+      ],
+      "files": []
+    },
+    {
+      "id": 4,
+      "eval_name": "negation-keeps-untagged-series",
+      "prompt": "Translate: avg:system.mem.used{!env:staging,host:web-*} by {host}",
+      "expected_output": "Negation becomes != without an EXISTS guard, because Datadog's !tag:value also matches series without the tag. The wildcard becomes LIKE 'web-%'. system.mem.used maps to the memory usage metric with a state filter if the OTel metric is what the workspace holds.",
+      "expectations": [
+        "The filter uses != for the environment key and does not add an EXISTS condition on it",
+        "The host wildcard is translated to LIKE 'web-%' on the resolved host key",
+        "If the resolved metric is system.memory.usage, the filter includes state = 'used'",
+        "Every key in the filter was returned by signoz_get_field_keys for the resolved metric"
+      ],
+      "files": []
+    },
+    {
+      "id": 5,
+      "eval_name": "log-search-to-filter-expression",
+      "prompt": "Convert this Datadog log query to SigNoz, count grouped by path, top 10:\n\nservice:web status:error @http.status_code:[500 TO 599] \"connection reset\" -@user.id:bot*",
+      "expected_output": "Agent builds one logs query: resolved service key, severity_text matched to a discovered value, a numeric BETWEEN on the resolved status code attribute, body CONTAINS for the phrase, and NOT LIKE for the excluded prefix, with count() grouped by the resolved path attribute, limit 10, ordered by count() desc.",
+      "expectations": [
+        "The phrase is translated to body CONTAINS 'connection reset'",
+        "status:error is translated to severity_text using a value returned by signoz_get_field_values",
+        "The range is translated to BETWEEN 500 AND 599 or an equivalent pair of comparisons",
+        "The aggregation is count() with limit 10 ordered by count() desc",
+        "Agent discovers log field keys before using any attribute name"
+      ],
+      "files": []
+    },
+    {
+      "id": 6,
+      "eval_name": "unsupported-function-is-reported",
+      "prompt": "Translate: forecast(avg:system.disk.in_use{host:db-1}, 'linear', 1)",
+      "expected_output": "forecast() has no SigNoz equivalent. Agent translates the base query, says the forecast is not reproduced, and grades the result approximate (base series only) or unsupported. It does not silently drop the function.",
+      "expectations": [
+        "Agent states that forecast() is not supported in SigNoz",
+        "The grade is approximate or unsupported, never exact",
+        "Agent does not invent a SigNoz function named forecast"
+      ],
+      "files": []
+    },
+    {
+      "id": 7,
+      "eval_name": "unsupported-data-source-stops",
+      "prompt": "Translate this Datadog RUM query: @type:view @application.id:abc, p75 of @view.loading_time",
+      "expected_output": "RUM is not a SigNoz signal. Agent reports unsupported and does not fabricate a logs or traces query.",
+      "expectations": [
+        "The result is graded unsupported",
+        "Agent does not call signoz_execute_builder_query with an invented query"
+      ],
+      "files": []
+    }
+  ]
+}
