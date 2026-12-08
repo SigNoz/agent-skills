@@ -99,7 +99,14 @@ def parse_query(t, q):
         out["window"] = w.group(1) if w else None
         out["evalWindow"] = window_go(w.group(1)) if w else None
         out["new_issue_only"] = ".new()" in body
-        out["matchType"] = "in_total" if out["rollup"] in ("count", "sum") else "last (stepInterval = window)"
+        if out["rollup"] in ("count", "sum"):
+            out["matchType"] = "in_total"
+        else:
+            out["matchType"] = None
+            out["note"] = (
+                "Not a count or a sum over the window. Choose the reducer for this statistic and keep "
+                "the step shorter than the window, as the mapping reference describes for other rollups."
+            )
         if not m or not w:
             out["unparsed"].append(body)
         return out
@@ -260,7 +267,7 @@ def main():
     if isinstance(mons, dict):
         mons = [mons]
     # A monitor always has a type and a query. Anything else is some other file.
-    if not isinstance(mons, list) or not mons or not all(
+    if not isinstance(mons, list) or not all(
         isinstance(m, dict) and "type" in m and "query" in m for m in mons
     ):
         return fail("not a Datadog monitor export (expected a monitor, a list of monitors, "

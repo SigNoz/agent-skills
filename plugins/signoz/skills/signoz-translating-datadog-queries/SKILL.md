@@ -94,7 +94,9 @@ Check the working directory's `mapping/datadog-signoz-mapping.json` once
 per migration. Check that exact path alongside tool loading or other
 independent reads, and reuse the caller's result, including an absent
 file. Use applicable `confirmed` and `decided-by-user` entries without
-searching again, and skip names marked `missing`. Record new resolutions
+searching again. Search once more for a name marked `missing` at the start of
+each migration, because the data may have arrived since, and reuse that
+result for the rest of the run. Record new resolutions
 with evidence in the mapping when writes are in scope (see
 [`references/workspace-mapping.md`](references/workspace-mapping.md)).
 For preview-only requests, keep them in the report.
@@ -323,9 +325,14 @@ does not prove the numbers match.
 
 ### Step 7: Report
 
-Return one record per query. Callers rely on this shape:
+Return one record per query, in this order: the outcome first (the grade and
+what the dry run returned, with the next action when one is needed), then the
+source query, the translation, the names and the query object. Callers rely on
+these fields:
 
 ```
+Grade:     approximate: answered from spans, so it follows span sampling.
+Dry run:   returns data, last 30 minutes.
 Datadog:   sum:trace.http.request.errors{env:prod,service:checkout}.as_count()
            / sum:trace.http.request.hits{env:prod,service:checkout}.as_count()
 Signal:    traces (entry spans)
@@ -337,8 +344,6 @@ SigNoz:    A = count() where has_error = true AND <scope>
 Names:     trace.http.request.* → spans (metric not stored in the workspace)
            service → service.name (resource, traces)
            env → deployment.environment (resource, traces; value 'prod' present)
-Grade:     approximate: answered from spans, so it follows span sampling.
-Dry run:   returns data, last 30 minutes.
 Query:     <the exact query object passed to signoz_execute_builder_query>
 ```
 

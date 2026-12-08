@@ -80,5 +80,6 @@ Fields:
 | `status` | `confirmed`, `ambiguous` (several candidates; list them in `also`), `missing` (searched, not found), `stale`, `decided-by-user` |
 | `evidence` | The tool call and what it returned, in one line |
 
-`missing` entries matter: they stop the next query from searching again, and
-they feed the migration report.
+`missing` entries matter: they stop later queries in the same migration from
+searching again, and they feed the migration report. At the start of the next
+migration, search for each one once more and update the entry.

@@ -69,7 +69,7 @@ For a local file, run the reader by itself using the installed script path:
 python3 -I scripts/read_datadog_dashboard.py <dashboard.json>
 ```
 
-The script needs only Python 3 and its standard library.
+The script needs only Python 3.7 or later and its standard library.
 
 Use its widget inventory, group ids, queries, display settings, template
 variables, and dashboard-wide summary. Open the original for fields the
