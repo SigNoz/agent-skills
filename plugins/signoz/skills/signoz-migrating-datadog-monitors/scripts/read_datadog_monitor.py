@@ -12,6 +12,8 @@ notification handles, template variables, and conditional blocks.
 Includes the raw message, options, and other export fields for the report.
 Parsing is best effort: anything it could not read is listed under
 "unparsed" and must be read by hand.
+
+Standard library only.
 """
 import json
 import re
@@ -240,18 +242,38 @@ def read_monitor(mon):
     return info
 
 
+def fail(message):
+    print(f"error: {message}", file=sys.stderr)
+    return 2
+
+
 def main():
     if len(sys.argv) < 2:
         print(__doc__)
         return 2
-    with open(sys.argv[1], encoding="utf-8") as source:
-        data = json.load(source)
+    try:
+        with open(sys.argv[1], encoding="utf-8") as source:
+            data = json.load(source)
+    except (OSError, ValueError) as exc:
+        return fail(f"could not read monitor JSON: {exc}")
     mons = data.get("monitors", data) if isinstance(data, dict) and "monitors" in data else data
     if isinstance(mons, dict):
         mons = [mons]
+    # A monitor always has a type and a query. Anything else is some other file.
+    if not isinstance(mons, list) or not mons or not all(
+        isinstance(m, dict) and "type" in m and "query" in m for m in mons
+    ):
+        return fail("not a Datadog monitor export (expected a monitor, a list of monitors, "
+                    'or {"monitors": [...]}, each with "type" and "query")')
     if "--id" in sys.argv:
-        want = sys.argv[sys.argv.index("--id") + 1]
+        position = sys.argv.index("--id") + 1
+        if position >= len(sys.argv):
+            return fail("--id needs a monitor id")
+        want = sys.argv[position]
+        ids = [str(m.get("id")) for m in mons]
         mons = [m for m in mons if str(m.get("id")) == want]
+        if not mons:
+            return fail(f"no monitor with id {want}. Ids in this file: {', '.join(ids)}")
     out = [read_monitor(m) for m in mons]
     summary = {}
     for o in out:

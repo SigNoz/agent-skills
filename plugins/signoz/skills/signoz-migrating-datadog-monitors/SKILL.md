@@ -69,6 +69,8 @@ the path to the installed skill's script:
 python3 -I scripts/read_datadog_monitor.py <monitor.json> [--id N]
 ```
 
+The script needs only Python 3 and its standard library.
+
 It prints the parsed query, the raw message and escalation text, the
 original options including inactive values, and the other source fields.
 Use that output for the audit. Open the source for fields missing from the
