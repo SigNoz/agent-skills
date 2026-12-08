@@ -141,7 +141,7 @@ step by step and then reduces. Datadog's absolute-change variants
 | Datadog | SigNoz |
 |---|---|
 | inner query | the translated query with `functions: [{name: "anomaly", args: [{name: "z_score_threshold", value: <bounds>}]}]` |
-| `bounds` (2, 3...) | tier `target` = bounds, `op: "outside_bounds"` (or `above` / `below` with a signed target when `alert_direction` is `above` / `below`) |
+| `bounds` (2, 3...) | tier `target` = bounds, `op: "outside_bounds"` (or `above` / `below` with a signed target when `direction` is `above` / `below`) |
 | `'basic'` / `'agile'` / `'robust'`, `seasonality='daily'`, `'weekly'` | `condition.seasonality`: `hourly` for basic, `daily` / `weekly` from the argument or the algorithm default (agile and robust default to weekly) |
 | `threshold_windows.trigger_window` | `evaluation.spec.evalWindow` |
 | `>= 1` / `>= 0.5` (fraction of the window that must be anomalous) | `matchType: "all_the_times"` for 1, `at_least_once` for small fractions; anything else approximate |

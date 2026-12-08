@@ -256,6 +256,11 @@ but SQL can, offer a `clickhouse_sql` query and label it `SQL fallback`. Grade
 it at most `approximate`. A SQL panel does not follow dashboard variables
 unless you template them, and it bypasses the builder's metric-type handling.
 The Query Builder translation itself stays `unsupported`. Report both.
+Before writing the SQL, read `signoz://dashboard/clickhouse-schema-for-metrics`,
+`signoz://dashboard/clickhouse-schema-for-traces` or
+`signoz://dashboard/clickhouse-schema-for-logs` for the signal, and the
+matching `signoz://dashboard/clickhouse-<signal>-example`. If the client
+cannot read resources, follow `signoz-writing-clickhouse-queries`.
 
 Always `approximate`, never `exact`:
 
@@ -362,4 +367,3 @@ each fact once next to the executed query object.
 - [`references/datadog-query-syntax.md`](references/datadog-query-syntax.md): Datadog metric, log, and span query grammar, filters, and functions.
 - [`references/name-mapping.md`](references/name-mapping.md): Datadog tags, reserved attributes, and metric names → OpenTelemetry candidates.
 - [`references/workspace-mapping.md`](references/workspace-mapping.md): the per-workspace mapping memory file: format, when to read and write it.
-- [`references/clickhouse-schema.md`](references/clickhouse-schema.md): the ClickHouse tables behind each signal, for SQL fallbacks and for checking why a translation differs.

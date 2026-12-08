@@ -296,7 +296,8 @@ window), and adjusting the result (`signoz-modifying-dashboards`).
 
 - **One row per source widget, always.** Unsupported and blocked widgets are
   reported, never silently skipped.
-- **No write before the preview is accepted.**
+- **No write before the preview is accepted,** unless the caller authorised
+  creation in advance (Step 7).
 - **No panel without a dry run.** Report a panel as unvalidated if the dry
   run could not run, and save it only if the user accepts that.
 - **No guessed names.** A panel built on an unconfirmed metric or key is a

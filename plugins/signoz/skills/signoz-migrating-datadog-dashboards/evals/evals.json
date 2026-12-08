@@ -14,7 +14,9 @@
         "The preview gives a grade (exact, approximate, unsupported, or blocked) for every query-bearing widget",
         "Agent checks signoz_list_dashboards for an existing copy before creating"
       ],
-      "files": ["files/checkout-dashboard.json"]
+      "files": [
+        "evals/files/checkout-dashboard.json"
+      ]
     },
     {
       "id": 1,
@@ -30,7 +32,9 @@
         "The panel sets a legend with a {{key}} placeholder matching the group-by key",
         "Agent notes that Datadog's http.status_class grouping (2xx, 5xx) differs from grouping by the exact status code, or reproduces the classes explicitly"
       ],
-      "files": ["files/checkout-dashboard.json"]
+      "files": [
+        "evals/files/checkout-dashboard.json"
+      ]
     },
     {
       "id": 2,
@@ -45,7 +49,9 @@
         "Formula input queries are disabled and carry no limit or order",
         "The host group-by uses the key returned by discovery for that metric"
       ],
-      "files": ["files/checkout-dashboard.json"]
+      "files": [
+        "evals/files/checkout-dashboard.json"
+      ]
     },
     {
       "id": 3,
@@ -60,7 +66,9 @@
         "The marker value 0.5 is rescaled to match the unit of the translated latency values, not copied as 0.5",
         "Agent maps time.live_span 4h to last_6_hr or global_time and reports the difference"
       ],
-      "files": ["files/checkout-dashboard.json"]
+      "files": [
+        "evals/files/checkout-dashboard.json"
+      ]
     },
     {
       "id": 4,
@@ -73,7 +81,9 @@
         "If the metric is absent, the widget is graded blocked and the report lists what was searched",
         "If the metric is present, the query uses the ewma5 function and a timeshift function of 604800 seconds"
       ],
-      "files": ["files/checkout-dashboard.json"]
+      "files": [
+        "evals/files/checkout-dashboard.json"
+      ]
     },
     {
       "id": 5,
@@ -88,7 +98,9 @@
         "Groups 'Requests' and 'Hosts' become separate Grid sections with those titles",
         "Every panel id is referenced by exactly one grid item"
       ],
-      "files": ["files/checkout-dashboard.json"]
+      "files": [
+        "evals/files/checkout-dashboard.json"
+      ]
     },
     {
       "id": 6,

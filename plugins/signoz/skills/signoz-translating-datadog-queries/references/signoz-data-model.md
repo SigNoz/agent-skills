@@ -9,6 +9,7 @@
 - [Logs](#logs)
 - [Filter expression syntax (all signals)](#filter-expression-syntax-all-signals)
 - [Request types](#request-types)
+- [What storage changes in a translation](#what-storage-changes-in-a-translation)
 
 This file explains the differences that change how a query is written. It is
 not the schema. The schema lives in the SigNoz MCP resources, which track the
@@ -113,3 +114,20 @@ Negative operators also match records where the field is missing.
 | `scalar` (query value, top list, table, pie) | `scalar`, with `reduceTo` on each metric query |
 | `event_list` (log or span stream) | `raw` |
 | heatmap widget | `heatmap` |
+
+## What storage changes in a translation
+
+1. **Percentiles.** Only a classic histogram (`X.bucket`) or a summary
+   (quantile series) gives percentiles in SigNoz. A `X.bucket` p95 is
+   interpolated from bucket bounds, so grade it approximate. An exponential
+   histogram has no percentiles in SigNoz: grade `unsupported`, say why, and offer
+   `X.sum / X.count` for the average.
+2. **Entry-span scope.** `trace.*` metrics come from entry spans only. Without
+   `isEntryPoint = true OR isRoot = true`, SigNoz counts every span.
+3. **Long windows read rollups.** Small differences over 30 days are expected.
+   Do not fail a check on them alone.
+4. **Dropped labels.** A label dropped by a reduction rule is not in the series.
+   Report the panel as blocked for that `by {}`. Do not drop the group-by
+   silently.
+5. **Exceptions.** Datadog error-tracking queries go to the Exceptions data
+   (`signoz_error_index_v2`), not to span `status_code` alone.

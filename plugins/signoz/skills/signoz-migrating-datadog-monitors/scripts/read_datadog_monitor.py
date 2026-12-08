@@ -73,6 +73,11 @@ def parse_query(t, q):
         out["class"] = EVENT_TYPES[t]
         m = re.match(r'[\w-]+\("((?:[^"\\]|\\.)*)"\)', body)
         out["search"] = m.group(1) if m else None
+        if m and "\\" in m.group(1):
+            try:
+                out["search"] = json.loads('"' + m.group(1) + '"')
+            except ValueError:
+                out["unparsed"].append("search escaping: " + m.group(1))
         if t in ("log alert", "trace-analytics alert"):
             out["indexes"] = []
             for index in EVENT_INDEX_RE.finditer(body[m.end():] if m else ""):

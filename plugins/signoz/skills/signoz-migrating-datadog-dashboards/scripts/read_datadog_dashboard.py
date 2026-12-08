@@ -79,7 +79,7 @@ def scope_tag_keys(scope):
     # `key IN (a,b)` and `key NOT IN (a,b)`
     for m in re.finditer(r"([A-Za-z_][\w.\-/]*)\s+(?:NOT\s+)?IN\s*\(", scope, re.I):
         keys.append(m.group(1))
-    cleaned = re.sub(r"\([^)]*\)", "", scope)
+    cleaned = re.sub(r"[()]", " ", scope)  # keep the terms of a Boolean group; an IN list has no colon and is skipped below
     for part in re.split(r",|\bAND\b|\bOR\b", cleaned, flags=re.I):
         part = re.sub(r"^\s*(?:NOT\s+|!)", "", part.strip(), flags=re.I)
         if not part or part.startswith("$") or ":" not in part:
@@ -144,6 +144,7 @@ def event_query(source, body, name=None):
     """Normalise a logs/spans style query (current or legacy shape)."""
     search = (body.get("search") or {}).get("query", "")
     compute = body.get("compute") or body.get("multi_compute") or {}
+    computes = compute if isinstance(compute, list) else []
     if isinstance(compute, list):
         compute = compute[0] if compute else {}
     group_by = []
@@ -173,7 +174,9 @@ def event_query(source, body, name=None):
         "group_by": group_by,
         "indexes": body.get("indexes") or ([body["index"]] if body.get("index") else []),
         "template_variables": template_vars(search),
-        "parse": "full",
+        # Only the first aggregation is normalised above. With several, read the request by hand.
+        "parse": "partial" if len(computes) > 1 else "full",
+        **({"computes": computes} if len(computes) > 1 else {}),
     }
 
 

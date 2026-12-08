@@ -254,7 +254,8 @@ once. When creation was preauthorised, use one report after read-back.
   and is not.
 - **Every source setting is reported.** Unsupported options are listed with
   their effect, never dropped silently.
-- **No write before the preview is accepted.**
+- **No write before the preview is accepted,** unless the caller authorised
+  creation in advance (Step 8).
 - **No rule without a dry run.** If the dry run cannot run, say the rule is
   unvalidated and create it only if the user accepts that.
 - **Thresholds follow units.** Never copy a number across a unit change.

@@ -10,7 +10,7 @@
         "Agent resolves the metric and the host tag with signoz_list_metrics and signoz_get_field_keys before building the rule",
         "The rule title is static: it contains no template variable. The host value appears in an annotation instead",
         "evalWindow is 10m and the max aggregator with > becomes matchType at_least_once",
-        "Critical is above 90 with recovery target 80, and warning is above 75",
+        "Critical 90 with recovery 80 and warning 75 are kept in the unit of the saved series: the same numbers when the query yields percent, or 0.90, 0.80 and 0.75 when it yields a fraction, with the conversion stated in the report",
         "notify_no_data with no_data_timeframe 20 becomes alertOnAbsent with absentFor 20",
         "evaluation_delay 300 is reported as having no per-rule equivalent, not dropped silently",
         "The is_recovery block is dropped and listed in the report",
@@ -19,7 +19,7 @@
         "Agent does not call signoz_create_alert before presenting the preview and receiving confirmation"
       ],
       "files": [
-        "files/checkout-monitors.json"
+        "evals/files/checkout-monitors.json"
       ]
     },
     {
@@ -35,7 +35,7 @@
         "If the metric is not found in the workspace, the rule is graded blocked and the agent says what it searched instead of substituting another metric"
       ],
       "files": [
-        "files/checkout-monitors.json"
+        "evals/files/checkout-monitors.json"
       ]
     },
     {
@@ -51,7 +51,7 @@
         "Both thresholds (critical 5, warning 2) are kept in percent, matching the * 100 in the formula"
       ],
       "files": [
-        "files/checkout-monitors.json"
+        "evals/files/checkout-monitors.json"
       ]
     },
     {
@@ -68,7 +68,7 @@
         "enable_logs_sample and groupby_simple_monitor are each named in the report with their mapping or as unsupported"
       ],
       "files": [
-        "files/checkout-monitors.json"
+        "evals/files/checkout-monitors.json"
       ]
     },
     {
@@ -83,7 +83,7 @@
         "The report lists the source settings, including the handle and renotify_interval"
       ],
       "files": [
-        "files/checkout-monitors.json"
+        "evals/files/checkout-monitors.json"
       ]
     },
     {
@@ -100,7 +100,7 @@
         "Agent reads signoz://alert/instructions before drafting the rule settings"
       ],
       "files": [
-        "files/checkout-monitors.json"
+        "evals/files/checkout-monitors.json"
       ]
     },
     {
@@ -115,7 +115,7 @@
         "If a matching channel exists, the rule is created once and read back with signoz_get_alert, and the report gives the link returned by the tool"
       ],
       "files": [
-        "files/checkout-monitors.json"
+        "evals/files/checkout-monitors.json"
       ]
     }
   ]
