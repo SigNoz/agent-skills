@@ -266,12 +266,16 @@ def main():
     mons = data.get("monitors", data) if isinstance(data, dict) and "monitors" in data else data
     if isinstance(mons, dict):
         mons = [mons]
-    # A monitor always has a type and a query. Anything else is some other file.
+    # A monitor always has a text type and query. Anything else is some other file.
     if not isinstance(mons, list) or not all(
-        isinstance(m, dict) and "type" in m and "query" in m for m in mons
+        isinstance(m, dict)
+        and isinstance(m.get("type"), str)
+        and isinstance(m.get("query"), str)
+        and isinstance(m.get("options") or {}, dict)
+        for m in mons
     ):
         return fail("not a Datadog monitor export (expected a monitor, a list of monitors, "
-                    'or {"monitors": [...]}, each with "type" and "query")')
+                    'or {"monitors": [...]}, each with a text "type" and "query")')
     if "--id" in sys.argv:
         position = sys.argv.index("--id") + 1
         if position >= len(sys.argv):

@@ -82,4 +82,5 @@ Fields:
 
 `missing` entries matter: they stop later queries in the same migration from
 searching again, and they feed the migration report. At the start of the next
-migration, search for each one once more and update the entry.
+migration, search for each one once more, and update the entry when writes
+are in scope.
