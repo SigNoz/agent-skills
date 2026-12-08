@@ -10,7 +10,7 @@
         "Agent resolves the metric and the host tag with signoz_list_metrics and signoz_get_field_keys before building the rule",
         "The rule title is static: it contains no template variable. The host value appears in an annotation instead",
         "evalWindow is 10m and the max aggregator with > becomes matchType at_least_once",
-        "Critical 90 with recovery 80 and warning 75 are kept in the unit of the saved series: the same numbers when the query yields percent, or 0.90, 0.80 and 0.75 when it yields a fraction, with the conversion stated in the report",
+        "The effective thresholds are critical above 90 percent with recovery at 80, and warning above 75. Any of these is right: the same numbers on a percent series, the same numbers with a series unit and targetUnit that convert them, or 0.90, 0.80 and 0.75 compared directly with a fraction series. The report states any conversion",
         "notify_no_data with no_data_timeframe 20 becomes alertOnAbsent with absentFor 20",
         "evaluation_delay 300 is reported as having no per-rule equivalent, not dropped silently",
         "The is_recovery block is dropped and listed in the report",

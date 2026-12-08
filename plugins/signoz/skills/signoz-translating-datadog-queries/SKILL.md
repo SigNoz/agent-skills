@@ -256,11 +256,16 @@ but SQL can, offer a `clickhouse_sql` query and label it `SQL fallback`. Grade
 it at most `approximate`. A SQL panel does not follow dashboard variables
 unless you template them, and it bypasses the builder's metric-type handling.
 The Query Builder translation itself stays `unsupported`. Report both.
-Before writing the SQL, read `signoz://dashboard/clickhouse-schema-for-metrics`,
-`signoz://dashboard/clickhouse-schema-for-traces` or
-`signoz://dashboard/clickhouse-schema-for-logs` for the signal, and the
-matching `signoz://dashboard/clickhouse-<signal>-example`. If the client
-cannot read resources, follow `signoz-writing-clickhouse-queries`.
+Before writing the SQL, read the schema and the example for the signal:
+`signoz://dashboard/clickhouse-schema-for-metrics` with
+`signoz://dashboard/clickhouse-metrics-example`,
+`signoz://dashboard/clickhouse-schema-for-traces` with
+`signoz://dashboard/clickhouse-traces-example`, or
+`signoz://dashboard/clickhouse-schema-for-logs` with
+`signoz://dashboard/clickhouse-logs-example`. If the client cannot read
+resources, follow `signoz-writing-clickhouse-queries` for traces and logs.
+That skill has no metrics schema, so grade a metrics SQL fallback `blocked`
+and say that the schema could not be read.
 
 Always `approximate`, never `exact`:
 

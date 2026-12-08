@@ -79,7 +79,8 @@ def scope_tag_keys(scope):
     # `key IN (a,b)` and `key NOT IN (a,b)`
     for m in re.finditer(r"([A-Za-z_][\w.\-/]*)\s+(?:NOT\s+)?IN\s*\(", scope, re.I):
         keys.append(m.group(1))
-    cleaned = re.sub(r"[()]", " ", scope)  # keep the terms of a Boolean group; an IN list has no colon and is skipped below
+    cleaned = re.sub(r"\b(?:NOT\s+)?IN\s*\([^)]*\)", " ", scope, flags=re.I)  # IN value lists hold no keys
+    cleaned = re.sub(r"[()]", " ", cleaned)  # keep the terms of a Boolean group
     for part in re.split(r",|\bAND\b|\bOR\b", cleaned, flags=re.I):
         part = re.sub(r"^\s*(?:NOT\s+|!)", "", part.strip(), flags=re.I)
         if not part or part.startswith("$") or ":" not in part:
