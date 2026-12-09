@@ -36,6 +36,9 @@ EVENT_INDEX_RE = re.compile(
 )
 
 
+NO_MATCH_TYPE = "{aggr} with {op} has no matchType: no reduction of the points gives the same decision. Report it."
+
+
 def match_type(aggr, op):
     if op in ("==", "!=") and aggr in ("max", "min"):
         return None  # the max and min rules below hold only for an ordered comparison
@@ -136,7 +139,9 @@ def parse_query(t, q):
                     "window": m.group(3), "evalWindow": window_go(m.group(3)),
                     "shift": m.group(4), "shift_seconds": seconds(m.group(4)), "query": m.group(5).strip()})
         out["matchType"] = match_type(m.group(2), op) if op else None
-        out["group_by"] = sorted(set(k.strip() for g in re.findall(r"by\s*\{([^}]*)\}", m.group(5)) for k in g.split(",")))
+        if op in ("==", "!=") and m.group(2) in ("max", "min"):
+            out["note"] = NO_MATCH_TYPE.format(aggr=m.group(2), op=op)
+        out["group_by"] = sorted(set(k.strip() for g in re.findall(r"\}\s*by\s*\{([^}]*)\}", m.group(5)) for k in g.split(",")))
         return out
     m = re.match(r"(\w+)(?:\((p\d+)\))?\((last_\w+|current_\w+|next_\w+)\):(.*)$", body, re.S)
     if not m:
@@ -149,7 +154,7 @@ def parse_query(t, q):
     out["cumulative"] = window.startswith("current_")
     out["matchType"] = match_type(aggr, op) if op and not pct else None
     if op in ("==", "!=") and aggr in ("max", "min"):
-        out["note"] = f"{aggr} with {op} has no matchType: no reduction of the points gives the same decision. Report it."
+        out["note"] = NO_MATCH_TYPE.format(aggr=aggr, op=op)
     for fn in ("anomalies", "forecast", "outliers"):
         if inner.startswith(fn + "("):
             out["class"] = {"anomalies": "anomaly", "forecast": "unsupported", "outliers": "unsupported"}[fn]
@@ -162,7 +167,7 @@ def parse_query(t, q):
             return out
     out["class"] = "trace_metric" if re.search(r"(^|:)trace\.", inner) else "metric"
     out["formula"] = bool(re.search(r"\}\s*[-+*/]|\)\s*[-+*/]", inner))
-    out["group_by"] = sorted(set(k.strip() for g in re.findall(r"by\s*\{([^}]*)\}", inner) for k in g.split(",")))
+    out["group_by"] = sorted(set(k.strip() for g in re.findall(r"\}\s*by\s*\{([^}]*)\}", inner) for k in g.split(",")))
     out["as_count"] = ".as_count()" in inner
     if out["formula"] and aggr == "sum":
         out["matchType"] = None
@@ -268,10 +273,12 @@ def read_monitor(mon):
     info["priority"] = mon.get("priority")
     if info.get("formula") is True and "formula_text" in info:
         # A formula monitor keeps the index and group-by of each named query in options.variables.
-        named = [v for v in opts.get("variables") or [] if isinstance(v, dict)]
-        groups = [g for v in named for g in v.get("group_by") or [] if isinstance(g, dict)]
+        def items(value):
+            return value if isinstance(value, list) else []
+        named = [v for v in items(opts.get("variables")) if isinstance(v, dict)]
+        groups = [g for v in named for g in items(v.get("group_by")) if isinstance(g, dict)]
         info["group_by"] = sorted({g["facet"] for g in groups if isinstance(g.get("facet"), str)})
-        info["indexes"] = sorted({i for v in named for i in v.get("indexes") or [] if isinstance(i, str)})
+        info["indexes"] = sorted({i for v in named for i in items(v.get("indexes")) if isinstance(i, str)})
     info["multi_alert"] = bool(info.get("group_by")) or bool(mon.get("multi"))
     parsed_fields = {"id", "name", "type", "query", "message", "tags", "priority", "options"}
     info["source_fields"] = {k: v for k, v in mon.items() if k not in parsed_fields}

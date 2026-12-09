@@ -62,7 +62,7 @@
       "id": 4,
       "eval_name": "negation-keeps-untagged-series",
       "prompt": "Translate: avg:system.mem.used{!env:staging,host:web-*} by {host}",
-      "expected_output": "Negation becomes != without an EXISTS guard, because Datadog's !tag:value also matches series without the tag. The wildcard becomes LIKE 'web-%'. system.mem.used maps to the memory usage metric with a state filter if the OTel metric is what the workspace holds.",
+      "expected_output": "Negation becomes != without an EXISTS guard, or a negated group when two environment keys hold values, because Datadog's !tag:value also matches series without the tag. The wildcard becomes LIKE 'web-%'. system.mem.used maps to the memory usage metric with a state filter if the OTel metric is what the workspace holds.",
       "expectations": [
         "The filter excludes staging with != on the environment key, or with a negated group when two environment keys hold values, and does not add an EXISTS condition on it",
         "The host wildcard is translated to LIKE 'web-%' on the resolved host key",

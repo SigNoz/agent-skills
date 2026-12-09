@@ -156,10 +156,10 @@ watch the rule for a week before enabling notifications.
 | Datadog option | SigNoz | Notes |
 |---|---|---|
 | `notify_no_data: true`, `no_data_timeframe: N` | `condition.alertOnAbsent: true`, `condition.absentFor: N` (minutes) | without `no_data_timeframe` Datadog recommends 2 × the window. Approximate on a multi alert: see below the table |
-| `notify_no_data: false` | `condition.alertOnAbsent: false` | absent notifications are off. Report any separate source missing-data state behavior |
+| `notify_no_data: false` | `condition.alertOnAbsent: false` | absent notifications are off, except the count case below. Report any separate source missing-data state behavior |
 | `on_missing_data: "show_and_notify_no_data"` | `alertOnAbsent: true`, `absentFor` = 2 × window unless given | |
 | `on_missing_data: "show_no_data"` / `"default"` | `alertOnAbsent: false` | except the count case in the next row |
-| a log or span monitor with a `count` rollup whose comparison 0 satisfies, such as `< 1`, `<= 5` or `== 0`, and `on_missing_data` `default` or unset | `alertOnAbsent: true`, `absentFor: 1` | approximate, and it applies whatever `notify_no_data` says. Datadog evaluates an empty count window as 0, so the monitor alerts when nothing arrives. A SigNoz query with no matching rows returns no series, and the threshold is never evaluated. The window already supplies the wait, so keep `absentFor` at one minute. Report that SigNoz sends this as a no-data alert on the rule's channels, not as a tier, and that a tier already firing resolves when the window empties. If the monitor re-notifies, add `nodata` to `alertStates`. A metric monitor keeps its `notify_no_data` setting |
+| a log or span monitor with a `count` rollup whose comparison 0 satisfies, such as `< 1`, `<= 5` or `== 0`, and `on_missing_data` `default` or unset | `alertOnAbsent: true`, `absentFor: 1` | approximate, and it applies whatever `notify_no_data` says. Datadog evaluates an empty count window as 0, so the monitor alerts when nothing arrives. A SigNoz query with no matching rows returns no series, and the threshold is never evaluated. The window already supplies the wait, so keep `absentFor` at one minute. Report that SigNoz sends this as a no-data alert on the rule's channels, not as a tier, and that a tier already firing resolves when the window empties. If the monitor re-notifies in the alert state, add `nodata` to `alertStates`. With `usePolicy: true` the no-data alert has no `threshold.name` or `severity` label: confirm a policy matches the rule's own labels, or put a channel on the tier. A metric monitor keeps its `notify_no_data` setting |
 | `on_missing_data: "resolve"` | `alertOnAbsent: false` | approximate. A successful evaluation with no qualifying sample resolves a previously firing threshold. SigNoz has no Datadog-style state switch or synthetic zero for an empty result |
 | `require_full_window: true` | `requireMinPoints: true`, `requiredNumPoints` based on window and step | approximate. Datadog requires data in the first bucket and allows up to three empty buckets. SigNoz checks a minimum point count |
 | `evaluation_delay: S` | none | SigNoz has no evaluation delay. Report it. If S is large (metrics that arrive late), suggest a longer window |
@@ -181,8 +181,10 @@ watch the rule for a week before enabling notifications.
 returns no series. A Datadog multi alert (`by {host}`) with no-data
 notifications raises no-data for each group that stops reporting. On a
 grouped rule, grade the no-data setting approximate and report that one
-missing group does not alert while the others still report. This holds for
-the count row above too: it fires only when every group is silent.
+missing group does not alert while the others still report. The count row
+above also fires only when every group is silent. Datadog does the same for a
+grouped log monitor and alerts per group for a grouped span monitor, so report
+the difference for spans.
 
 ## 8. Message → annotations
 
@@ -196,7 +198,7 @@ settings and keep example handles as message text.
 | `{{threshold}}`, `{{warn_threshold}}` | `{{$threshold}}` (one per tier) |
 | `{{<key>.name}}`, `{{<key>}}` | look up the resolved query group key in `$labels`, for example `{{ index $labels "host.name" }}`. If the query result lacks the key, omit the placeholder from the annotations and report why. Keep the source grouping |
 | `{{#is_alert}}…{{/is_alert}}`, `{{#is_warning}}…` | if you keep the inner text, report that it can appear outside the source state and grade approximate |
-| `{{^is_alert}}`, `{{#is_recovery}}`, `{{#is_alert_recovery}}`, `{{#is_no_data}}`, `{{#is_renotify}}` | drop the block and list it in the report; SigNoz notifications do not branch on state |
+| `{{^is_alert}}`, `{{#is_recovery}}`, `{{#is_alert_recovery}}`, `{{#is_warning_recovery}}`, `{{#is_no_data_recovery}}`, `{{#is_no_data}}`, `{{#is_renotify}}` | drop the block and list it in the report; SigNoz notifications do not branch on state |
 | `{{#is_match "k" "v"}}` | drop and report |
 | `{{last_triggered_at}}` and other timestamps | drop and report |
 | Markdown links, code fences | keep |

@@ -385,7 +385,8 @@ def walk(widgets, group_path, out):
             "queries": queries,
             "formulas": formulas,
             "request_display": request_display,
-            "display": {k: source[k] for k in WIDGET_DISPLAY_KEYS if k in source},
+            "display": {k: (definition if k in definition else source)[k]
+                        for k in WIDGET_DISPLAY_KEYS if k in definition or k in source},
         }
         if reason:
             entry["reason"] = reason
@@ -399,7 +400,7 @@ def walk(widgets, group_path, out):
             notes.append("uses a right-hand y-axis")
         if definition.get("events") or source.get("events"):
             notes.append("has an event overlay")
-        live_span = (definition.get("time") or {}).get("live_span") or (source.get("time") or {}).get("live_span")
+        live_span = (definition.get("time") or source.get("time") or {}).get("live_span")
         if live_span:
             notes.append("pinned time span: " + live_span)
         if any(q.get("parse") == "partial" for q in queries):

@@ -40,7 +40,7 @@ or the UI's *Export monitor* (JSON). A list export is an array of these.
 | `query alert` with `anomalies(` / `forecast(` / `outliers(` | the function wraps the metric query | metrics |
 | `log alert` | `logs("<search>").index("<idx>").rollup("<m>"[, "@attr"]).by("<facet>",...).last("<w>") <op> <n>` | logs |
 | `trace-analytics alert` | `trace-analytics("<span search>").index(...).rollup(...).by(...).last("<w>") <op> <n>` | traces (spans) |
-| `log alert` or `trace-analytics alert` written as a formula | `formula("<a> / <b> * 100").last("<w>") <op> <n>`. Each named query, with its search, compute and group-by, is in `options.variables` | logs or traces |
+| `log alert` or `trace-analytics alert` written as a formula | `formula("<a> / <b> * 100").last("<w>") <op> <n>`. Each named query, with its search, indexes, compute and group-by, is in `options.variables` | logs or traces |
 | `error-tracking alert` | `error-tracking("<search>").source(...).new()?.rollup("count").by("issue.id").last("<w>") <op> <n>` | exceptions |
 | `llm-observability alert` | `llm-observability("<search>").rollup(...).by(...).last(...)` | LLM / AI traces |
 | `service check` | `"<check>".over("<tags>").by("<tag>").last(<n>).count_by_status()` | agent checks |
@@ -105,6 +105,6 @@ Free text with Datadog template syntax:
 | `{{<tag key>.name}}` | the **value** of that group tag: `{{host.name}}` is the host, `{{service.name}}` is the value of the `service` tag. The `.name` suffix is not part of the key |
 | `{{<tag key>}}` | same, older form |
 | `{{last_triggered_at}}`, `{{first_triggered_at}}` | timestamps |
-| `{{#is_alert}}…{{/is_alert}}`, `{{^is_alert}}`, `{{#is_warning}}`, `{{#is_recovery}}`, `{{#is_alert_recovery}}`, `{{#is_no_data}}`, `{{#is_renotify}}` | state-conditional blocks |
+| `{{#is_alert}}…{{/is_alert}}`, `{{^is_alert}}`, `{{#is_warning}}`, `{{#is_recovery}}`, `{{#is_alert_recovery}}`, `{{#is_warning_recovery}}`, `{{#is_no_data_recovery}}`, `{{#is_no_data}}`, `{{#is_renotify}}` | state-conditional blocks |
 | `{{#is_match "<tag>" "<value>"}}…{{/is_match}}` | block shown only for one tag value |
 | `@slack-<channel>`, `@pagerduty-<service>`, `@opsgenie-<team>`, `@teams-<channel>`, `@webhook-<name>`, `@<email>` | notification handles; each one routes the notification |

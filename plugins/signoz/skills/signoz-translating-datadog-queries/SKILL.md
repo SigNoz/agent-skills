@@ -80,7 +80,7 @@ them as variables and record which tag key each one stands for.
 | Datadog source | SigNoz signal | Notes |
 |---|---|---|
 | Metric (not `trace.*`) | metrics | |
-| `trace.<op>.hits` / `.errors` / `.duration` / `trace.<op>` | **traces**, scoped to entry spans | Datadog trace metrics count service entry spans. Aggregate spans with `isEntryPoint = true OR isRoot = true`. The span metrics `signoz_calls_total` / `signoz_latency.bucket` count every span, so use them only when the user accepts that difference or needs longer retention. |
+| `trace.<op>.hits` / `.errors` / `.duration` / `trace.<op>` | **traces**, scoped to entry spans | Datadog trace metrics count service entry spans. Aggregate spans with `isEntryPoint = true OR isRoot = true`. Database and outbound client operations are the exception: see "APM trace metrics" in `references/datadog-query-syntax.md`. The span metrics `signoz_calls_total` / `signoz_latency.bucket` count every span, so use them only when the user accepts that difference or needs longer retention. |
 | `trace.<op>.apdex` | none in Query Builder | `unsupported`; a ClickHouse SQL panel can compute it (`signoz-writing-clickhouse-queries`). |
 | Metric that Datadog generated from logs or spans (log-based or span-based custom metric) | **logs** or **traces** | Not stored in SigNoz. Read its definition from Datadog (filter, compute, group-by) and translate that query. See "Metrics Datadog generates from logs and spans" in `references/datadog-query-syntax.md`. |
 | Logs | logs | |
