@@ -45,12 +45,12 @@ LEGACY_QUERY_KEYS = {
     "security_query": "security_signals",
     "profile_metrics_query": "profiles",
     "audit_query": "audit",
+    "apm_stats_query": "apm_stats",
 }
 
 STREAM_SOURCES = {
     "logs_stream": "logs",
     "trace_stream": "spans",
-    "apm_issue_stream": "spans",
 }
 
 SPACE_AGGS = r"avg|sum|min|max|count\(v:[^)]*\)|count|median|histogram|p\d{1,2}(?:\.\d+)?"  # count(v: v>=0): distribution value filter
@@ -112,6 +112,9 @@ def parse_metric_string(text):
             entry["rollup"] = mods["rollup"]
         if "fill" in mods:
             entry["fill"] = mods["fill"]
+        unread = sorted(set(mods) - MODIFIER_NAMES)
+        if unread:
+            entry["unread_modifiers"] = unread
         found.append(entry)
 
     stripped = METRIC_RE.sub("Q", text)
@@ -123,7 +126,8 @@ def parse_metric_string(text):
     leftover = FUNC_RE.sub("(", stripped)
     leftover = re.sub(r"'[^']*'|\"[^\"]*\"", "", leftover)  # quoted function arguments
     leftover = re.sub(r"[\sQ0-9.+\-*/(),]", "", leftover)
-    return found, functions, ("full" if found and not leftover else "partial")
+    unread = any("unread_modifiers" in entry for entry in found)
+    return found, functions, ("full" if found and not leftover and not unread else "partial")
 
 
 def template_vars(text):
@@ -143,7 +147,11 @@ def search_keys(text):
 
 def event_query(source, body, name=None):
     """Normalise a logs/spans style query (current or legacy shape)."""
-    search = (body.get("search") or {}).get("query", "")
+    search = body.get("search") or ""
+    if isinstance(search, dict):  # the legacy heatmap event_query holds the search as plain text
+        search = search.get("query", "")
+    if not isinstance(search, str):
+        search = ""
     compute = body.get("compute") or body.get("multi_compute") or {}
     computes = compute if isinstance(compute, list) else []
     if isinstance(compute, list):
@@ -256,7 +264,7 @@ def read_request(req):
 
     display = {k: req[k] for k in (
         "display_type", "style", "on_right_yaxis", "response_format",
-        "conditional_formats", "limit", "order_by", "aggregator",
+        "conditional_formats", "limit", "order_by", "aggregator", "sort", "order", "comparison",
         "change_type", "compare_to", "increase_good", "order_dir",
     ) if k in req}
     return queries, formulas, display
@@ -321,8 +329,12 @@ def walk(widgets, group_path, out):
             walk(definition.get("widgets"), group_path + [title], out)
             continue
 
+        # A split graph keeps its graph, and so its requests, one level down.
+        source = definition.get("source_widget_definition")
+        if wtype != "split_group" or not isinstance(source, dict):
+            source = definition
         queries, formulas, request_display = [], [], []
-        for slot, req in widget_requests(definition):
+        for slot, req in widget_requests(source):
             q, f, d = read_request(req)
             for item in q:
                 item["request"] = slot
@@ -378,6 +390,9 @@ def walk(widgets, group_path, out):
         if reason:
             entry["reason"] = reason
         notes = []
+        if source is not definition:
+            entry["split_config"] = definition.get("split_config")
+            notes.append("split graph: one copy of the %s graph per value in split_config" % source.get("type", "source"))
         if len(display_types) > 1:
             notes.append("mixed display types: " + ", ".join(display_types))
         if any(d.get("on_right_yaxis") for d in request_display):

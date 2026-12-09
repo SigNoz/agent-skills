@@ -254,9 +254,9 @@ spans. SigNoz stores no metric per operation. Translate to spans:
 | Datadog metric | SigNoz span query (always with the entry-span scope) |
 |---|---|
 | `trace.<op>.hits` | `count()` (`.as_rate()` → `rate()`) |
-| `trace.<op>.hits.by_http_status` | `count()` grouped by the HTTP status attribute |
+| `trace.<op>.hits.by_http_status` | `count()`. The suffix makes the HTTP status tag available: filter or group by the status attribute only when the query does |
 | `trace.<op>.errors` | `count()` with `has_error = true` |
-| `trace.<op>.errors.by_http_status` | same, grouped by the HTTP status attribute |
+| `trace.<op>.errors.by_http_status` | the errors query, with the same rule for the status attribute |
 | `trace.<op>` with `p95:` (distribution) | `p95(duration_nano)` |
 | `trace.<op>.duration` (legacy) with `avg:` | `avg(duration_nano)`; Datadog reports seconds |
 | `trace.<op>.duration.by_service` | grouped by `service.name` |

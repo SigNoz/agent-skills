@@ -36,10 +36,11 @@ or the UI's *Export monitor* (JSON). A list export is an array of these.
 | `type` | Query grammar | Signal |
 |---|---|---|
 | `metric alert`, `query alert` | `<aggr>(<window>):<metric query> <op> <n>` | metrics (also APM trace metrics `trace.*`) |
-| `query alert` with `change(` / `pct_change(` | `change(<aggr>(<window>),<shift>):<metric query> <op> <n>` | metrics |
+| `query alert` with `change(` / `pct_change(` | `change(<aggr>(<window>),<shift>):<metric query> <op> <n>`, with the shift written `last_1h` or `1h_ago` | metrics |
 | `query alert` with `anomalies(` / `forecast(` / `outliers(` | the function wraps the metric query | metrics |
 | `log alert` | `logs("<search>").index("<idx>").rollup("<m>"[, "@attr"]).by("<facet>",...).last("<w>") <op> <n>` | logs |
 | `trace-analytics alert` | `trace-analytics("<span search>").index(...).rollup(...).by(...).last("<w>") <op> <n>` | traces (spans) |
+| `log alert` or `trace-analytics alert` written as a formula | `formula("<a> / <b> * 100").last("<w>") <op> <n>`. Each named query, with its search, compute and group-by, is in `options.variables` | logs or traces |
 | `error-tracking alert` | `error-tracking("<search>").source(...).new()?.rollup("count").by("issue.id").last("<w>") <op> <n>` | exceptions |
 | `llm-observability alert` | `llm-observability("<search>").rollup(...).by(...).last(...)` | LLM / AI traces |
 | `service check` | `"<check>".over("<tags>").by("<tag>").last(<n>).count_by_status()` | agent checks |
@@ -65,7 +66,7 @@ or the UI's *Export monitor* (JSON). A list export is an array of these.
   `signoz-translating-datadog-queries`.
 - `by {...}` makes the monitor a **multi alert**: one alert per group.
   Without it the monitor is a **simple alert** over the whole query.
-- `<op>`: `>`, `>=`, `<`, `<=`. The threshold in the query equals
+- `<op>`: `>`, `>=`, `<`, `<=`, `==`, `!=`. The threshold in the query equals
   `options.thresholds.critical`.
 
 ## `options`

@@ -159,7 +159,7 @@ interpolation do not apply.
 | Datadog | SigNoz | Notes |
 |---|---|---|
 | query with `by {tag}` | scalar query with `groupBy` | at least one group-by is required |
-| formula `limit: {count, order}` or `top(q, N, …)` | `limit: N`, `order` by the value | `order: asc` gives the bottom N |
+| formula `limit: {count, order}`, request `sort: {count, order_by[].order}`, or `top(q, N, …)` | `limit: N`, `order` by the value | `order: asc` gives the bottom N |
 | `aggregator` | `reduceTo` | |
 | `style.display.type: stacked` | none | The panel ranks one value column; extra queries are ignored. Use a Table for several values. |
 | `style.scaling: relative \| absolute` | `appearance.showShare` | `showShare` only for values that add up, never avg / min / max / percentiles |

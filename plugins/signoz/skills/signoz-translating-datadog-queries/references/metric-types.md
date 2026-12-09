@@ -18,9 +18,9 @@ query operation in Step 4 of [the query skill](../SKILL.md#step-4-translate).
 
 | Type (as returned) | Also called | Temporality | Valid `timeAggregation` | Valid `spaceAggregation` |
 |---|---|---|---|---|
-| `gauge` | Gauge | none | `latest`, `sum`, `avg`, `min`, `max`, `count`, `count_distinct` | `sum`, `avg`, `min`, `max` |
-| `sum`, `isMonotonic: true` | Counter | cumulative or delta | `rate`, `increase`, `latest` on a cumulative counter for the running total | `sum`, `avg`, `min`, `max` |
-| `sum`, `isMonotonic: false` | UpDownCounter | cumulative or delta | `avg`, `sum`, `min`, `max`, `count`, `count_distinct` | `sum`, `avg`, `min`, `max` |
+| `gauge` | Gauge | none | `latest`, `sum`, `avg`, `min`, `max`, `count`, `count_distinct` | `sum`, `avg`, `min`, `max`, `count` |
+| `sum`, `isMonotonic: true` | Counter | cumulative or delta | `rate`, `increase`, `latest` on a cumulative counter for the running total | `sum`, `avg`, `min`, `max`, `count` |
+| `sum`, `isMonotonic: false` | UpDownCounter | cumulative or delta | `avg`, `sum`, `min`, `max`, `count`, `count_distinct` | `sum`, `avg`, `min`, `max`, `count` |
 | `histogram` | Explicit-bucket histogram, stored as `X.bucket` + `X.count` + `X.sum` | cumulative or delta | leave empty | `p50`, `p75`, `p90`, `p95`, `p99` |
 | `exponential_histogram` | | delta only | | dropped unless the ingester sets `enable_exp_hist`; when kept, only `X.count`, `X.sum`, `X.min`, `X.max` exist. No percentiles |
 | `summary` | Prometheus summary, `X.quantile` + `X.count` + `X.sum` | | set both explicitly | set both explicitly |

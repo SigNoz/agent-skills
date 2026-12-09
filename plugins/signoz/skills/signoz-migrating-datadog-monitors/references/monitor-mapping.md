@@ -34,7 +34,7 @@ and an explicit `selectedQueryName`.
 | `trace-analytics alert` | `TRACES_BASED_ALERT`, `threshold_rule` | approximate unless the span populations and aggregation semantics match |
 | `error-tracking alert` counting errors | `EXCEPTIONS_BASED_ALERT` | approximate; `.new()` (first-seen issue) is unsupported |
 | `llm-observability alert` | `AI_TRACES_BASED_ALERT` | approximate; check that the attributes exist |
-| `service check` | none. If the check is agent liveness (`datadog.agent.up`), offer an absent-data rule on a metric that host always sends | unsupported (offer is approximate) |
+| `service check` | none. If the check is agent liveness (`datadog.agent.up`), offer an absent-data rule on a metric that host always sends, filtered to that host because absent-data is rule-wide (§7) | unsupported (offer is approximate) |
 | `process alert` | none, unless host metrics carry process data; then a metric rule | unsupported |
 | `event alert` | none, unless the events are ingested as logs | unsupported |
 | `composite` | none. Name the component monitors; migrate each on its own. Note: Datadog combines components group by group, so components with different groups (`service:payment` vs `service:frontend`) never trigger together and the composite stays "No Data" | unsupported |
@@ -71,7 +71,7 @@ the query must use `increase` (see §4).
 | `thresholds.warning` | tier `{name: "warning", ...}` with the same op and matchType |
 | `thresholds.critical_recovery` | `recoveryTarget` on the critical tier |
 | `thresholds.warning_recovery` | `recoveryTarget` on the warning tier |
-| query `>` / `>=` / `<` / `<=` | `op`: `above` / `above_or_equal` / `below` / `below_or_equal` |
+| query `>` / `>=` / `<` / `<=` / `==` / `!=` | `op`: `above` / `above_or_equal` / `below` / `below_or_equal` / `equal` / `not_equal` |
 | `thresholds.ok` | none (service checks only) |
 
 Compare units after both queries' formulas. Verify the Datadog measure's
@@ -153,10 +153,11 @@ watch the rule for a week before enabling notifications.
 
 | Datadog option | SigNoz | Notes |
 |---|---|---|
-| `notify_no_data: true`, `no_data_timeframe: N` | `condition.alertOnAbsent: true`, `condition.absentFor: N` (minutes) | without `no_data_timeframe` Datadog recommends 2 × the window |
+| `notify_no_data: true`, `no_data_timeframe: N` | `condition.alertOnAbsent: true`, `condition.absentFor: N` (minutes) | without `no_data_timeframe` Datadog recommends 2 × the window. Approximate on a multi alert: see below the table |
 | `notify_no_data: false` | `condition.alertOnAbsent: false` | absent notifications are off. Report any separate source missing-data state behavior |
 | `on_missing_data: "show_and_notify_no_data"` | `alertOnAbsent: true`, `absentFor` = 2 × window unless given | |
-| `on_missing_data: "show_no_data"` / `"default"` | `alertOnAbsent: false` | |
+| `on_missing_data: "show_no_data"` / `"default"` | `alertOnAbsent: false` | except the count case in the next row |
+| a count (log or span `count` rollup, or a metric `.as_count()` sum) with `<` or `<=`, and `on_missing_data` `default` or unset | `alertOnAbsent: true`, `absentFor` = the window in minutes | approximate. Datadog evaluates an empty count window as 0, so the monitor alerts when nothing arrives. A SigNoz query with no matching rows returns no series, and the threshold is never evaluated |
 | `on_missing_data: "resolve"` | `alertOnAbsent: false` | approximate. A successful evaluation with no qualifying sample resolves a previously firing threshold. SigNoz has no Datadog-style state switch or synthetic zero for an empty result |
 | `require_full_window: true` | `requireMinPoints: true`, `requiredNumPoints` based on window and step | approximate. Datadog requires data in the first bucket and allows up to three empty buckets. SigNoz checks a minimum point count |
 | `evaluation_delay: S` | none | SigNoz has no evaluation delay. Report it. If S is large (metrics that arrive late), suggest a longer window |
@@ -173,6 +174,12 @@ watch the rule for a week before enabling notifications.
 | `notify_audit` | none | Datadog can notify tagged users on monitor edits |
 | `groupby_simple_monitor` | see source notification grouping | report the configured value and effective grouping |
 | `scheduling_options.evaluation_window` (`current_1d`...) | `evaluation.kind: "cumulative"` with the matching `schedule` | check the timezone |
+
+`alertOnAbsent` is rule-wide: SigNoz raises it only when the whole query
+returns no series. A Datadog multi alert (`by {host}`) raises no-data for each
+group that stops reporting. On a grouped rule, grade the no-data setting
+approximate and report that one missing group does not alert while the
+others still report.
 
 ## 8. Message → annotations
 
@@ -215,7 +222,9 @@ new unit in the text.
    that address.
 4. A match goes on **every** tier's `channels` (Datadog notifies the same
    handles for warning and critical unless `{{#is_warning}}` blocks route
-   differently; if they do, route per tier).
+   differently; if they do, route per tier). A handle that appears only
+   inside a `{{#is_recovery}}`, `{{#is_no_data}}` or `{{#is_renotify}}` block
+   is not a firing destination: leave it off the tiers and report it.
 5. No match: list it as a to-do in the preview and ask: pick an existing
    channel, use notification policies (`usePolicy: true`), or create a
    channel with settings the user provides. Never create one unasked, never

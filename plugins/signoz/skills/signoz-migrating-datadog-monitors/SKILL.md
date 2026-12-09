@@ -105,7 +105,9 @@ An environment can sit under both `deployment.environment.name` and the
 older `deployment.environment`. When two keys both return the filter value,
 filter on both, for example
 `(deployment.environment = 'prod' OR deployment.environment.name = 'prod')`.
-A filter on one key alone drops the series that carry the other.
+A filter on one key alone drops the series that carry the other. For a
+negated filter, negate the whole group:
+`NOT (deployment.environment = 'prod' OR deployment.environment.name = 'prod')`.
 
 For a log or trace-analytics monitor, use the parsed `indexes` and check
 the raw query if the index clause is partial. An all-index wildcard needs
@@ -201,7 +203,7 @@ Query                avg:system.cpu.user{env:prod}…   avg CPU user utilization
 Window / aggregator  max(last_10m)                    evalWindow 10m, at_least_once            exact
 Critical             > 90, recovers < 80              above 90, recoveryTarget 80              exact
 Warning              > 75                             above 75                                 exact
-No data              after 20m                        alertOnAbsent, absentFor 20              exact
+No data              after 20m                        alertOnAbsent, absentFor 20              approximate (rule-wide, not per host)
 Renotify             every 2h                         renotify 120m (firing)                   exact
 Evaluation delay     300s                             none                                     unsupported
 Handles              @pagerduty-infra                 pagerduty-infra                          matched
@@ -222,7 +224,8 @@ unresolved decision still needs the user's direction.
 ### Step 9: Create enabled
 
 Call `signoz_create_alert` once with `disabled: false` (unless the user asked to
-create it disabled), `schemaVersion: "v2alpha1"`, and every field from Steps
+create it disabled, or the reader's `source_fields.draft_status` is `draft`: a
+draft does not notify in Datadog, so create it disabled and say why), `schemaVersion: "v2alpha1"`, and every field from Steps
 4–6. If SigNoz rejects the payload, fix it from the error and retry; do not drop
 a setting to make it pass without saying so.
 

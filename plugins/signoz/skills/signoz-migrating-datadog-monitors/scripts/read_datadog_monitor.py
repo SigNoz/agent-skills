@@ -20,7 +20,10 @@ import re
 import sys
 import time
 
-OPS = {">": "above", ">=": "above_or_equal", "<": "below", "<=": "below_or_equal"}
+OPS = {">": "above", ">=": "above_or_equal", "<": "below", "<=": "below_or_equal",
+       "==": "equal", "!=": "not_equal"}
+# Clauses of a log, span or error monitor query that this reader understands.
+EVENT_CLAUSES = {"index", "rollup", "by", "last", "new"}
 UNSUPPORTED_TYPES = {"service check", "event alert", "event-v2 alert", "process alert", "composite",
                      "slo alert", "rum alert", "synthetics alert", "ci-pipelines alert", "audit alert",
                      "cost alert", "database-monitoring alert", "network-performance alert"}
@@ -34,6 +37,8 @@ EVENT_INDEX_RE = re.compile(
 
 
 def match_type(aggr, op):
+    if op in ("==", "!=") and aggr in ("max", "min"):
+        return None  # the max and min rules below hold only for an ordered comparison
     up = op in (">", ">=")
     return {"avg": "on_average", "sum": "in_total", "last": "last",
             "max": "at_least_once" if up else "all_the_times",
@@ -53,7 +58,7 @@ def window_go(w):
 
 
 def split_comparison(q):
-    m = re.search(r"\s*(>=|<=|>|<)\s*(-?[\d.]+(?:e-?\d+)?)\s*$", q)
+    m = re.search(r"\s*(>=|<=|==|!=|>|<)\s*(-?[\d.]+(?:e-?\d+)?)\s*$", q)
     if not m:
         return q, None, None
     return q[:m.start()], m.group(1), float(m.group(2))
@@ -74,7 +79,15 @@ def parse_query(t, q):
     if t in EVENT_TYPES:
         out["class"] = EVENT_TYPES[t]
         m = re.match(r'[\w-]+\("((?:[^"\\]|\\.)*)"\)', body)
-        out["search"] = m.group(1) if m else None
+        if body.startswith("formula("):
+            # The text in formula("...") is arithmetic over the queries named in options.variables.
+            out["formula"] = m.group(1) if m else body
+            out["search"] = None
+            out["unparsed"].append("formula over the named queries in options.variables: translate each "
+                                   "query's search, compute and group-by, then the formula")
+            m = None
+        else:
+            out["search"] = m.group(1) if m else None
         if m and "\\" in m.group(1):
             try:
                 out["search"] = json.loads('"' + m.group(1) + '"')
@@ -99,19 +112,24 @@ def parse_query(t, q):
         out["window"] = w.group(1) if w else None
         out["evalWindow"] = window_go(w.group(1)) if w else None
         out["new_issue_only"] = ".new()" in body
+        clauses = re.findall(r"\.(\w+)\s*\(", re.sub(QUOTED_STRING, '""', body))
+        for clause in sorted(set(clauses) - EVENT_CLAUSES):
+            out["unparsed"].append(f"clause not read: .{clause}(...)")
         if out["rollup"] in ("count", "sum"):
             out["matchType"] = "in_total"
+        elif "formula" in out:
+            out["matchType"] = None
         else:
             out["matchType"] = None
             out["note"] = (
                 "Not a count or a sum over the window. Choose the reducer for this statistic and keep "
                 "the step shorter than the window, as the mapping reference describes for other rollups."
             )
-        if not m or not w:
+        if (not m or not w) and "formula" not in out:
             out["unparsed"].append(body)
         return out
     # metric / query alerts
-    m = re.match(r"(change|pct_change)\((\w+)\((last_\w+)\),\s*(last_\w+)\):(.*)$", body, re.S)
+    m = re.match(r"(change|pct_change)\((\w+)\((last_\w+)\),\s*(last_\w+|\d+[mhdw]_ago)\):(.*)$", body, re.S)
     if m:
         out.update({"class": "change", "function": m.group(1), "aggregator": m.group(2),
                     "window": m.group(3), "evalWindow": window_go(m.group(3)),
@@ -148,8 +166,12 @@ def parse_query(t, q):
             "Check the formula's evaluation order before choosing matchType. For a ratio of "
             "window totals, validate the reducer against totals with steps shorter than the window."
         )
-    elif aggr == "sum" and op:
+    elif aggr == "sum" and op and out["as_count"]:
         out["note"] = "count over the window: timeAggregation increase per step, matchType in_total"
+    elif aggr == "sum" and op:
+        out["note"] = ("sum over the window, matchType in_total. The query has no .as_count(): on a counter "
+                       "this is a count over the window (increase per step), on a gauge it is a sum of readings. "
+                       "Check the metric's type.")
     return out
 
 
@@ -178,7 +200,7 @@ def split_args(s):
 
 
 def seconds(w):
-    m = re.fullmatch(r"last_(\d+)([mhdw])", w or "")
+    m = re.fullmatch(r"last_(\d+)([mhdw])", w or "") or re.fullmatch(r"(\d+)([mhdw])_ago", w or "")
     if not m:
         return None
     return int(m.group(1)) * {"m": 60, "h": 3600, "d": 86400, "w": 604800}[m.group(2)]

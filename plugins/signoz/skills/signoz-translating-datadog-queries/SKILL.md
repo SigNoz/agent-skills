@@ -114,6 +114,9 @@ data keep `service` and `env` as point attributes, while OTLP data has resource
 `service.name`. An environment can sit under both `deployment.environment.name`
 and the older `deployment.environment`. When both hold the value, filter on
 both (`(a = 'prod' OR b = 'prod')`) or part of the data is silently lost.
+For a negated filter, negate the whole group
+(`NOT (a = 'prod' OR b = 'prod')`). `a != 'prod' OR b != 'prod'` lets the
+excluded value back in through the key a series lacks.
 
 For each name try, in order:
 
