@@ -1,0 +1,320 @@
+---
+name: signoz-migrating-datadog-dashboards
+description: "Recreate one Datadog dashboard in SigNoz: read the Datadog dashboard JSON, work out what every widget shows, check which of its metrics, tags, and attributes exist in the SigNoz workspace, translate each query, pick the matching SigNoz panel with the right stacking, axis, unit, and threshold settings, dry-run every panel, and create the dashboard. Make sure to use this skill whenever the user says \"migrate this Datadog dashboard\", \"convert my DD dashboard to SigNoz\", \"recreate this dashboard in SigNoz\", pastes or attaches a Datadog dashboard JSON export, shares a Datadog dashboard URL or id, or asks what a Datadog widget (timeseries, query value, toplist, query table, heatmap, change, group, note) becomes in SigNoz, even if they do not say \"migrate\".\n"
+metadata:
+  argument-hint: <Datadog dashboard JSON file, dashboard id, or URL>
+---
+
+# Migrate a Datadog dashboard
+
+One Datadog dashboard in, one SigNoz dashboard out, plus a report with a row
+for every source widget, including the ones that could not be moved.
+
+## Prerequisites
+
+- SigNoz MCP tools (`signoz_list_dashboards`, `signoz_get_dashboard`,
+  `signoz_create_dashboard`, `signoz_list_metrics`, `signoz_get_field_keys`,
+  `signoz_get_field_values`, `signoz_execute_builder_query`). If the client
+  defers tools, load the relevant discovery, validation, list, create, and
+  read-back tools in one search. Run `signoz-mcp-setup` if the tools are
+  unavailable.
+- The source dashboard, by one of:
+  - a Datadog MCP connection, to read the dashboard by id; or
+  - the JSON export (Datadog dashboard → *Export dashboard JSON*).
+- Load `signoz-translating-datadog-queries` once for the whole dashboard.
+  Use it for query translation. Use this skill for panels, layout and
+  final panel validation.
+
+## When to use
+
+- Moving a Datadog dashboard, or a few of its widgets, to SigNoz.
+- Explaining what a Datadog widget becomes in SigNoz.
+
+Do NOT use when:
+
+- There is no Datadog source → `signoz-creating-dashboards`.
+- The task is one query → `signoz-translating-datadog-queries`.
+- The task is a monitor → `signoz-migrating-datadog-monitors`.
+
+## What must not be guessed
+
+| Input | If missing |
+|---|---|
+| The Datadog dashboard JSON | ask for the export or the id; do not rebuild from a screenshot or a description without saying the result is a new dashboard, not a migration |
+| Authorization to create | ask after the preview (Step 7) if the caller has not granted it |
+| A name that resolves to several SigNoz candidates | show the candidates and ask |
+| A filter value that is not present in SigNoz (`env:prod` when only `production` exists) | show the values and ask |
+
+## Workflow
+
+**read → classify → resolve names → translate queries → choose panels →
+lay out → preview → create → report.**
+
+Nothing is written to SigNoz before Step 8.
+
+### Step 1: Get the source and keep it
+
+Keep the raw Datadog JSON unchanged. Use a supplied local file in place.
+If needed, locate an unnamed attachment with one file search. For an
+export fetched from Datadog, save the raw JSON with the working files if
+local writes are available. Cite its widget ids in the report.
+
+If the user gave a URL or id and a Datadog MCP tool is connected, read the
+dashboard with it. Otherwise ask for the JSON export.
+
+### Step 2: Read the dashboard
+
+For a local file, run the reader by itself using the installed script path:
+
+```
+python3 -I scripts/read_datadog_dashboard.py <dashboard.json>
+```
+
+The script needs only Python 3.7 or later and its standard library.
+
+Use its widget inventory, group ids, queries, display settings, template
+variables, and dashboard-wide summary. Open the original for fields the
+reader did not print and for any query marked `parse: "partial"`.
+If the reader cannot run or the output is incomplete, follow the reading
+order in [`references/datadog-dashboard-json.md`](references/datadog-dashboard-json.md).
+
+Carry the widget count by type, data sources, template variables, and
+unsupported count into the preview or final report.
+
+### Step 3: Classify every widget
+
+Use the first table in
+[`references/widget-mapping.md`](references/widget-mapping.md).
+
+| Class | Meaning | Next |
+|---|---|---|
+| translate | has a SigNoz panel and a supported data source | Steps 4–6 |
+| convert | static content (note, free text, image, iframe) | becomes a Text panel, no query |
+| structure | group | becomes a layout section |
+| unsupported | no SigNoz panel, or only unsupported data sources | report row only; no placeholder panel unless the user asks |
+
+### Step 4: Resolve names once for the whole dashboard
+
+Take the distinct metric names and the distinct tag keys per data source from
+the summary. Resolve each one once, following Step 3 of
+`signoz-translating-datadog-queries` (same name → mapping candidate → keyword
+search → ask or block). Scope metric key and value evidence to the metric,
+including every input to a formula. Resolve template-variable prefixes the
+same way. Reuse discovery results for every panel with that same scope.
+Send independent tool calls in the same assistant message, including the
+guide reads and the duplicate check in Step 7 once their inputs are known.
+
+This is also the data check. For each name record one of:
+
+| Result | Meaning |
+|---|---|
+| resolved | a SigNoz name confirmed by a discovery tool, with its type and unit for metrics |
+| ambiguous | several candidates; ask |
+| missing | nothing found; widgets that need it are `blocked` |
+
+Carry the resolution table into the preview or final report. If more than
+about a third of the names are missing, stop and ask whether to continue.
+The telemetry probably is not flowing yet. Refer to
+`signoz-setting-up-observability`. If a SigNoz dashboard template already covers the
+technology of a missing integration (`signoz_list_dashboard_templates`), say
+so.
+
+### Step 5: Translate each query
+
+For each query of every `translate` widget, follow the translation skill
+with the resolutions from Step 4. Apply its Step 4 counter rule per widget
+with the source title, units, and formula wrappers. Reuse the metric's base
+reading when confirmed and choose the aggregation for each use. When two
+keys both return a value (an old and a new environment key), check they
+hold it on the same series before picking one. Otherwise OR them. Check tag
+keys for each metric because a key that exists on one may be absent on another.
+
+Each query comes back with a grade (`exact`, `approximate`, `unsupported`,
+`blocked`) and the SigNoz query object. Carry those into the panel and do
+the dry run in Step 6.
+
+Set the request type from the widget, not from the Datadog
+`response_format` alone: `time_series` for timeseries, area, bar, and
+histogram panels; `scalar` for number, top list, table, pie, scatter, and
+geo map panels; `raw` for list panels; `heatmap` for heatmap panels.
+
+### Step 6: Choose the panel and its options
+
+Use the relevant sections in
+[`references/widget-mapping.md`](references/widget-mapping.md) for the
+widget types and settings present. Open each reference once and reuse it.
+Follow these panel rules:
+
+- **Line, area, and bars are three different SigNoz panels.** Datadog stacks
+  areas and bars; SigNoz does not unless told to. Set
+  `visualization.stack: "normal"` on an area chart and
+  `visualization.stackedBarChart: true` on a bar chart. A time series panel
+  cannot stack.
+- **One panel has one type and one y-axis.** A Datadog widget that mixes bars
+  with a line, or uses the right-hand axis for a different unit, becomes two
+  panels.
+- **One panel holds one query.** Several Datadog requests or a formula go
+  into a single `signoz/CompositeQuery`. Inputs that only feed a formula are
+  `disabled: true` and carry no `limit` or `order`.
+- **A Number panel shows one value.** Drop a group-by or use a Top List.
+- **Table columns must share group-by keys.**
+- **Axis bounds, markers, and conditional formats are in Datadog units.**
+  Apply the same scaling the query translation applied.
+- **Legends.** Any grouped series panel needs `legend` with `{{key}}`
+  placeholders using the resolved SigNoz keys.
+
+Read the SigNoz resources for the exact JSON alongside discovery:
+`signoz://dashboard/instructions`, `signoz://dashboard/widgets-instructions`,
+`signoz://dashboard/widgets-examples`, `signoz://dashboard/examples`, and the
+`signoz_create_dashboard` schema.
+
+Then build the rest:
+
+- **Sections.** One `Grid` per Datadog group, in source order.
+- **Layout.** Keep `x` and `width`; recompute `y` and `height` (see the
+  Layout section of the mapping reference).
+- **Variables.** One SigNoz variable per Datadog template variable, wired
+  into exactly the panels whose source queries used it. The source dashboard
+  already answers "which panels does this variable apply to", so do not ask
+  again; show the wiring in the preview. When the wired panels need different
+  keys with different values (`service` vs `service.name`), keep the filter on
+  every one of those panels and list the values with a query variable. See
+  "Different keys, different values" in the mapping reference.
+- **Metadata.** Title from the Datadog title. Description: the Datadog
+  description plus `Migrated from Datadog dashboard <id>`. Tags: the Datadog
+  tags as key/value pairs, plus `{key: "migrated_from", value: "datadog"}`
+  and `{key: "datadog_id", value: "<id>"}`. The tag key `source` is reserved
+  by SigNoz; do not use it.
+
+Dry-run every query-bearing panel as saved, following "Dry-run a panel query"
+in `signoz://dashboard/widgets-instructions`. Keep the final limits, order,
+step, filters, formulas, and disabled inputs. Substitute one discovered
+value per `$variable` in the dry-run copy only. Reuse a recent reader
+`source_read_at_ms` or one `date +%s` reading for the shared window.
+
+For independent Query Builder time series panels with the same validation
+window and request options, put two or three panels in one
+`signoz_execute_builder_query` request. Give every temporary query and
+formula a unique name (A, B, C, and so on), update its local formula
+references, and track which panel owns each name to check every enabled
+output separately. Apply those renames only in the dry-run copy. Keep
+scalar, raw, heatmap, and SQL panels separate. Keep a time series panel
+separate if its dependency references cannot be renamed safely or its
+output is large. Send separate requests together when their inputs are ready.
+
+If a grouped request errors, is truncated, or leaves an unattributed
+warning or result, retry the affected panel separately. An empty result
+still gets the signal-appropriate wider test. Only reuse a result when
+the final query and execution settings match the tested copy.
+
+### Step 7: Preview and confirm
+
+Before any write, check for an earlier copy with one
+`signoz_list_dashboards` filter that matches either the `datadog_id` tag
+or the title. For example, `datadog_id = '<id>' OR name = '<title>'`.
+Read `signoz://dashboard/list-filter-guide` if you need the filter syntax.
+Follow paging and inspect the matches. If the combined filter fails,
+check the tag and title separately. If a copy exists, ask whether to
+create a second dashboard or stop. Updating an existing dashboard belongs
+to `signoz-modifying-dashboards`.
+
+Prepare a short preview with the widget mapping:
+
+```
+Datadog: "Checkout service" (chk-9aa-x2f), 11 widgets
+SigNoz:  "Checkout service", 3 sections, 10 panels, variables: env, service
+
+Widget                          → Panel            Grade        Note
+Error rate                      → Number           approximate  from entry spans; ratio of window totals
+Requests by status              → Bar (stacked)    approximate  grouped by http.response.status_code, not status class
+Latency p95 and throughput      → 2 panels         approximate  split: line + bars on two axes
+Slowest endpoints               → Top List         approximate  operation_name has no equivalent
+Recent errors                   → List (logs)      exact
+CPU by host                     → Area (stacked)   exact        × 100 for percent
+Memory and restarts by pod      → Table            exact
+Queue depth vs last week        → Time series      blocked      checkout.queue.depth not found
+Checkout availability (SLO)     → none             unsupported
+Page load (RUM)                 → none             unsupported
+Note                            → Text             converted
+
+Names: 7 resolved, 1 missing. Dry run: 8 panels return data.
+Create this dashboard?
+```
+
+`blocked` widgets are left out of the dashboard by default. Offer to include
+them as panels that will show "No data" until the telemetry arrives.
+
+For a preview-only request, show the preview and stop. If creation needs
+confirmation, show the preview and wait. If the caller has already
+authorised creation, carry the preview evidence into the final report.
+A duplicate or unresolved decision still needs the user's direction.
+
+### Step 8: Create
+
+Call `signoz_create_dashboard` once with `schemaVersion: "v6"`, native JSON
+(never stringified), every panel id referenced by exactly one grid item, and
+`[]` / `{}` for empty collections. Do not set the top-level `name`.
+
+If the call is rejected, fix the payload from the error and retry. Do not
+remove a panel to make the call pass without saying so.
+
+Verify the persisted definition in the create response against the planned
+title, panels and queries, layout, variable wiring, and source tags. If the
+response is incomplete or truncated, read the dashboard by id with
+`signoz_get_dashboard` before reporting.
+
+### Step 9: Report
+
+Give the dashboard link returned by the tool (verbatim), then one row per
+source widget:
+
+| Datadog widget | id | SigNoz panel | Grade | Why |
+|---|---|---|---|---|
+
+Keep this table complete on large dashboards too (Datadog's templates have 30–60
+widgets): it is the audit trail the user checks panel by panel. Only notes, images
+and other static widgets may share one row ("7 notes → text panels"). Totals or a
+list of exceptions do not replace it.
+
+Follow with:
+
+- names resolved, with the evidence for each;
+- names missing, with what was searched;
+- cosmetic losses (palettes, legend columns, sparklines);
+- anything the user should check by eye: stacked charts, thresholds, split
+  widgets, pinned time spans;
+- the Datadog default time range, since SigNoz does not store one that the UI
+  applies.
+
+Record each panel's dry-run result and mapping differences in its widget
+row. Keep names and evidence, variable wiring, and shared cosmetic effects
+in one place each. Give a single report after verification when creation
+was preauthorised.
+
+Offer two follow-ups: comparing panel values with Datadog over the same time
+window (run each widget's Datadog query and the panel's SigNoz query for one
+window), and adjusting the result (`signoz-modifying-dashboards`).
+
+## Guardrails
+
+- **One row per source widget, always.** Unsupported and blocked widgets are
+  reported, never silently skipped.
+- **No write before the preview is accepted,** unless the caller authorised
+  creation in advance (Step 7).
+- **No panel without a dry run.** Report a panel as unvalidated if the dry
+  run could not run, and save it only if the user accepts that.
+- **No guessed names.** A panel built on an unconfirmed metric or key is a
+  panel that shows "No data" and looks migrated.
+- **Do not improve the dashboard.** Migrate what is there. Suggestions go in
+  the report, not into the panels.
+- **Do not copy numbers across a unit change.** Thresholds, axis bounds, and
+  markers follow the same scaling as the query.
+- **Stay in scope.** This skill creates one dashboard. Edits afterwards go to
+  `signoz-modifying-dashboards`; alerts go to
+  `signoz-migrating-datadog-monitors`.
+
+## References
+
+- [`references/datadog-dashboard-json.md`](references/datadog-dashboard-json.md): where everything lives in a Datadog export.
+- [`references/widget-mapping.md`](references/widget-mapping.md): widget → panel, option by option, with stacking, axes, thresholds, layout, variables, and units.
+- [`scripts/read_datadog_dashboard.py`](scripts/read_datadog_dashboard.py): prints the widget and name inventory for an export.
