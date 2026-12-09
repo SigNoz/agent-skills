@@ -237,7 +237,7 @@ Use the existing dry-run evidence when the saved evaluation and query
 match. Investigate any difference that could change execution. Then report:
 
 - the rule link returned by the tool (verbatim) and that it is **enabled** (or
-  **disabled** if the user requested it);
+  **disabled** if the user requested it or the Datadog monitor is a draft);
 - one row per source setting (query, window, each threshold, each option set,
   each handle, message blocks), with the SigNoz value and grade;
 - the dry-run table per group;
@@ -258,7 +258,8 @@ once. When creation was preauthorised, use one report after read-back.
 
 ## Guardrails
 
-- **Enabled on create by default (unless the user asks for disabled).** Note in
+- **Enabled on create by default (unless the user asks for disabled or the
+  Datadog monitor is a draft).** Note in
   the report that the Datadog monitor is still active until retired so the user
   can mute or remove it once both agree.
 - **No guessed channels.** A rule routed to the wrong place looks migrated

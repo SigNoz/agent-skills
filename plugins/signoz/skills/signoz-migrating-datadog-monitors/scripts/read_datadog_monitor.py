@@ -81,10 +81,11 @@ def parse_query(t, q):
         m = re.match(r'[\w-]+\("((?:[^"\\]|\\.)*)"\)', body)
         if body.startswith("formula("):
             # The text in formula("...") is arithmetic over the queries named in options.variables.
-            out["formula"] = m.group(1) if m else body
+            out["formula"] = True
+            out["formula_text"] = m.group(1) if m else body
             out["search"] = None
             out["unparsed"].append("formula over the named queries in options.variables: translate each "
-                                   "query's search, compute and group-by, then the formula")
+                                   "query's search, indexes, compute and group-by, then the formula")
             m = None
         else:
             out["search"] = m.group(1) if m else None
@@ -135,6 +136,7 @@ def parse_query(t, q):
                     "window": m.group(3), "evalWindow": window_go(m.group(3)),
                     "shift": m.group(4), "shift_seconds": seconds(m.group(4)), "query": m.group(5).strip()})
         out["matchType"] = match_type(m.group(2), op) if op else None
+        out["group_by"] = sorted(set(k.strip() for g in re.findall(r"by\s*\{([^}]*)\}", m.group(5)) for k in g.split(",")))
         return out
     m = re.match(r"(\w+)(?:\((p\d+)\))?\((last_\w+|current_\w+|next_\w+)\):(.*)$", body, re.S)
     if not m:
@@ -146,6 +148,8 @@ def parse_query(t, q):
                evalWindow=window_go(window), query=inner)
     out["cumulative"] = window.startswith("current_")
     out["matchType"] = match_type(aggr, op) if op and not pct else None
+    if op in ("==", "!=") and aggr in ("max", "min"):
+        out["note"] = f"{aggr} with {op} has no matchType: no reduction of the points gives the same decision. Report it."
     for fn in ("anomalies", "forecast", "outliers"):
         if inner.startswith(fn + "("):
             out["class"] = {"anomalies": "anomaly", "forecast": "unsupported", "outliers": "unsupported"}[fn]
@@ -169,9 +173,8 @@ def parse_query(t, q):
     elif aggr == "sum" and op and out["as_count"]:
         out["note"] = "count over the window: timeAggregation increase per step, matchType in_total"
     elif aggr == "sum" and op:
-        out["note"] = ("sum over the window, matchType in_total. The query has no .as_count(): on a counter "
-                       "this is a count over the window (increase per step), on a gauge it is a sum of readings. "
-                       "Check the metric's type.")
+        out["note"] = ("sum of the points in the window, matchType in_total. The query has no .as_count(): "
+                       "take the time aggregation from the query translation, not increase by default.")
     return out
 
 
@@ -263,6 +266,12 @@ def read_monitor(mon):
     info["message"] = read_message((info["raw_message"] or "") + "\n" + (opts.get("escalation_message") or ""))
     info["tags"] = mon.get("tags", [])
     info["priority"] = mon.get("priority")
+    if info.get("formula") is True and "formula_text" in info:
+        # A formula monitor keeps the index and group-by of each named query in options.variables.
+        named = [v for v in opts.get("variables") or [] if isinstance(v, dict)]
+        groups = [g for v in named for g in v.get("group_by") or [] if isinstance(g, dict)]
+        info["group_by"] = sorted({g["facet"] for g in groups if isinstance(g.get("facet"), str)})
+        info["indexes"] = sorted({i for v in named for i in v.get("indexes") or [] if isinstance(i, str)})
     info["multi_alert"] = bool(info.get("group_by")) or bool(mon.get("multi"))
     parsed_fields = {"id", "name", "type", "query", "message", "tags", "priority", "options"}
     info["source_fields"] = {k: v for k, v in mon.items() if k not in parsed_fields}

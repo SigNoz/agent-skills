@@ -385,7 +385,7 @@ def walk(widgets, group_path, out):
             "queries": queries,
             "formulas": formulas,
             "request_display": request_display,
-            "display": {k: definition[k] for k in WIDGET_DISPLAY_KEYS if k in definition},
+            "display": {k: source[k] for k in WIDGET_DISPLAY_KEYS if k in source},
         }
         if reason:
             entry["reason"] = reason
@@ -397,10 +397,11 @@ def walk(widgets, group_path, out):
             notes.append("mixed display types: " + ", ".join(display_types))
         if any(d.get("on_right_yaxis") for d in request_display):
             notes.append("uses a right-hand y-axis")
-        if definition.get("events"):
+        if definition.get("events") or source.get("events"):
             notes.append("has an event overlay")
-        if (definition.get("time") or {}).get("live_span"):
-            notes.append("pinned time span: " + definition["time"]["live_span"])
+        live_span = (definition.get("time") or {}).get("live_span") or (source.get("time") or {}).get("live_span")
+        if live_span:
+            notes.append("pinned time span: " + live_span)
         if any(q.get("parse") == "partial" for q in queries):
             notes.append("at least one query was only partly parsed; read it by hand")
         if wtype in STATIC_TYPES:

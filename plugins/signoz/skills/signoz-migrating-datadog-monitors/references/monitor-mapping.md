@@ -62,6 +62,8 @@ Set `stepInterval: 60` on every query unless the source used a larger
 `.rollup()`. Keep the step shorter than the evaluation window.
 `sum` + `in_total` over a rate is not a count: for a count,
 the query must use `increase` (see §4).
+`==` and `!=` map with `avg`, `sum` and `last` as shown. With `max` or `min`
+no `matchType` gives the same decision: report the monitor as unsupported.
 
 ## 3. Thresholds
 
@@ -157,7 +159,7 @@ watch the rule for a week before enabling notifications.
 | `notify_no_data: false` | `condition.alertOnAbsent: false` | absent notifications are off. Report any separate source missing-data state behavior |
 | `on_missing_data: "show_and_notify_no_data"` | `alertOnAbsent: true`, `absentFor` = 2 × window unless given | |
 | `on_missing_data: "show_no_data"` / `"default"` | `alertOnAbsent: false` | except the count case in the next row |
-| a count (log or span `count` rollup, or a metric `.as_count()` sum) with `<` or `<=`, and `on_missing_data` `default` or unset | `alertOnAbsent: true`, `absentFor` = the window in minutes | approximate. Datadog evaluates an empty count window as 0, so the monitor alerts when nothing arrives. A SigNoz query with no matching rows returns no series, and the threshold is never evaluated |
+| a log or span monitor with a `count` rollup whose comparison 0 satisfies, such as `< 1`, `<= 5` or `== 0`, and `on_missing_data` `default` or unset | `alertOnAbsent: true`, `absentFor: 1` | approximate, and it applies whatever `notify_no_data` says. Datadog evaluates an empty count window as 0, so the monitor alerts when nothing arrives. A SigNoz query with no matching rows returns no series, and the threshold is never evaluated. The window already supplies the wait, so keep `absentFor` at one minute. Report that SigNoz sends this as a no-data alert on the rule's channels, not as a tier, and that a tier already firing resolves when the window empties. If the monitor re-notifies, add `nodata` to `alertStates`. A metric monitor keeps its `notify_no_data` setting |
 | `on_missing_data: "resolve"` | `alertOnAbsent: false` | approximate. A successful evaluation with no qualifying sample resolves a previously firing threshold. SigNoz has no Datadog-style state switch or synthetic zero for an empty result |
 | `require_full_window: true` | `requireMinPoints: true`, `requiredNumPoints` based on window and step | approximate. Datadog requires data in the first bucket and allows up to three empty buckets. SigNoz checks a minimum point count |
 | `evaluation_delay: S` | none | SigNoz has no evaluation delay. Report it. If S is large (metrics that arrive late), suggest a longer window |
@@ -176,10 +178,11 @@ watch the rule for a week before enabling notifications.
 | `scheduling_options.evaluation_window` (`current_1d`...) | `evaluation.kind: "cumulative"` with the matching `schedule` | check the timezone |
 
 `alertOnAbsent` is rule-wide: SigNoz raises it only when the whole query
-returns no series. A Datadog multi alert (`by {host}`) raises no-data for each
-group that stops reporting. On a grouped rule, grade the no-data setting
-approximate and report that one missing group does not alert while the
-others still report.
+returns no series. A Datadog multi alert (`by {host}`) with no-data
+notifications raises no-data for each group that stops reporting. On a
+grouped rule, grade the no-data setting approximate and report that one
+missing group does not alert while the others still report. This holds for
+the count row above too: it fires only when every group is silent.
 
 ## 8. Message → annotations
 
@@ -223,8 +226,10 @@ new unit in the text.
 4. A match goes on **every** tier's `channels` (Datadog notifies the same
    handles for warning and critical unless `{{#is_warning}}` blocks route
    differently; if they do, route per tier). A handle that appears only
-   inside a `{{#is_recovery}}`, `{{#is_no_data}}` or `{{#is_renotify}}` block
-   is not a firing destination: leave it off the tiers and report it.
+   inside a recovery block (`{{#is_recovery}}`, `{{#is_alert_recovery}}`,
+   `{{#is_warning_recovery}}`, `{{#is_no_data_recovery}}`), a
+   `{{#is_no_data}}` block or a `{{#is_renotify}}` block is not a firing
+   destination: leave it off the tiers and report it.
 5. No match: list it as a to-do in the preview and ask: pick an existing
    channel, use notification policies (`usePolicy: true`), or create a
    channel with settings the user provides. Never create one unasked, never
@@ -244,5 +249,5 @@ new unit in the text.
 | `name` | static `alert` title, with dynamic group values in `annotations.summary` |
 
 Create rules with `disabled: false` by default (unless the user explicitly asks
-to create them disabled). Remind the user that the Datadog monitor keeps running
+to create them disabled, or the Datadog monitor is a draft). Remind the user that the Datadog monitor keeps running
 until they mute or retire it.

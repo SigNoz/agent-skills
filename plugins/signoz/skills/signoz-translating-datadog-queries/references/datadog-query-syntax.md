@@ -251,7 +251,7 @@ F: A / B * 100
 `trace.<operation>.<suffix>` are metrics Datadog derives from service entry
 spans. SigNoz stores no metric per operation. Translate to spans:
 
-| Datadog metric | SigNoz span query (always with the entry-span scope) |
+| Datadog metric | SigNoz span query (with the entry-span scope, except the client operations noted below) |
 |---|---|
 | `trace.<op>.hits` | `count()` (`.as_rate()` → `rate()`) |
 | `trace.<op>.hits.by_http_status` | `count()`. The suffix makes the HTTP status tag available: filter or group by the status attribute only when the query does |
