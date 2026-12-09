@@ -1,0 +1,225 @@
+{
+  "id": "chk-9aa-x2f",
+  "title": "Checkout service",
+  "description": "RED metrics and host health for checkout",
+  "layout_type": "ordered",
+  "reflow_type": "fixed",
+  "tags": ["team:checkout"],
+  "template_variables": [
+    {"name": "env", "prefix": "env", "available_values": [], "defaults": ["prod"]},
+    {"name": "service", "prefix": "service", "defaults": ["*"]}
+  ],
+  "widgets": [
+    {
+      "id": 1,
+      "definition": {
+        "type": "note",
+        "content": "## Checkout\nOwner: team checkout. Runbook: https://example.com/runbook",
+        "background_color": "blue",
+        "text_align": "left"
+      },
+      "layout": {"x": 0, "y": 0, "width": 12, "height": 1}
+    },
+    {
+      "id": 100,
+      "definition": {
+        "type": "group",
+        "title": "Requests",
+        "layout_type": "ordered",
+        "widgets": [
+          {
+            "id": 2,
+            "definition": {
+              "type": "query_value",
+              "title": "Error rate",
+              "precision": 2,
+              "custom_unit": "%",
+              "requests": [
+                {
+                  "response_format": "scalar",
+                  "queries": [
+                    {"data_source": "metrics", "name": "query1", "query": "sum:trace.http.request.errors{$env,$service}.as_count()", "aggregator": "sum"},
+                    {"data_source": "metrics", "name": "query2", "query": "sum:trace.http.request.hits{$env,$service}.as_count()", "aggregator": "sum"}
+                  ],
+                  "formulas": [{"formula": "query1 / query2 * 100"}],
+                  "conditional_formats": [
+                    {"comparator": ">", "value": 5, "palette": "white_on_red"},
+                    {"comparator": "<=", "value": 5, "palette": "white_on_green"}
+                  ]
+                }
+              ]
+            },
+            "layout": {"x": 0, "y": 0, "width": 3, "height": 2}
+          },
+          {
+            "id": 3,
+            "definition": {
+              "type": "timeseries",
+              "title": "Requests by status",
+              "show_legend": true,
+              "legend_layout": "vertical",
+              "requests": [
+                {
+                  "response_format": "timeseries",
+                  "queries": [
+                    {"data_source": "metrics", "name": "query1", "query": "sum:trace.http.request.hits.by_http_status{$env,$service} by {http.status_class}.as_count()"}
+                  ],
+                  "formulas": [{"formula": "query1"}],
+                  "display_type": "bars",
+                  "style": {"palette": "semantic"}
+                }
+              ],
+              "yaxis": {"min": "0", "max": "auto", "scale": "linear", "include_zero": true}
+            },
+            "layout": {"x": 3, "y": 0, "width": 5, "height": 3}
+          },
+          {
+            "id": 4,
+            "definition": {
+              "type": "timeseries",
+              "title": "Latency p95 and throughput",
+              "requests": [
+                {
+                  "response_format": "timeseries",
+                  "queries": [
+                    {"data_source": "metrics", "name": "query1", "query": "p95:trace.http.request{$env,$service}"}
+                  ],
+                  "formulas": [{"formula": "query1", "alias": "p95"}],
+                  "display_type": "line"
+                },
+                {
+                  "response_format": "timeseries",
+                  "queries": [
+                    {"data_source": "metrics", "name": "query2", "query": "sum:trace.http.request.hits{$env,$service}.as_rate()"}
+                  ],
+                  "formulas": [{"formula": "query2", "alias": "req/s"}],
+                  "display_type": "bars",
+                  "on_right_yaxis": true
+                }
+              ],
+              "markers": [{"value": "y = 0.5", "display_type": "error dashed", "label": "SLO 500 ms"}],
+              "time": {"live_span": "4h"}
+            },
+            "layout": {"x": 8, "y": 0, "width": 4, "height": 3}
+          },
+          {
+            "id": 5,
+            "definition": {
+              "type": "toplist",
+              "title": "Slowest endpoints",
+              "requests": [
+                {
+                  "response_format": "scalar",
+                  "queries": [
+                    {
+                      "data_source": "spans",
+                      "name": "query1",
+                      "search": {"query": "env:prod service:checkout operation_name:http.request -resource_name:\"GET /health\""},
+                      "compute": {"aggregation": "pc95", "metric": "@duration"},
+                      "group_by": [{"facet": "resource_name", "limit": 10, "sort": {"aggregation": "pc95", "metric": "@duration", "order": "desc"}}]
+                    }
+                  ],
+                  "formulas": [{"formula": "query1", "limit": {"count": 10, "order": "desc"}}]
+                }
+              ]
+            },
+            "layout": {"x": 0, "y": 3, "width": 6, "height": 3}
+          },
+          {
+            "id": 6,
+            "definition": {
+              "type": "list_stream",
+              "title": "Recent errors",
+              "requests": [
+                {
+                  "response_format": "event_list",
+                  "columns": [{"field": "status_line", "width": "auto"}, {"field": "timestamp", "width": "auto"}, {"field": "service", "width": "auto"}, {"field": "content", "width": "full"}],
+                  "query": {"data_source": "logs_stream", "query_string": "service:checkout status:error @http.status_code:[500 TO 599] $env", "indexes": []}
+                }
+              ]
+            },
+            "layout": {"x": 6, "y": 3, "width": 6, "height": 3}
+          }
+        ]
+      },
+      "layout": {"x": 0, "y": 1, "width": 12, "height": 7}
+    },
+    {
+      "id": 200,
+      "definition": {
+        "type": "group",
+        "title": "Hosts",
+        "layout_type": "ordered",
+        "widgets": [
+          {
+            "id": 7,
+            "definition": {
+              "type": "timeseries",
+              "title": "CPU by host",
+              "requests": [
+                {"q": "avg:system.cpu.user{$env,service:checkout} by {host} + avg:system.cpu.system{$env,service:checkout} by {host}", "display_type": "area"}
+              ]
+            },
+            "layout": {"x": 0, "y": 0, "width": 6, "height": 3}
+          },
+          {
+            "id": 8,
+            "definition": {
+              "type": "query_table",
+              "title": "Memory and restarts by pod",
+              "requests": [
+                {
+                  "response_format": "scalar",
+                  "queries": [
+                    {"data_source": "metrics", "name": "query1", "query": "avg:kubernetes.memory.usage{kube_namespace:checkout,$env} by {pod_name}", "aggregator": "avg"},
+                    {"data_source": "metrics", "name": "query2", "query": "sum:kubernetes.containers.restarts{kube_namespace:checkout,$env} by {pod_name}", "aggregator": "max"}
+                  ],
+                  "formulas": [
+                    {"formula": "query1", "alias": "Memory", "cell_display_mode": "bar"},
+                    {"formula": "query2", "alias": "Restarts", "conditional_formats": [{"comparator": ">", "value": 0, "palette": "white_on_red"}]}
+                  ]
+                }
+              ]
+            },
+            "layout": {"x": 6, "y": 0, "width": 6, "height": 3}
+          },
+          {
+            "id": 9,
+            "definition": {
+              "type": "timeseries",
+              "title": "Queue depth, smoothed, vs last week",
+              "requests": [
+                {"q": "ewma_5(avg:checkout.queue.depth{$env}), week_before(avg:checkout.queue.depth{$env})", "display_type": "line"}
+              ]
+            },
+            "layout": {"x": 0, "y": 3, "width": 6, "height": 3}
+          }
+        ]
+      },
+      "layout": {"x": 0, "y": 8, "width": 12, "height": 7}
+    },
+    {
+      "id": 10,
+      "definition": {"type": "slo", "title": "Checkout availability", "slo_id": "abc123", "view_type": "detail", "time_windows": ["30d"]},
+      "layout": {"x": 0, "y": 15, "width": 6, "height": 3}
+    },
+    {
+      "id": 11,
+      "definition": {
+        "type": "timeseries",
+        "title": "Page load (RUM)",
+        "requests": [
+          {
+            "response_format": "timeseries",
+            "queries": [
+              {"data_source": "rum", "name": "query1", "search": {"query": "@type:view @application.id:abc"}, "compute": {"aggregation": "pc75", "metric": "@view.loading_time"}, "group_by": []}
+            ],
+            "formulas": [{"formula": "query1"}],
+            "display_type": "line"
+          }
+        ]
+      },
+      "layout": {"x": 6, "y": 15, "width": 6, "height": 3}
+    }
+  ]
+}
