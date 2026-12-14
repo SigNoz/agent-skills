@@ -57,8 +57,9 @@ Map the user's intent to the right signal:
 | "How many X per Y" (count/rate grouped by dimension) | **traces** or **logs** (aggregate) | Use `signoz_aggregate_traces` or `signoz_aggregate_logs` for grouped counts. |
 | Who created, changed, or deleted a SigNoz dashboard, alert rule, view, channel, user, or role | **logs** with `source: "audit"` | SigNoz audit events. See `references/audit-queries.md`. |
 
-Traces have no unqualified full-text search; use `CONTAINS` against a discovered
-structured trace field. `searchText` convenience search is logs-only.
+Use `search('text')` in a trace `filter` to match text across span fields.
+For one field, use `CONTAINS` on a discovered trace field. Use `searchText`
+for log searches only.
 
 If the signal is genuinely ambiguous, ask the user before proceeding. The
 host application decides how the question is surfaced (e.g. a structured
