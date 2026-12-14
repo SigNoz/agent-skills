@@ -56,10 +56,12 @@ USD estimate.
 ## Missing AI data: attribute mappings
 
 1. List the saved mapping groups with `signoz_list_ai_attribute_mappings`.
-2. Take an LLM span's attributes from `signoz_get_trace_details` on one of
-   the app's traces and pass them to `signoz_test_ai_attribute_mapping`. A
-   span that gains `gen_ai.request.model` is mapped; otherwise its keys show
-   what the saved groups miss.
+2. Pick an LLM span from `signoz_search_traces`. Pass the row's `trace_id`
+   as `traceId` and `span_id` as `spanId` to `signoz_get_trace_details`.
+   Pass both `span.attributes` and `span.resource` in the same sample span
+   to `signoz_test_ai_attribute_mapping`. If the span gains
+   `gen_ai.request.model`, the mapping worked. Otherwise, check which keys
+   the saved groups missed.
 3. To check a fix, pass a draft group in `groups` with `enabled: true`.
 4. No MCP tool saves a mapping. Tell the user to add the group on the
    Attribute Mapping tab of AI Observability; mappings apply only to spans

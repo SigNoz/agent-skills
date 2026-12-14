@@ -35,7 +35,7 @@ that exists on one signal may be missing on another. Discover keys per signal.
 | What a query aggregates | a named metric | spans | log records |
 | Aggregation | `metricName` + `timeAggregation` + `spaceAggregation` | expression: `count()`, `p99(duration_nano)`, `avg(<field>)` | expression: `count()`, `count_distinct(<field>)`, `avg(<field>)` |
 | Filter | `filter.expression` string | `filter.expression` string | `filter.expression` string |
-| Free-text search | none | none | `body CONTAINS '…'`, `search('…')` |
+| Free-text search | none | `search('…')` | `body CONTAINS '…'`, `search('…')` |
 | Key discovery | `signoz_get_field_keys(signal: "metrics", metricName)` | `signoz_get_field_keys(signal: "traces", fieldContext)` | `signoz_get_field_keys(signal: "logs", fieldContext)` |
 
 ## Field contexts
