@@ -268,11 +268,10 @@ not the config:
 - `summary`: single-line headline. Include the resource scope and the
   numeric value: `"checkoutservice error rate {{$value}}% above 3%"`.
 - `description`: longer message. Include `{{$value}}`, `{{$threshold}}`,
-  the groupBy values, and a sentence on what to do or where to look. Write a
-  groupBy value as `{{$labels.<key>}}` with the key's dots as underscores
-  (`service.name` becomes `{{$labels.service_name}}`). For count-based
-  alerts include the count explicitly: `"{{$value}} crash log lines in the
-  last 5 minutes from service {{$labels.service_name}}"`.
+  group values and where to look. In rule labels and annotations, use the
+  exact `groupBy` key. With `service.name` in the query's grouping, write
+  `"{{$value}} crash log lines in the last 5 minutes from {{$service.name}}"`.
+  A static rule label does not supply a query group value.
 
 #### Common query shapes: conventions
 

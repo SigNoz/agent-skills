@@ -26,7 +26,7 @@ and an explicit `selectedQueryName`.
 |---|---|---|
 | `metric alert` / `query alert` on a metric | `METRIC_BASED_ALERT`, `threshold_rule` | exact |
 | `query alert` on an APM trace metric (`trace.<op>.hits`, `.errors`, `.duration`, `p95:trace.*`) | `TRACES_BASED_ALERT`, `threshold_rule` on spans (entry spans, as the query skill translates trace metrics) | approximate |
-| `query alert` with `change(` / `pct_change(` | `threshold_rule` with a formula and `timeShift` (§5) | approximate |
+| `query alert` with `change(` / `pct_change(` | `threshold_rule` with a formula and `timeshift` (§5) | approximate |
 | `query alert` with `anomalies(` | `anomaly_rule` (§6) | approximate |
 | `query alert` with `forecast(` | none. The trigger tests a confidence bound over the future horizon (upper for an above threshold, lower for below) | unsupported |
 | `query alert` with `outliers(` | none | unsupported |
@@ -126,7 +126,7 @@ rate vs increase, and percentiles). Then adjust it for alerting:
 with the same aggregate one shift ago.
 
 - Query A: the translated query, `disabled: true`.
-- Query B: the same query with `functions: [{name: "timeShift", args: [{value: <shift seconds>}]}]`, `disabled: true`.
+- Query B: the same query with `functions: [{name: "timeshift", args: [{value: <shift seconds>}]}]`, `disabled: true`.
 - Formula F1: `A - B` for `change`, `(A - B) / B * 100` for `pct_change`.
   `selectedQueryName: "F1"`.
 - matchType from the inner aggregator as in §2.

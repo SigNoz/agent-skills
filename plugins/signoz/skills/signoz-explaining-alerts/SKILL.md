@@ -93,20 +93,20 @@ Step 4 and say which field you could not interpret.
 
 ### Step 3: Pull a one-line fire-frequency summary
 
-Call `signoz_get_alert_history` with `timeRange: "7d"`, `state: "firing"`,
-`order: "desc"`, and a large limit. While the result's completeness note
+Call `signoz_get_alert_history` with `timeRange: "7d"`, `order: "desc"` and
+a large limit. For rule-wide counts omit `state` and `filter`. Both select
+group rows and can hide a rule transition. While the result's completeness note
 reports more results, fetch the next page exactly as the note says. The
 history is complete only when the note says all matching results were
 returned (`hasMore=false`). An absent `nextCursor` alone does not show that:
 the note can instead say the tool could not count the returned rows and more
 may exist. Treat that note, a failed call, or a pagination stopped early as
 incomplete history.
-For "resolved" / "recovered", use `state: "inactive"`; `recovering` is a
-transient keep-firing state, not resolution.
-Derive a single rule-level line from the complete set. History rows are emitted
-per label-group `fingerprint`, so never equate row count with alert-fire count.
-Count distinct rule transitions where `overallStateChanged: true` and
-`overallState: "firing"` (deduplicate rows from the same transition timestamp):
+
+For a rule, count distinct `(ruleId, unixMilli)` pairs across pages where
+`overallStateChanged: true` and `overallState: "firing"`. For resolution,
+look for a transition to `inactive`. A rule in `recovering` is still firing.
+Report `nodata` separately.
 
 > Fired N times in the last 7d (last fire: <relative-time>).
 
@@ -203,7 +203,9 @@ only on drops, and `outside_bounds` with target 3 on either. Say which
 directions the rule catches.
 
 **2. When it fires**: one paragraph covering threshold + timing.
-Decode the threshold spec into plain English using these mappings:
+Use the threshold table in `signoz://alert/instructions` to decode each tier.
+Report unfamiliar codes as unknown. When the table is unavailable, use these
+mappings for stored numeric strings.
 
 - `op` codes: `1` above, `2` below, `3` equal, `4` not equal, `5`
   above-or-equal, `6` below-or-equal, `7` outside-bounds
@@ -243,12 +245,12 @@ high-impact ones:
   alert. Always call this out for production-tier rules.
 - **`alertOnAbsent: true` but `nodata` not in `renotify.alertStates`**:
   the absent-data fire pages once and then goes silent (easy to miss).
-- **Annotation template variables**: the `signoz_create_alert` schema
-  shows `{{$labels.service_name}}` for the `service.name` label and
-  `signoz://alert/examples` writes `{{$service.name}}`, so do not call
-  either form broken from the config alone. Flag a variable only when it
-  names something the rule does not produce (not a `groupBy` key, `$value`,
-  or `$threshold`). A static rule label is not available to an annotation.
+- Check rule labels and annotations against the query's `groupBy` keys.
+  For `service.name`, `{{$service.name}}` inserts the service. Flag
+  `{{$labels.service_name}}` because it looks up a different key and can
+  render blank. An explicit lookup such as `{{index $labels "service.name"}}`
+  works. Keep `{{$value}}` and `{{$threshold}}`. Static rule labels do not
+  supply template variables.
 - **`having` on an aggregation a logs or traces query does not select**:
   the alert guide requires a `having.expression` aggregation to be in that
   query's own `aggregations`. Flag `count() > N` on a query whose

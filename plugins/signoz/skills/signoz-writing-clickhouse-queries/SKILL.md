@@ -72,28 +72,30 @@ tenant's error.
 Metrics: where a Workflow step names the reference, build from the examples
 resource and check column names and types against the schema resource.
 
-The metrics examples assume a cumulative counter, underscore label names such
-as `service_name`, and one join shape. A query that assumes wrong returns no
-rows, or a fraction of the true value, without an error. For a metrics query:
+Check the assumptions in any metrics example against the tenant. A query
+can silently omit series.
 
 1. Call `signoz_list_metrics` with the metric name and read its temporality.
    For a `Delta` counter, filter `temporality = 'Delta'` and compute the rate
-   as `sum(value) / <bucket seconds>`. The `lagInFrame` difference in the
-   examples is for cumulative counters only.
+   as `sum(value) / <bucket seconds>` over complete buckets. Cumulative
+   counters need per-series differences and reset handling.
 2. Call `signoz_get_field_keys` with `signal: "metrics"` and the metric name.
    Use the label names it returns, exactly as spelled, in
    `JSONExtractString(labels, '<name>')`: one tenant stores `service.name`,
    another `service_name`.
-3. Keep the examples' join shape: `distributed_samples_v4` joined directly to
-   the label subquery on the local `time_series_v4*` table, in one `SELECT`.
-   If the samples are aggregated in a subquery before the join, read the
-   labels from `distributed_time_series_v4*`. On a sharded cluster the local
-   table holds only part of the series, and the join drops the rest.
+3. Match the metadata table and its time bounds to the selected window.
+   A direct join on each shard can use local `time_series_v4*` labels.
+   After aggregating `distributed_samples_v4` in a subquery, join
+   `distributed_time_series_v4*` labels so other shards' series still match.
+   For a window under six hours use `distributed_time_series_v4` and round
+   the metadata start down to the hour (3,600,000 ms). Keep the sample bounds
+   unchanged. For longer windows, follow the table and interval pairs in
+   `signoz://dashboard/clickhouse-metrics-example`.
 4. Check the result. Run the SQL through `signoz_execute_builder_query` as a
    `clickhouse_sql` query over a short window, and run `signoz_query_metrics`
-   for the same metric, window, step, filter, and grouping. Compare one
-   group: the final values when the builder can express the same
-   calculation, otherwise the per-step aggregation the SQL builds on. If
+   for the same metric, window, step, filter and grouping. Check the returned
+   groups and compare their values. When the builder cannot express the
+   final calculation, compare the per-step aggregation the SQL uses. If
    they differ, or the SQL returns no rows, fix the query before giving it
    to the user. If the tools are unavailable, say the query was not checked.
 
