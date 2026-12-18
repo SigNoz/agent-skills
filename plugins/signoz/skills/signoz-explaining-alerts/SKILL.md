@@ -354,12 +354,16 @@ Offering no follow-ups is better than offering wrong ones.
 2. `signoz_get_alert id=42` → traces formula (A errored spans / B
    total spans × 100), single critical threshold at 5%, `op=1`,
    `matchType=1`, channel `pagerduty-oncall`.
-3. `signoz_get_alert_history id=42 timeRange=7d state=firing order=desc`
-   → fired 3 times, last fire 2h ago.
+3. `signoz_get_alert_history id=42 timeRange=7d order=desc` without
+   `state` or `filter`. For each next page, pass `data.nextCursor` as
+   `cursor` with the fixed `start`, `end` and `order` from the result note.
+   Count distinct `(ruleId, unixMilli)` pairs with `overallStateChanged: true`
+   and `overallState: "firing"` across all pages.
+   The complete history shows three starts, most recently 2h ago.
 4. Replies:
 
    > **TL;DR**: Fires when checkout's span error rate (errored spans / all
-   > spans) exceeds 5% at any point in the last 5 min, pages
+   > spans) exceeds 5% at any point in the last 5 min. Routes to
    > `pagerduty-oncall`. Fired 3 times in the last 7d (last 2h ago).
    >
    > **What it watches**: traces from `service.name = 'checkout'`.
