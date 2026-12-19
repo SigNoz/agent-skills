@@ -10,6 +10,8 @@ Translate one Datadog query and resolve its names against the workspace.
 For a dashboard or monitor migration, load this skill once and apply it to
 each query. The caller owns the dry run of the final panel or alert query.
 Run Step 6 here for standalone translations. All SigNoz calls are read-only.
+Return confirmed translation defects to the caller. Never submit migration
+feedback from this skill, including on a tool error.
 
 ## Prerequisites
 
@@ -19,8 +21,9 @@ This skill calls SigNoz MCP tools (`signoz_list_metrics`,
 `signoz_aggregate_traces`, `signoz_aggregate_logs`). Confirm the `signoz_*`
 tools are available. If the client defers tools, load the discovery and
 execution tools for the signals in this task in one tool search. Reuse
-tools the caller has loaded. Run `signoz-mcp-setup` if the tools are
-unavailable. Do not hand back an untested query as if it were verified.
+tools the caller has loaded. Offer `signoz-mcp-setup` if the tools are
+unavailable. Avoid setup changes during audits and previews. Mark
+untested queries unverified.
 
 A Datadog connection is optional. Use it for metric metadata when the
 source reading needs confirmation. Reuse each result for the same metric.
@@ -37,7 +40,8 @@ Do NOT use when:
 - The user wants a whole dashboard moved → `signoz-migrating-datadog-dashboards`.
 - The user wants a SigNoz query with no Datadog source → `signoz-generating-queries`.
 - The telemetry is not in SigNoz yet and the question is how to send it →
-  `signoz-setting-up-observability`.
+  `signoz-migrating-datadog-instrumentation`. Explain the gap first.
+  A translation request alone gives no permission to edit collection.
 
 ## The two rules that decide most translations
 
@@ -90,16 +94,17 @@ them as variables and record which tag key each one stands for.
 
 Resolve every metric name, tag key, and filter value.
 
-Check the working directory's `mapping/datadog-signoz-mapping.json` once
-per migration. Check that exact path alongside tool loading or other
-independent reads, and reuse the caller's result, including an absent
-file. Use applicable `confirmed` and `decided-by-user` entries without
-searching again. Search once more for a name marked `missing` at the start of
-each migration, because the data may have arrived since, and reuse that
-result for the rest of the run. Record new resolutions
-with evidence in the mapping when writes are in scope (see
-[`references/workspace-mapping.md`](references/workspace-mapping.md)).
-For preview-only requests, keep them in the report.
+Reuse evidence only within this run for the same source org, workspace,
+service, environment and collection route. In a coordinated migration,
+including nested dashboard and monitor calls, use the caller's fresh
+in-memory mapping. Skip all disk mapping reads and writes. Rediscover after
+a scope, version or route change. Confirm fresh scoped data before handover.
+
+For standalone calls treat saved entries, including `confirmed` and
+`decided-by-user`, as candidates. Recheck them and any missing names against
+live discovery once per scope. Flag stale decisions instead of replacing them.
+Follow [`references/workspace-mapping.md`](references/workspace-mapping.md)
+for workspace checks and persistence. An audit or preview writes nothing.
 
 Send independent reads as multiple tool calls in the same assistant
 message when the client supports it. Load the relevant guides while
@@ -110,18 +115,19 @@ results before sending any call whose arguments depend on them.
 
 Resolve each tag **per metric**: the same Datadog tag can be a resource
 attribute on one metric and a point attribute on another. DogStatsD and StatsD
-data keep `service` and `env` as point attributes, while OTLP data has resource
-`service.name`. An environment can sit under both `deployment.environment.name`
-and the older `deployment.environment`. When both hold the value, filter on
-both (`(a = 'prod' OR b = 'prod')`) or part of the data is silently lost.
+can have `service` and `env` as point attributes. OTLP often has resource
+`service.name`. An environment can sit under `deployment.environment.name`
+or the older `deployment.environment`. If the keys cover complementary parts
+of the same verified population, filter on both (`(a = 'prod' OR b = 'prod')`).
+Check overlapping records for conflicts first. Hold conflicting selections.
 For a negated filter, negate the whole group
 (`NOT (a = 'prod' OR b = 'prod')`). `a != 'prod' OR b != 'prod'` lets the
 excluded value back in through the key a series lacks.
 
 For each name try, in order:
 
-1. **Same name.** Data sent through the Datadog receiver, DogStatsD, or a
-   StatsD receiver keeps its Datadog name. Search for it first:
+1. **Same name.** A receiver, namespace or transform can rename a series.
+   Search for the original name first with
    `signoz_list_metrics(searchText: "<one distinctive word>")`.
 2. **Candidate from the mapping tables** in
    [`references/name-mapping.md`](references/name-mapping.md).
@@ -131,8 +137,9 @@ For each name try, in order:
 4. **Generated in Datadog?** Before blocking, check whether Datadog generated
    the metric from logs or spans (see Step 2). If so, translate its definition
    instead of looking for a stored metric.
-5. **Ask or block.** Several plausible matches → show them and ask. None →
-   the name is `blocked`; say what was searched.
+5. **Resolve or block.** Narrow candidates by source, unit and observed groups.
+   Return remaining conflicts together with the affected queries. If nothing
+   matches, mark the name `blocked` and say what was searched.
 
 One `signoz_list_metrics` substring search can cover several candidates
 with a shared distinctive substring. Reuse each returned exact match and
@@ -157,16 +164,29 @@ For a field used only for grouping, use its discovered descriptor and
 report observed groups from the dry run. List values separately if needed
 for a filter, a template variable, or to decide a mapping.
 
-Datadog lowercases tag values. If the literal is absent and there is no
-confirmed mapping, look for a near match among the returned values. With one
-near match, dry-run the query with it, report it as an unconfirmed candidate,
-and ask the user to confirm it. A dry run on a candidate shows the query
-works; it does not show the two names mean the same thing, so the grade stays
-`blocked` until the user confirms. With several near matches or none, show
-the returned values and ask before any dry run.
+Use [standard tag mappings](references/name-mapping.md#resource-tags) and
+the effective deployment or Collector configuration before asking about an
+alias. For example, map `env:prod` to `deployment.environment.name=production`
+automatically when the deployment explicitly links those values and a fresh
+scoped query selects the intended group and excludes its neighbor. Record the
+evidence and reuse it within this scope. An equivalent spelling in another
+metric, service or environment needs its own evidence.
+
+Datadog lowercases values. A single near match or successful query alone
+cannot establish equivalence. With one unresolved candidate, a diagnostic
+dry run may show its effect. Mark it unconfirmed and keep the grade `blocked`.
+With several candidates or none, skip that dry run. Return unresolved choices
+to the calling skill for one combined review. In standalone use ask once
+about remaining conflicts and report missing data separately.
 
 Record each resolution as
 `<datadog name> → <signoz name> (<how it was confirmed>)`.
+
+For coordinated runs, test the complete selector against an included
+group, an excluded neighbor and records without the field. Preserve the
+source's missing-tag behavior, especially for negative matches. A rare
+event with no recent matches needs a known occurrence or an approved
+replay. Never remove a predicate to make a query return data.
 
 ### Step 4: Translate
 

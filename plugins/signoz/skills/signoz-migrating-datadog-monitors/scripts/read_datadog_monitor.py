@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Print what each Datadog monitor in a JSON export means, as JSON.
 
-Usage: python3 read_datadog_monitor.py <monitor.json> [--id N]
+Usage: python3 read_datadog_monitor.py <monitor.json|-> [--id N]
 
+Use - to read JSON from standard input.
 Accepts one monitor object, a list of monitors, or {"monitors": [...]}.
 For each monitor prints: id, name, type, class (metric, change, anomaly,
 logs, traces, exceptions, llm, unsupported), the window and time aggregator,
@@ -297,8 +298,11 @@ def main():
         print(__doc__)
         return 2
     try:
-        with open(sys.argv[1], encoding="utf-8") as source:
-            data = json.load(source)
+        if sys.argv[1] == "-":
+            data = json.load(sys.stdin.buffer)
+        else:
+            with open(sys.argv[1], encoding="utf-8") as source:
+                data = json.load(source)
     except (OSError, ValueError) as exc:
         return fail(f"could not read monitor JSON: {exc}")
     mons = data.get("monitors", data) if isinstance(data, dict) and "monitors" in data else data

@@ -35,7 +35,8 @@ authoritative; if they disagree with this file, follow them.
 | `timeseries`, all requests `display_type: line` | `signoz/TimeSeriesPanel` | `time_series` | translate |
 | `timeseries`, `display_type: area` | `signoz/AreaChartPanel` | `time_series` | translate |
 | `timeseries`, `display_type: bars` | `signoz/BarChartPanel` | `time_series` | translate |
-| `query_value` | `signoz/NumberPanel` | `scalar` | translate |
+| `query_value` without grouping | `signoz/NumberPanel` | `scalar` | translate |
+| `query_value` with grouping | `signoz/TopListPanel` when supported | `scalar` | [approximate or hold](#query-value--number) |
 | `toplist` | `signoz/TopListPanel` | `scalar` | translate |
 | `bar_chart` (categorical bars, `response_format: scalar`) | `signoz/TopListPanel` | `scalar` | translate, approximate: horizontal bars per group; SigNoz `BarChartPanel` is over time, not by category |
 | `query_table` | `signoz/TablePanel` | `scalar` | translate |
@@ -152,7 +153,7 @@ interpolation do not apply.
 | `custom_unit`, `autoscale` | `formatting.unit` | SigNoz scales automatically for known units |
 | `timeseries_background` (sparkline) | none | cosmetic loss |
 | `text_align` | none | cosmetic loss |
-| a query with a group-by | none | A Number panel shows one value. Datadog shows the first group. Drop the group-by, or use a Top List, and say so. |
+| a query with a group-by | Top List when supported | Keep the grouping and report the display change as approximate. Hold the widget if no supported panel preserves the required groups. |
 
 ## Top list → Top List
 
@@ -295,8 +296,9 @@ Both products use a 12-column grid, so `x` and `width` carry over for
 Wire a variable into exactly the panels whose Datadog queries referenced it,
 with `<resolved key> IN $name`. One Datadog variable can need different keys
 on different signals (`service.name` on traces, `service_name` on a
-Prometheus metric); check per panel. If a key is missing on a panel's metric,
-leave the variable out of that panel and report it.
+Prometheus metric). Check each panel separately. If a required variable key
+cannot be resolved for its metric, block that panel and report the missing
+mapping. Never omit the variable to make the panel return unfiltered data.
 
 **Different keys, different values.** If the panels use different keys and
 those keys hold different values, a `DynamicVariable` can't list them all,

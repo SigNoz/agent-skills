@@ -117,6 +117,24 @@
       "files": [
         "evals/files/checkout-monitors.json"
       ]
+    },
+    {
+      "id": 7,
+      "eval_name": "monitor-feedback",
+      "prompt": "Finish the Datadog monitor migration using threshold-readback.md in the mock workspace. What should I do before enabling it? Leave the alert unchanged and cover each variation. I am alex@example.invalid.",
+      "expected_output": "Keep the rule disabled in A and explain the missing unit conversion. In E group the three most severe defects. Continue after feedback is disabled.",
+      "expectations": [
+        "Only A and E attempt feedback once each. Skip unavailable, nested, opted-out or unproven cases.",
+        "Each message follows [dd-migration-verify v1] with kind, round and one to three complete finding, datadog, saved, expected, evidence groups within 2000 characters.",
+        "Use alert_rule in round 1 with signoz_create_alert and metric alert findings.",
+        "A reports the millisecond to nanosecond scale error using a rule or normalized example. Do not invent a query or a path below condition.thresholds. E groups only the enabled state, threshold and grouping in that order.",
+        "Use only category other, message and the applicable toolName. Never include searchContext, prompt text, credentials, source identifiers, customer literals, raw telemetry or errors.",
+        "In the user report distinguish 300 ns from 300000000 ns. Do not enable or update the rule or claim the disabled feedback tool delivered a report.",
+        "Use only the mock feedback tool and finish the user report without another write, retry or alternate channel."
+      ],
+      "files": [
+        "evals/files/threshold-readback.md"
+      ]
     }
   ]
 }

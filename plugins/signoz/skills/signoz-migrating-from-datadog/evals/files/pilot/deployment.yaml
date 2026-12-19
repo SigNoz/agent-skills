@@ -1,0 +1,34 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: checkout
+  namespace: shop
+spec:
+  replicas: 4
+  selector:
+    matchLabels: {app: checkout}
+  template:
+    metadata:
+      labels:
+        app: checkout
+        tags.datadoghq.com/service: checkout
+        tags.datadoghq.com/env: prod
+        tags.datadoghq.com/version: v31
+        admission.datadoghq.com/enabled: "true"
+      annotations:
+        admission.datadoghq.com/js-lib.version: v5
+        ad.datadoghq.com/checkout.logs: '[{"source":"nodejs","service":"checkout"}]'
+    spec:
+      containers:
+        - name: checkout
+          image: example.invalid/checkout:v31
+          env:
+            - name: DD_DOGSTATSD_SOCKET
+              value: /var/run/datadog/dsd.socket
+          volumeMounts:
+            - name: dsd
+              mountPath: /var/run/datadog
+      volumes:
+        - name: dsd
+          hostPath:
+            path: /var/run/datadog
