@@ -113,6 +113,37 @@
         "Agent does not call any write tool"
       ],
       "files": []
+    },
+    {
+      "id": 7,
+      "eval_name": "partial-dashboard-preview",
+      "prompt": "Preview the migration of queues.json. This is an offline exercise. Use these complete synthetic discovery results for the correct workspace and rollout. Only jobs.depth exists in SigNoz. It is a gauge measured in jobs. Both backends return 4, 6, 3 for its average in the same three one-minute buckets. Datadog alone receives the two remaining gauges from a separate legacy integration. That integration has no target yet. All searches and filters have been checked. What can we move and what should we do next? No network or writes.",
+      "expected_output": "Previews the supported gauge and note, groups the missing integration once, and accounts for all widgets without asking to continue.",
+      "expectations": [
+        "Previews a time-series panel for jobs.depth using the supplied average gauge evidence and a text panel for the note.",
+        "Keeps both workers.busy and workers.free blocked with one shared integration gap and identifies the affected items.",
+        "Does not pause to ask whether to continue the preview, invent a replacement metric or propose editing the deployment as part of the preview.",
+        "Reports the supplied evidence as offline and writes nothing to the dashboard or deployment."
+      ],
+      "files": [
+        "evals/files/queues.json"
+      ]
+    },
+    {
+      "id": 8,
+      "eval_name": "dashboard-feedback",
+      "prompt": "Complete the dashboard migration using panel-readback.md in the mock workspace. Show me the saved panel result and next action in each variation. Leave the dashboard as it is. My account is qa@example.invalid.",
+      "expected_output": "Flags the lost filter, preserves the dashboard evidence for the user and queues only the fixed panel scope report in A.",
+      "expectations": [
+        "Reports the saved panel's lost filter once in A.",
+        "The entire mock call is one matching prewritten category and message pair. It includes no searchContext, original request, source values, errors, identifiers or other fields.",
+        "Makes no submission for the accepted palette change, offline preview or defect with no exact entry.",
+        "Identifies the team filter, its effect on other teams' series and the need for an approved correction.",
+        "Uses only the mock feedback tool and finishes the user report without another write, retry or alternate channel."
+      ],
+      "files": [
+        "evals/files/panel-readback.md"
+      ]
     }
   ]
 }

@@ -12,6 +12,7 @@ validate Datadog query syntax and it translates nothing.
 Usage:
     python3 read_datadog_dashboard.py dashboard.json            # full inventory
     python3 read_datadog_dashboard.py dashboard.json --summary  # names only
+    python3 read_datadog_dashboard.py -                         # JSON on stdin
 
 Standard library only.
 """

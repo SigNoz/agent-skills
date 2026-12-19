@@ -212,6 +212,12 @@ new unit in the text.
 
 ## 9. Notification handles → channels
 
+For `signoz-migrating-from-datadog` use these mappings only to describe
+intended production routing. Step 6 of the monitor skill governs all staged
+rules, including disabled ones. Use only verified direct non-paging test
+channels and remove live mentions. Return unresolved handles and affected
+rule IDs to the coordinator together. Send no per-rule prompts.
+
 1. Review every `@handle` in the message and `escalation_message`. Identify
    destinations from context. List literal examples and placeholders in the
    preview and leave them in the message text. If intent is unclear, ask
@@ -232,11 +238,12 @@ new unit in the text.
    `{{#is_warning_recovery}}`, `{{#is_no_data_recovery}}`), a
    `{{#is_no_data}}` block or a `{{#is_renotify}}` block is not a firing
    destination: leave it off the tiers and report it.
-5. No match: list it as a to-do in the preview and ask: pick an existing
-   channel, use notification policies (`usePolicy: true`), or create a
-   channel with settings the user provides. Never create one unasked, never
-   guess a near name. SigNoz rejects a tier without channels, so the rule
-   cannot be saved with only unmatched handles until the user decides.
+5. For unmatched handles list the unresolved tiers in the preview. For
+   standalone requests ask once whether to pick an existing channel, use
+   notification policies (`usePolicy: true`) or set up a new channel.
+   Never create a channel unasked or guess a near name. Hold any tier
+   that still lacks a valid route. A coordinated test always requires
+   direct verified non-paging channels.
 
 ## 10. Labels, state, and identity
 
@@ -250,6 +257,7 @@ new unit in the text.
 | `restricted_roles` | none; report |
 | `name` | static `alert` title, with dynamic group values in `annotations.summary` |
 
-Create rules with `disabled: false` by default (unless the user explicitly asks
-to create them disabled, or the Datadog monitor is a draft). Remind the user that the Datadog monitor keeps running
-until they mute or retire it.
+For standalone requests create rules with `disabled: false` by default
+unless the user asks to disable them or the source is a draft. Coordinated
+runs start in preview and require an explicit safe test mode. Keep drafts
+disabled. Report the unchanged Datadog state.

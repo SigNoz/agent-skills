@@ -12,8 +12,8 @@ Every row is a **candidate**. Confirm it with `signoz_get_field_keys`,
 querying before using it. What a workspace stores depends on its collectors:
 
 - **OTel-native collection** → OTel names (right-hand column).
-- **Datadog receiver / DogStatsD bridge** → Datadog names are kept (left-hand
-  column). Always check for the Datadog name first.
+- **Datadog receiver / DogStatsD bridge** → check for retained Datadog names
+  (left-hand column) and receiver-specific translations.
 - **Prometheus scrape** → exporter names with underscores.
 
 ## Where Datadog tags come from
@@ -30,8 +30,9 @@ querying before using it. What a workspace stores depends on its collectors:
 
 Tag values are lowercased by Datadog and may be normalised (`-` and `_`
 handling, 200-character limit). OTel attribute values keep their original
-case. Compare values case-insensitively when matching, then use the exact
-SigNoz spelling.
+case. Compare case-insensitively to find candidates. Confirm the deployment
+and selected groups before using the exact SigNoz spelling. Keep distinct
+values separate when normalization would merge groups.
 
 ## Resource tags
 

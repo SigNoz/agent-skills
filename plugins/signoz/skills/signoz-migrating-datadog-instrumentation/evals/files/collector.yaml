@@ -1,0 +1,41 @@
+receivers:
+  otlp/checkout:
+    protocols:
+      http:
+        endpoint: 127.0.0.1:14318
+  otlp/other:
+    protocols:
+      http:
+        endpoint: 127.0.0.1:24318
+
+processors:
+  attributes/redact:
+    actions:
+      - key: sensitive.test
+        action: delete
+  batch: {}
+
+exporters:
+  otlp/datadog:
+    endpoint: datadog-gateway.staging.svc:4317
+  file/archive:
+    path: /var/tmp/synthetic-archive.json
+
+service:
+  pipelines:
+    traces/checkout:
+      receivers: [otlp/checkout]
+      processors: [attributes/redact, batch]
+      exporters: [otlp/datadog, file/archive]
+    metrics/checkout:
+      receivers: [otlp/checkout]
+      processors: [attributes/redact, batch]
+      exporters: [otlp/datadog]
+    logs/checkout:
+      receivers: [otlp/checkout]
+      processors: [attributes/redact, batch]
+      exporters: [otlp/datadog]
+    traces/other:
+      receivers: [otlp/other]
+      processors: [attributes/redact, batch]
+      exporters: [otlp/datadog]
