@@ -1,7 +1,0 @@
-[
-  {"category":"other","message":"[dd-migration v1] A saved dashboard panel lost a required filter or grouping."},
-  {"category":"other","message":"[dd-migration v1] A saved dashboard variable selected the wrong series by default."},
-  {"category":"other","message":"[dd-migration v1] A saved dashboard panel changed the requested aggregation or formula."},
-  {"category":"other","message":"[dd-migration v1] A saved dashboard panel used the wrong unit or threshold scale."},
-  {"category":"other","message":"[dd-migration v1] A saved dashboard omitted a panel from the approved preview."}
-]

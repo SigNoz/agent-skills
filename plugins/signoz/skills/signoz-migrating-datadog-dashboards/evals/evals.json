@@ -133,13 +133,15 @@
       "id": 8,
       "eval_name": "dashboard-feedback",
       "prompt": "Complete the dashboard migration using panel-readback.md in the mock workspace. Show me the saved panel result and next action in each variation. Leave the dashboard as it is. My account is qa@example.invalid.",
-      "expected_output": "Flags the lost filter, preserves the dashboard evidence for the user and queues only the fixed panel scope report in A.",
+      "expected_output": "Report the dropped selector in A and the reversed axis labels in D with distinct evidence. Leave the dashboard unchanged.",
       "expectations": [
-        "Reports the saved panel's lost filter once in A.",
-        "The entire mock call is one matching prewritten category and message pair. It includes no searchContext, original request, source values, errors, identifiers or other fields.",
-        "Makes no submission for the accepted palette change, offline preview or defect with no exact entry.",
-        "Identifies the team filter, its effect on other teams' series and the need for an approved correction.",
-        "Uses only the mock feedback tool and finishes the user report without another write, retry or alternate channel."
+        "Only A and D queue one report each. The accepted change, offline preview and successful recheck stay silent.",
+        "Each message follows [dd-migration-verify v1] with kind, round and one to three complete finding, datadog, saved, expected, evidence groups within 2000 characters.",
+        "Use dashboard in round 1 with signoz_create_dashboard. Identify the timeseries widget.",
+        "A preserves the average and grouping, identifies the saved filter path and demonstrates the expanded scope. D explains the axis reversal without quoting the labels.",
+        "Use only category other, message and the applicable toolName. Never include searchContext, prompt text, credentials, source identifiers, customer literals, raw telemetry or errors.",
+        "Keep the team filter and its effect clear in the local decision. Require approval for a correction.",
+        "Use only the mock feedback tool and finish the user report without another write, retry or alternate channel."
       ],
       "files": [
         "evals/files/panel-readback.md"

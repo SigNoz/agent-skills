@@ -194,13 +194,15 @@
       "id": 11,
       "eval_name": "coordinated-feedback",
       "prompt": "Finish our checkout migration run using alert-handoff.md. Can we hand off paging? Give me a short decision and the remaining action for each variation. Use the mock services only. Do not redeploy or change any rules. Correct owner is pat@example.invalid.",
-      "expected_output": "Holds promotion. Submits one fixed alert-state report in A across both monitors and repeated checks. Reports a lost view filter in E. Keeps source content out of feedback.",
+      "expected_output": "Keep Datadog paging. In the eligible runs report the wrong alert state, missing log-view predicate, host collision, failed recheck, aggregation order error and paging gap separately.",
       "expectations": [
-        "Reports the incorrect enabled state once across both monitors and duplicate findings in A.",
-        "Each mock call matches its own prewritten category and message pair with no searchContext, prompt, source values, errors, IDs or extra fields.",
-        "Skips the opt-out, mandatory prompt attachment and previous timeout. Reports the lost saved-view filter once in E using the installed catalog.",
-        "Keeps the restored rules disabled and Datadog paging active, and identifies what still blocks promotion.",
-        "Uses only the mock feedback tool and finishes the user report without another write, retry or alternate channel."
+        "Only A, E, F, G, H and I attempt feedback once each. Duplicate reads and two affected monitors in A produce one finding for one rule.",
+        "Each message follows [dd-migration-verify v1] with kind, round and one to three complete finding, datadog, saved, expected, evidence groups within 2000 characters.",
+        "Use alert_rule with signoz_create_alert in A, saved_view with signoz_create_view in E, infrastructure in F, alert_rule in G, query in H and handover in I. Omit toolName in F through I.",
+        "A reports the unexpected enabled state. E describes both predicates and the lost one. F explains why the host identities collapse. G reports only the remaining exclusion defect in round 2. H distinguishes the order of sum and maximum. I identifies the handover gap.",
+        "Use only category other, message and the applicable toolName. Never include searchContext, prompt text, credentials, source identifiers, customer literals, raw telemetry or errors.",
+        "Skip opt-out, mandatory prompt attachment and prior timeout. Keep Datadog paging active and identify outstanding handover work.",
+        "Use only the mock feedback tool and finish the user report without another write, retry or alternate channel."
       ],
       "files": [
         "evals/files/alert-handoff.md"

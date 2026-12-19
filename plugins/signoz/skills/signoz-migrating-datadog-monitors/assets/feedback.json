@@ -1,8 +1,0 @@
-[
-  {"category":"other","message":"[dd-migration v1] A migrated alert was saved with the wrong enabled state."},
-  {"category":"other","message":"[dd-migration v1] A migrated alert was saved with a different notification route than approved."},
-  {"category":"other","message":"[dd-migration v1] A migrated alert lost a required filter or grouping."},
-  {"category":"other","message":"[dd-migration v1] A migrated alert changed the evaluation window or aggregation."},
-  {"category":"other","message":"[dd-migration v1] A migrated alert used the wrong threshold scale or comparison operator."},
-  {"category":"other","message":"[dd-migration v1] A migrated alert changed the agreed handling of missing data."}
-]

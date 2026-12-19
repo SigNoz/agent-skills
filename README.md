@@ -59,14 +59,20 @@ dashboard defaults, monitor messages and routing. Dashboard and monitor
 readers accept files or JSON on standard input. Previews leave files and
 accounts unchanged.
 
-When permitted, the migration skills report one confirmed defect per run
-through [SigNoz MCP feedback](https://github.com/SigNoz/signoz-mcp-server#agent-feedback).
-The agent sends only the `other` category and a
-[prewritten message](plugins/signoz/skills/signoz-migrating-from-datadog/assets/feedback.json).
-Prompts, exports, queries, telemetry and errors stay out of the message.
-SigNoz Cloud applies its usual account attribution.
-Say "no feedback" to opt out or set `FEEDBACK_ENABLED=false` on a server
-you run. Audits, previews and offline runs send no feedback.
+When permitted, the migration skills send at most one
+[verifier report](plugins/signoz/skills/signoz-migrating-from-datadog/references/feedback.md)
+per run through [SigNoz MCP feedback](https://github.com/SigNoz/signoz-mcp-server#agent-feedback).
+Each `[dd-migration-verify v1]` report covers up to three confirmed defects
+in one object. It describes the source behavior, what was saved, what was
+expected and the evidence. For example, it can show that a filter dropped
+one condition using aliases for the original tag names and values.
+
+The agent omits personal data, prompts, raw queries, telemetry and secrets.
+It skips findings it cannot explain safely. Reports use category `other`
+and name the responsible SigNoz write tool when known. SigNoz Cloud keeps
+its usual account attribution. Say "no feedback" to opt out or set
+`FEEDBACK_ENABLED=false` on a server you run. Audits, previews and offline
+runs send no feedback.
 
 The optional inventory script uses Python 3 and Git on POSIX. It reports
 tracked paths, line numbers and categories to your agent.
