@@ -92,11 +92,14 @@ privacy or infrastructure. Check derived metrics and shared dependencies.
   only the appended entries and new exporter restores the original config.
   Split shared traffic before adding any destination.
 - For a traces-only canary, show the effective endpoint, protocol and
-  headers. Verify propagation across a downstream hop. With W3C Trace
-  Context the server span must share the trace ID and use the upstream
-  client span ID as its parent. Disable new SDK metric and log exporters.
-  Name the retained paths and remaining work, such as preserving
-  distribution units and applying masking before export.
+  headers. Trace one request through the canary to a named downstream
+  service, including a hop between old and new instrumentation. For W3C
+  Trace Context, check the outgoing `traceparent`. The downstream server
+  span must share its trace ID and use the caller's client span as parent.
+  Disable new SDK metric and log exporters. Name the retained paths and
+  what a later move must prove. For a DogStatsD distribution, compare
+  units and percentiles across sketches and histogram buckets. For logs,
+  reproduce masking before export.
 - For DogStatsD, show which process owns each UDP port or Unix datagram
   socket. A second Agent HTTP destination receives processed data. It
   cannot mirror those datagrams. Give each raw stream one aggregator.

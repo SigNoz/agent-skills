@@ -89,7 +89,8 @@ does not authorize a change.
 
 ```text
 Scope     source site/org → workspace, workload/env, repo and deployed revisions
-Route     signal → producer → collector/bridge → target, version, rollback owner
+Route     previous revision and path → deployed revision and path, rollback owner
+Expired   mappings and checks tied to the previous path, replacement queries
 Checks    UTC window, cohort, agreed limits, observed differences, missing groups
 Items     source identity/revision → target ID or view UUID/name, decision and evidence
 Receipt   action, prior → observed revision, definition, live comparison, delivery, gaps
