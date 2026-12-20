@@ -423,21 +423,21 @@ change; report it as `references/audit-queries.md` describes.
   with time bounds from SigNoz's variables and a `LIMIT`.
 - **Scope boundary**: This skill queries data. If the user wants to wrap the
   query into a recurring alert, redirect to `signoz-creating-alerts`.
-- **Return a runnable query when the user asks for one.** If the host
-  does not define an `apply_filter` action, show the query in a code block.
-  Omit action markup and skip calls made solely to populate the action.
-  Never emit `apply_filter` for audit queries or one-shot data questions.
-- **Use `apply_filter` only when the host supports it and the user's primary
-  goal is a runnable Explorer query.** Follow the host's action format on the
-  final message. Copy the full v5 `query` object verbatim from a successful
-  `signoz_execute_builder_query` call in this turn. Include the entire
-  query-range envelope (`schemaVersion: "v1"`, `start`, `end`, `requestType`,
-  `compositeQuery`). Never reconstruct it from the inner `compositeQuery`.
-  If you used a simplified tool (`signoz_search_logs`, `signoz_search_traces`,
-  `signoz_aggregate_*`, `signoz_query_metrics`), validate the query once with
-  `signoz_execute_builder_query` and a small `limit`, or omit the action.
-  Set `signal` to `metrics`, `logs` or `traces`. For Cost Meter, keep
-  `signal: metrics` and ensure the copied query spec carries `source: meter`.
+- **When the user asks for a runnable query**, return only a query, filter
+  or tool arguments from a successful call in this turn. If validation fails,
+  explain what failed. For Cost Meter, retain `source: "meter"` and use
+  `signal: "metrics"` in the builder spec. If the host lacks `apply_filter`,
+  use a code block and omit action markup.
+- **When the host supports `apply_filter` and the user's primary goal is a
+  runnable Explorer query**, include the action on the final message in the
+  host's format. Omit it for audit queries and one-shot data questions.
+  Copy the full v5 `query` verbatim from a successful
+  `signoz_execute_builder_query` call in this turn. It must contain a
+  `builder_query`. Keep `schemaVersion: "v1"`, `start`, `end`, `requestType`
+  and `compositeQuery`. Never reconstruct the envelope. Match the signal
+  to the query (`metrics`, `logs` or `traces`). If you used a simplified tool,
+  run one validation with `signoz_execute_builder_query` and a small `limit`
+  or omit the action. Skip calls made solely for an unsupported action.
 
 ## Examples
 

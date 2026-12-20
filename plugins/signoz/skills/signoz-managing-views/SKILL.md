@@ -93,15 +93,16 @@ Read both MCP resources by URI using your client's resource-read mechanism:
    you know the schema.
 3. **Build and validate the query.** Load `signoz-generating-queries` through
    your client's skill interface and follow its instructions. If you cannot
-   load it, stop before saving and tell the user which skill
-   is unavailable. The workflow discovers fields, checks types and validates
-   the query against live data. An example payload or a bare
-   `signoz_search_traces` call can miss a bad field type or service name.
-   For a `meter` view, use `source=meter` during discovery and validation
-   so both run against the **Cost Meter** store.
-   Retain the exact `queries` array from its successful
-   `signoz_execute_builder_query` validation call and copy
-   `query.compositeQuery.queries` unchanged into `spec.queries`. Leave the
+   load it, stop before saving and tell the user which skill is unavailable.
+   Use the workflow to discover fields, check types and validate against
+   live data. For a `meter` view, use `source=meter` during discovery and
+   validation and set `signal:"metrics"` and `source:"meter"` in the builder spec.
+
+   Before saving a builder query, run `signoz_execute_builder_query` with
+   the final query, including its intended limits and ordering, unless that
+   exact query already succeeded in this turn. A simplified search cannot
+   validate the full query. Stop if validation fails. Copy the successful
+   call's `query.compositeQuery.queries` unchanged into `spec.queries`. Leave the
    rest of the execution envelope out of the saved spec (`schemaVersion`,
    `start`, `end`, its `requestType`, `formatOptions`, `variables`), and do
    not nest a `query` or `compositeQuery` object in it.
@@ -160,8 +161,8 @@ Read both MCP resources by URI using your client's resource-read mechanism:
      envelope over a short recent window. The builder probes above do not
      apply to it.
 
-   Always run this check. Edits made after Step 3 can change the filter
-   you are about to save.
+   If you edited a builder query after Step 3, validate it again before
+   this sample fetch. Always probe the exact filter you will save.
    Empty → save anyway / revise / abort. Autonomous mode without
    authorization to persist empty views: abort and escalate.
 6. **Preview before writing; this step is not optional.** Before calling
@@ -365,19 +366,12 @@ After any write (create / update / delete), include in your reply:
 
 ## Follow-up suggestions
 
-After a view operation, you may surface up to 3 follow-up intents that
-match what just happened. The host application renders them; follow
-the host's UI rendering rules for the exact mechanism. Use your
-judgment about what's natural for the user's context; do not pad to 3.
+After a view operation, suggest up to 3 useful next steps. Use the host's
+follow-up format when supported. Otherwise use plain text. Do not pad to 3.
 
-Two anti-rules that override your judgment:
-
-- **Read-only stays read-only at the chip surface.** After list / get /
-  find, do not offer chips that propose a write (e.g. "Update this
-  view", "Delete this view"). That contradicts the read-only stop rule
-  in *Reporting back* below. Chips that re-run the view's underlying
-  query are fine; those stay on the read path. If the user's next
-  message names an update or delete, route from there.
+- **Keep read-only operations read-only.** After list, get or find, do
+  not suggest a write such as updating or deleting a view. You can offer
+  to run the view's query. Wait for the user to request any changes.
 - **Do not duplicate host-injected actions.** If the host offers a
   restore action after a delete (the SigNoz Assistant does), do not
   also surface restore as a follow-up; it would render twice.
@@ -386,8 +380,7 @@ When the user is purely exploring ("just listing my views", "what's
 in here?") and signals no further intent, skip follow-ups entirely.
 Offering no follow-ups is better than offering wrong ones.
 
-Describe follow-ups by *user intent*, not by tool or skill name. The
-label the user clicks should read like the user's next prompt.
+Write each follow-up as the user's next prompt. Omit tool and skill names.
 
 Read-only operations (list, get) should report concisely (name, id,
 source, filter expression, panel type) and stop. Don't narrate

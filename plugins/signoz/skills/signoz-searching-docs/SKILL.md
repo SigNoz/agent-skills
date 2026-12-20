@@ -68,10 +68,11 @@ Cite the canonical URL of the primary page as a link. Use message actions
 only when the host defines them and allows them for this answer. Follow
 the host's format for each supported action.
 
-- If the host supports `open_docs`, use the same URL for that action.
-- If a next step would help, suggest it in plain text or use `follow_up`
-  when the host supports it. For example, offer to walk the user through
-  the first command in a setup guide.
+- When the host supports `open_docs`, include it on the final message with
+  the same URL.
+- When the host supports `follow_up`, include one or two useful next steps
+  as prompts. Otherwise suggest a next step in plain text. For example,
+  offer to walk the user through the first command in a setup guide.
 
 Omit unsupported actions and their markup. Never emit `apply_filter` for a
 docs answer. It would replace the user's current Explorer query.
