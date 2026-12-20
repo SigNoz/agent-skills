@@ -146,6 +146,14 @@ with a shared distinctive substring. Reuse each returned exact match and
 its type, temporality, monotonicity and unit. Narrow or search again for
 unresolved candidates when the search or time range may have missed them.
 
+For a histogram suffix, search the base name before considering a rename.
+Check for the original series, `.bucket`, `.sum` and `.count`. If the average
+is absent, divide the increases of the matching sum and count with identical
+groups and steps. Explain how weighting can change the result. Without
+those series, describe the missing inputs and hold the query. Never use
+a similar latency metric from another source. Min, max, sum and count
+cannot recover a percentile. See [metric types](references/metric-types.md).
+
 For tag keys, scope discovery to the signal and metric you are querying:
 `signoz_get_field_keys(signal: "metrics", metricName: "<resolved metric>")`.
 A scoped response can confirm several keys. Check it for every needed
@@ -160,6 +168,13 @@ from that scoped lookup also confirms the key. Use key discovery if you
 still need its descriptor or must distinguish candidates. Reuse a value
 result for the same signal, metric, context, key and covered literals or
 variable samples. Narrow a cut list before concluding a value is missing.
+Workspace-wide values may belong to another service. For a renamed span
+attribute such as `db.system` and `db.system.name`, check both keys even
+when the old key lists the requested value. Compare counts under the
+original service and filters in the same window. Keep the verified key
+or combine complementary populations as above. Never add an entry-span
+filter to an ordinary span search.
+
 For a field used only for grouping, use its discovered descriptor and
 report observed groups from the dry run. List values separately if needed
 for a filter, a template variable, or to decide a mapping.
@@ -328,7 +343,8 @@ For a dashboard, hand the resolved builder query to the dashboard skill's
 Step 6. That step tests the finished panel using its final request type,
 limits, order and variable wiring.
 
-For a standalone translation, call `signoz_execute_builder_query` once
+For a standalone translation, dry-run the final query using
+`signoz_execute_builder_query` or the matching signal-specific query tool
 with absolute Unix-ms `start` and `end` over the last 30–60 minutes. Use
 an available recent timestamp or run `date +%s` once alongside discovery.
 Multiply the returned seconds by 1000 and subtract the window in
@@ -344,8 +360,9 @@ the signal guide's row ordering. Leave bounds unset on inputs referenced
 by a formula so they do not drop groups before it runs.
 
 - Server or validation error → fix and retry; never return a query that errors.
-- Empty result → widen the window once to suit the signal's cadence. Still
-  empty → grade `blocked` (no data) and report both windows.
+- Empty result → check for renamed fields in the same scope, then widen
+  the window once to suit the signal's cadence. If still empty, grade
+  `blocked` and report both windows. Keep every source filter.
 - Data returned → record `returns data` with the window.
 
 With Datadog connected, run the Datadog query and the SigNoz query over the

@@ -89,7 +89,8 @@ reverse.
 | `@http.response.headers.<h>` | `http.response.header.<h>` | |
 | `@http.request.content_length` | `http.request.body.size` | |
 | `@http.response.content_length` | `http.response.body.size` | |
-| `@db.system`, `@db.statement`, `@messaging.*`, `@rpc.*` | same key, or the current OTel rename | discover |
+| `@db.system` | `db.system.name` or `db.system` | Compare both on the selected service. A value from a different service cannot confirm the key. |
+| `@db.statement`, `@messaging.*`, `@rpc.*` | same key, or the current OTel rename | discover |
 | `@error.message`, `@error.type`, `@error.stack` | `exception.message`, `exception.type`, `exception.stacktrace` | on spans these live on the exception event; `has_error` and `status_message` are the queryable span fields |
 
 Span core fields (SigNoz built-in columns, `fieldContext: span`):
@@ -102,7 +103,7 @@ Span core fields (SigNoz built-in columns, `fieldContext: span`):
 | `@duration` | `duration_nano` | nanoseconds |
 | `span.kind` | `kind_string` | `Server`, `Client`, `Internal`, `Producer`, `Consumer` |
 | `trace_id` | `trace_id` | Datadog IDs are 64-bit decimal unless 128-bit IDs are enabled; OTel IDs are 32 hex characters. A literal ID does not carry over. |
-| `span.type` (`web`, `http`, `sql`, `redis`, …) | derived | `web` → server kind; `http` → client kind without `db.system`; database types → `db.system` value |
+| `span.type` (`web`, `http`, `sql`, `redis`, …) | derived | `web` → server kind; `http` → client kind without a database system; database types → verified `db.system.name` or `db.system` value |
 
 Log reserved attributes (SigNoz built-in columns, `fieldContext: log`):
 
