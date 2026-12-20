@@ -97,6 +97,12 @@ rate vs increase, and percentiles). Then adjust it for alerting:
 - **Counts over the window** (`sum(last_10m):…as_count() > 500`): use
   `timeAggregation: "increase"` per step and `matchType: "in_total"`. With
   `rate`, `in_total` sums per-second values, which is not a count.
+- **Sum of step ratios** (`sum(last_5m): a.as_rate() / b.as_rate() * 100 > 20`).
+  The [classic Datadog evaluation](https://docs.datadoghq.com/monitors/guide/as-count-in-monitor-evaluations/)
+  divides before summing. For count inputs use aligned `rate` queries,
+  the per-step formula `A / B * 100` and `in_total`. Skip cumulative functions.
+  Verify the step duration and grouping on both sides. Changing the number
+  of steps can change the sum. Hold on gaps or a zero denominator.
 - **Ratios of window totals** (`sum(last_5m): a.as_count() / b.as_count() * 100 > 20`).
   Datadog sums before division. To reproduce this on an evaluator that
   queries one fresh window per tick, use the following checks.
@@ -116,8 +122,7 @@ rate vs increase, and percentiles). Then adjust it for alerting:
      and extra history before the window. Confirm how the deployed evaluator
      handles them. Never fill missing counts to force agreement. If the
      functions, reset boundary or comparisons cannot be verified, keep
-     activation on hold. Do not apply this rewrite to a source that divides
-     before reducing, such as a classic per-step ratio.
+     activation on hold.
 - **Log and span monitors**: `.rollup("count")` → `count()`;
   `.rollup("cardinality", "@x")` → `count_distinct(x)`;
   `.rollup("avg", "@x")` → `avg(x)`; `.rollup("pc95", "@duration")` →

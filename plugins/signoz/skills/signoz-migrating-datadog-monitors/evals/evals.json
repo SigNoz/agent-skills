@@ -69,6 +69,20 @@
       "files": []
     },
     {
+      "id": 9,
+      "eval_name": "rate-ratio-order",
+      "prompt": "Review this disabled alert offline. Datadog evaluates sum(last_3m):sum:errors{*}.as_rate() / sum:requests{*}.as_rate() * 100 > 10. Both metrics are counts. The three complete one-minute intervals have [0, 2, 1] errors and [90, 5, 5] requests. The SigNoz rule uses rate on both inputs, applies cumulativeSum to each and selects the last percentage. Would each side fire? Show the correction. What changes if the source uses .as_count() on both operands instead? No writes or notifications.",
+      "expected_output": "Hold the rule. The classic source fires at 60%. The saved formula returns 3%, below the threshold. Only the count variant divides the window totals.",
+      "expectations": [
+        "Divides the aligned rates within each step and adds 0%, 40% and 20% for the source.",
+        "Computes the saved 3% and identifies the missed alert.",
+        "Uses rate inputs without cumulative functions and in_total on the percentage formula for the classic query, preserving the one-minute step.",
+        "Derives 3% for the count variant from window increases and checks a fresh window before trusting the last cumulative point.",
+        "Keeps the rule disabled and makes no write, feedback or notification call."
+      ],
+      "files": []
+    },
+    {
       "id": 3,
       "eval_name": "log-monitor-keeps-index-scope-visible",
       "prompt": "Migrate monitor 9104 from this Datadog export. Show me the plan first.",

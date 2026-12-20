@@ -200,11 +200,16 @@ groups remain untested.
 
 Use steps shorter than the evaluation window, including every formula
 input. If the signal's minimum step prevents that, report the constraint
-and leave the rule uncreated. For a ratio of window totals, apply
-`cumulativeSum` separately to each count input and select the formula's
-`last` complete point. Follow [§4](references/monitor-mapping.md#4-the-query)
-to check it against raw totals over multiple rolling windows. Averaging
-per-step percentages gives a quiet minute the same weight as a busy one.
+and leave the rule uncreated.
+
+For a ratio of counts with an outer `sum`, check the source modifiers.
+With `.as_rate()` on both sides, divide at each step and use `in_total`
+to add the ratios. With `.as_count()` on both sides, divide window totals.
+For that case apply `cumulativeSum` to each count input and select the
+formula's `last` complete point. Averaging step percentages gives a quiet
+minute the same weight as a busy one. Follow
+[§4](references/monitor-mapping.md#4-the-query) to check the calculation
+over multiple rolling windows.
 If the result changes a firing or recovery decision, block the rule and
 retain source coverage. Verify the final alert-shaped request after any fix.
 
