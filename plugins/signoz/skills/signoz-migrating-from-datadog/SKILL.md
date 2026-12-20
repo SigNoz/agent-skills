@@ -144,8 +144,10 @@ summarize them as in step 6.
 For a batch of numeric checks, use the [group comparison](references/coverage.md).
 Show `required groups - observed groups` for each backend, starting from
 the agreed inventory so groups missing from both results stay visible.
-Label absent series as missing. Use `null` for unknown numeric values
-and `0` for a measured zero.
+Label absent series as missing. Use `null` for unknown numeric values.
+If a completed count query finds zero matches, report `0` in both the
+summary and any structured output. If the filter is unverified, coverage
+remains unknown. Hold that signal and check the filter and delivery route.
 Count verified pairs and observed mismatches separately from sample
 values. If no pair ran, both counts are `0`. The unread samples and the
 outcome of the pending comparisons are unknown (`null`). Never calculate a

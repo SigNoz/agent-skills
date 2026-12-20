@@ -310,7 +310,7 @@ Keep the preview evidence for the final report when creation is approved.
 ### Step 8: Create
 
 Before calling `signoz_create_dashboard`, compare the source filters with
-the final filters on **each query**, including every formula input and
+the final filters on each query, including every formula input and
 reference line. A dashboard variable can still exist while one series
 ignores it. If a database filter becomes impossible on a host-wide metric,
 that query loses a selector. A note on the panel cannot restore it.

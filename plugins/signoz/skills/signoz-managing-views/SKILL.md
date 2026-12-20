@@ -28,8 +28,8 @@ parameter was renamed to `source`.
 
 Apply these checks even for a single view with advance approval. Verify
 each field and value on the destination signal and test the exact final
-filter. If a selector is missing, unresolved or cannot be sampled, **stop
-before create or update**. Return the proposed filter and the missing
+filter. If a selector is missing, unresolved or cannot be sampled, stop
+before create or update. Return the proposed filter and the missing
 evidence. Keep every predicate. A guessed attribute prefix, a broader
 search or a warning after saving cannot repair a missing field.
 
@@ -41,7 +41,7 @@ decide in this order.
 2. Require a successful `signoz_search_logs` or `signoz_search_traces`
    call with `limit=1` on the exact filter you will save. On timeout or
    error, keep the preview. A builder result cannot replace this check.
-3. Only a **successful probe with zero matches** can use the empty-result
+3. Only a successful probe with zero matches can use the empty-result
    exception in Create step 5. Permission to save an empty view never
    overrides either of the first two steps.
 
