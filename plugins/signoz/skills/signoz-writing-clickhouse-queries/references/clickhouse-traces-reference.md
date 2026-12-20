@@ -10,6 +10,7 @@
   - Timestamp Bucketing
   - Use Indexed Columns Over Map Access
   - Use Pre-extracted Columns
+  - Filtering `attributes_string`: Engaging Skip Indexes
 - Attribute Access Syntax (resource attributes, existence checks)
 - Dashboard Panel Query Templates (timeseries, table)
 - Query Examples (error spans per service, average duration by method)
@@ -167,6 +168,23 @@ These top-level columns are faster than map access and are derived from multiple
 - `has_error`, `duration_nano`, `name`, `kind`
 - `response_status_code`
 
+### 5. Filtering `attributes_string`: Engaging Skip Indexes
+
+The `signoz_index_v3` schema defines two skip indexes on `attributes_string` (verify on the tenant with `EXPLAIN indexes=1`):
+
+```sql
+INDEX attributes_string_idx_key mapKeys(attributes_string)   TYPE tokenbf_v1(1024, 2, 0)    GRANULARITY 1,
+INDEX attributes_string_idx_val mapValues(attributes_string) TYPE ngrambf_v1(4, 5000, 2, 0) GRANULARITY 1
+```
+
+Wrapping `attributes_string['key']` in `match(...)`, `position(...)`, `positionCaseInsensitive(...)`, or `lower(...)` prevents ClickHouse from pruning granules with these skip indexes.
+
+- Prefer pre-extracted columns (`http_method`, `http_url`, `db_name`) or promoted columns (`attribute_string_http$$route`) first.
+- On unpromoted keys, filter directly with `attributes_string['key'] = 'value'`, `attributes_string['key'] IN (...)`, or `attributes_string['key'] LIKE '%substr%'` (with a substring of at least 4 characters for `ngrambf_v1(4, ...)`).
+- Use `mapContains(attributes_string, 'key')` for existence checks.
+- Do not replace direct equality or `LIKE` with `position(attributes_string['key'], 'x') > 0`, `positionCaseInsensitive(...)`, or `match(attributes_string['key'], '...')`. If you genuinely need regex or case-insensitive matching, pair it with an index-eligible `AND` predicate first so the map index can prune before the per-row function runs.
+- Check the `Skip` blocks for `attributes_string_idx_key` and `attributes_string_idx_val` under `EXPLAIN indexes=1` to confirm `Granules: kept/total` drops.
+
 ---
 
 ## Attribute Access Syntax
@@ -286,6 +304,7 @@ Before finalizing any query, verify:
 - [ ] **`GLOBAL IN`** is used (not just `IN`) for the resource fingerprint subquery
 - [ ] **Indexed columns** are used over map access where available (e.g., `attribute_string_http$$route']` over `attributes_string['http.route']`)
 - [ ] **Pre-extracted columns** are used where available (`has_error`, `duration_nano`, `http_method`, `db_name`, `http_host`, etc.)
+- [ ] **`attributes_string` filters** avoid `match`, `position`, `positionCaseInsensitive`, and `lower` as the sole predicate; use direct `=`, `IN`, `LIKE` (>= 4-char substring), or `mapContains` so `attributes_string_idx_key` / `attributes_string_idx_val` can prune
 - [ ] **`seen_at_ts_bucket_start`** filter is included in the resource CTE
 - [ ] For timeseries: results are ordered by time column ASC
 - [ ] **Table Name**: For distributed tables, always use table name with `distributed_` prefix to avoid running query in a local table of clickhouse node.

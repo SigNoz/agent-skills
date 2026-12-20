@@ -11,6 +11,7 @@
   - Complete GROUP BY Projections
   - Body Text Search: Engaging Skip Indexes (predicate engagement,
     anti-patterns, OR-of-LIKE, hyphens/punctuation, EXPLAIN, type traps)
+  - Filtering `attributes_string`: Engaging Skip Indexes
 - Attribute Access Syntax (resource attributes, span/log attributes,
   existence checks, timestamp conversion)
 - SigNoz Dashboard Variables
@@ -217,6 +218,23 @@ Failure modes:
 - `toUnixTimestamp64Nano(now())` → `Code: 43, ILLEGAL_TYPE_OF_ARGUMENT`. Use `now64()` (or `toDateTime64(now(), 9)`). SigNoz dashboard macros like `$start_timestamp_nano` resolve to literal integers and sidestep this.
 - `max(fromUnixTimestamp64Nano(timestamp))` converts every row before aggregating. Use `fromUnixTimestamp64Nano(max(timestamp))`: `max` once on cheap UInt64, convert once at the end.
 
+### 7. Filtering `attributes_string`: Engaging Skip Indexes
+
+The `logs_v2` schema defines two skip indexes on `attributes_string` (verify on the tenant with `EXPLAIN indexes=1`):
+
+```sql
+INDEX attributes_string_idx_key mapKeys(attributes_string)   TYPE tokenbf_v1(1024, 2, 0)    GRANULARITY 1,
+INDEX attributes_string_idx_val mapValues(attributes_string) TYPE ngrambf_v1(4, 5000, 2, 0) GRANULARITY 1
+```
+
+Unlike `body`, these indexes store raw map keys and values (not lowercased text). Wrapping `attributes_string['key']` in `match(...)`, `position(...)`, `positionCaseInsensitive(...)`, or `lower(...)` prevents ClickHouse from pruning granules with the map skip indexes.
+
+- Prefer a promoted column (`attribute_string_<key>`) when one exists.
+- On unpromoted keys, filter directly with `attributes_string['key'] = 'value'`, `attributes_string['key'] IN (...)`, or `attributes_string['key'] LIKE '%substr%'` (with a substring of at least 4 characters for `ngrambf_v1(4, ...)`).
+- Use `mapContains(attributes_string, 'key')` for existence checks.
+- Do not replace direct equality or `LIKE` with `position(attributes_string['key'], 'x') > 0`, `positionCaseInsensitive(...)`, or `match(attributes_string['key'], '...')`. If you genuinely need regex or case-insensitive matching, pair it with an index-eligible `AND` predicate first (for example `attributes_string['route'] LIKE '%checkout%'`) so the map index can prune before the per-row function runs.
+- Check the `Skip` blocks for `attributes_string_idx_key` and `attributes_string_idx_val` under `EXPLAIN indexes=1` to confirm `Granules: kept/total` drops.
+
 ---
 
 ## Attribute Access Syntax
@@ -389,6 +407,7 @@ Before finalizing any query, verify:
 - [ ] Every non-aggregated projection, including computed expressions, appears in `GROUP BY`
 - [ ] **Indexed columns** used over map access where the attribute is a selected field
 - [ ] **Body searches** use `lower(body)` (not raw `body`) and `LIKE` (not `position` / `positionCaseInsensitive`); for OR'd patterns, a shared `hasToken` or `LIKE` is ANDed before the OR block
+- [ ] **`attributes_string` filters** avoid `match`, `position`, `positionCaseInsensitive`, and `lower` as the sole predicate; use direct `=`, `IN`, `LIKE` (>= 4-char substring), or `mapContains` so `attributes_string_idx_key` / `attributes_string_idx_val` can prune
 - [ ] **`seen_at_ts_bucket_start`** filter is included in the resource CTE
 - [ ] For timeseries: results are ordered by `ts ASC`
 - [ ] **Table Name**: use `signoz_logs.distributed_logs_v2`, never `signoz_logs.logs`, bare `logs`, or `distributed_logs`
