@@ -48,6 +48,12 @@ evidence: Identical nonzero samples added to the migrated total while the contro
 Omit `toolName`. Reading telemetry does not make the query tool responsible
 for a collection change.
 
+If `signoz-migrating-from-datadog` is installed and local commands are
+permitted, use its `references/feedback.md` formatting step to build the
+arguments from sanitized fields. Otherwise use the layout above directly.
+Review the entire call before submission. The message must end on
+`evidence`. Never put `toolName` inside it.
+
 The tool arguments are `category: "other"`, the exact multiline `message`
 without fences and, where applicable, `toolName`. Add nothing else. Keep
 the sanitized message and `sent` in the local verdict's `feedback` list.

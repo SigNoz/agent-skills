@@ -32,7 +32,9 @@
    - If replay is unavailable and evidence is missing, keep Datadog coverage.
      Verify cleanup of temporary test data, routes and rules with the owner.
 
-4. Promote only after the on-call owner accepts the comparison, exceptions,
+4. Hold promotion if any matched window changes a firing or recovery
+   decision. Repair the query and repeat the comparison before proceeding.
+   Promote only after the on-call owner accepts the comparison, exceptions,
    delivery tests, rollback, overlap and deduplication plan. Confirm the
    approved production route and notification test. For policy routing require
    current admin or IaC evidence of every match, inherited route and fallback

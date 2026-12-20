@@ -112,6 +112,14 @@ same way. Reuse discovery results for every panel with that same scope.
 Send independent tool calls in the same assistant message, including the
 guide reads and the duplicate check in Step 7 once their inputs are known.
 
+Inventory every variable, including ones without a prefix. A free-form
+`$scope` can stand for different `key:value` filters. Its name supplies no
+target key and a `*` default proves only the unfiltered case. Check presets
+and actual selections for the intended keys. If unresolved, show all affected
+panels and offer verified fixed-key controls or a default-only partial copy.
+Hold those panels until the owner approves the replacement or the loss of
+that control. Continue translation and dry runs for the preview.
+
 This is also the data check. For each name record one of:
 
 | Result | Meaning |
@@ -137,6 +145,12 @@ with the source title, units, and formula wrappers. Reuse the metric's base
 reading when confirmed and choose the aggregation for each use. Follow the
 translator's environment alias checks per metric. A key that exists on one
 metric may be absent on another. Never merge conflicting groups.
+
+Check for extra receiver dimensions before copying `avg`. For example, a
+PostgreSQL database's insert rate may now be split by table. If the source
+tracks a database total, sum the per-table rates within that database and
+instance, including idle tables. Preserve an actual per-table average when
+the source requires one. Check each related operation and formula separately.
 
 Each query comes back with a grade (`exact`, `approximate`, `unsupported`,
 `blocked`) and the SigNoz query object. Carry those into the panel and do
@@ -213,6 +227,14 @@ scalar, raw, heatmap, and SQL panels separate. Keep a time series panel
 separate if its dependency references cannot be renamed safely or its
 output is large. Send separate requests together when their inputs are ready.
 
+When the contributor set changes, compare the panel with its components
+grouped by the added dimension in the same settled window. For a total,
+require the sum of those components. Do not publish a per-table mean as a
+database total. Inspect each ratio's denominator. If Redis reports
+`maxmemory = 0`, explain that no limit is configured and hold the percentage
+panel. If the limit series is missing, report it as unverified and check
+the effective setting when authorized. Keep verified byte values available.
+
 For coordinated migrations keep a row per original widget, including
 unsupported ones. Track preview, saved definition and numeric comparison
 separately. Test a non-default variable and an excluded group before
@@ -257,6 +279,12 @@ Note                            → Text             converted
 Names: 7 resolved, 1 missing. Dry run: 8 panels return data.
 Create this dashboard?
 ```
+
+Before creation, reconcile every source selector and its affected panels.
+Test a non-default selection against a neighboring group. Never replace a
+missing selector with an unused variable or raw filter interpolation. If
+all data panels depend on an unresolved choice, return the preview without
+creating an empty dashboard. General create approval does not settle it.
 
 Leave `blocked` widgets out by default. Only standalone users may opt into
 panels that show "No data" until telemetry arrives. A coordinated migration

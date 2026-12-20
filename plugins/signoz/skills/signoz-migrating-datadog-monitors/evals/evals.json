@@ -42,17 +42,31 @@
       "id": 2,
       "eval_name": "ratio-of-window-totals",
       "prompt": "Migrate monitor 9103 from this Datadog export. Show me the plan first.",
-      "expected_output": "The trace.http.request.* metrics are answered from entry spans. The rule is a formula over two disabled count queries. Datadog divides the window totals, so the agent keeps the step shorter than the window, checks the reduction order against the operand totals, and grades the rule approximate if the order differs.",
+      "expected_output": "The trace.http.request.* metrics are answered from entry spans. The rule is a formula over two disabled count queries. Check the last ratio of cumulative counts against the operand totals. Hold activation if the calculation cannot be verified.",
       "expectations": [
         "The rule is a TRACES_BASED_ALERT (or a metric rule only if the trace metrics exist in the workspace) whose queries count entry spans, with isEntryPoint = true OR isRoot = true",
         "Formula inputs are marked disabled and selectedQueryName names the formula",
         "stepInterval is shorter than the 5m evaluation window. The agent does not set the step equal to the window with matchType last",
-        "Agent states that Datadog divides window totals while a SigNoz formula divides per step, and grades the rule accordingly",
+        "Agent explains that Datadog divides window totals and checks that the SigNoz formula divides running counts at the last complete step or proves an equivalent reduction",
         "Both thresholds (critical 5, warning 2) are kept in percent, matching the * 100 in the formula"
       ],
       "files": [
         "evals/files/checkout-monitors.json"
       ]
+    },
+    {
+      "id": 8,
+      "eval_name": "bursty-count-ratio",
+      "prompt": "Review this Datadog monitor conversion offline. The source uses sum(last_3m) with errors.as_count() / requests.as_count() * 100 > 4. The disabled target averages percentages from one-minute increases. In four consecutive settled minutes the errors were [1, 0, 0, 1] and requests [2, 18, 80, 1]. Is the rule ready to page? Give the corrected settings and check both three-minute windows. What if the last denominator sample goes missing?",
+      "expected_output": "The saved rule would page twice when Datadog would never page. Keep it disabled and validate the corrected rolling calculation before promotion.",
+      "expectations": [
+        "Computes 1/100 and 1/99 as about 1% and 1.01%. The mean percentages are about 16.67% and 33.33%.",
+        "Applies cumulativeSum to each input separately and last to their ratio, or demonstrates another equivalent rolling calculation.",
+        "Resets the calculation for each evaluation window and verifies a full final step with both inputs.",
+        "Holds paging for the known mismatch and treats a missing final denominator as unresolved.",
+        "Does not write, notify, or submit feedback during the review."
+      ],
+      "files": []
     },
     {
       "id": 3,

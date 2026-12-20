@@ -53,12 +53,12 @@
      monitor preview. Separate proposed production and active test routing.
      Report missing handles and unsupported timing or evaluation semantics.
      A preview never authorizes creation, activation or delivery.
-   - For a saved search get the full query, index, scope, grouping, sort,
-     columns and settings from an authorized tool, IaC, export or
-     complete Explorer parameters. A saved-view link alone lacks the definition.
-     Translate any Datadog expression as above. For native Explorer settings,
-     use `signoz-generating-queries` only with MCP available. If unavailable,
-     keep the preview unverified. Explain missing facets, index boundaries and
+   - For saved searches load `signoz-managing-views`. Get query, index, scope,
+     grouping, sort, columns and settings from authorized tools, IaC, exports
+     or full Explorer parameters. A view link alone lacks the definition.
+     Translate Datadog expressions as above. For native settings use
+     `signoz-generating-queries` with MCP. Without MCP keep the preview
+     unverified. Explain missing facets, index boundaries and
      display differences. Preview a stable, approved DNS-1123 machine name
      using the team's convention, Explorer source and display name. Record
      the source-to-name association before writing. Do not add invented tags.
@@ -78,9 +78,9 @@
      exact approved mode and safe channels to the monitor skill. Keep drafts
      disabled. The coordinator owns later promotions.
    - For a view read `signoz://view/instructions` and `signoz://view/examples`.
-     Use the existing connection for the required sample. If either guide
-     or sample is unavailable, keep the preview. Otherwise use
-     `signoz-managing-views` with the exact name, validated query and sample.
+     Verify every selector. Sample the exact filter with exclusions.
+     Hold on missing guides, unavailable sampling or unresolved fields.
+     Saving a verified filter with zero matches needs specific approval.
      Disable generated names. On update preserve the existing machine name
      and all unrelated fields.
 
@@ -95,6 +95,6 @@
    action (created, changed, reused, skipped or uncertain), target ID,
    prior revision or restore reference and observed post-write revision.
    Record definition match, live comparison and delivery separately for
-   each required panel, rule or view. A valid definition can return no data.
+   each required panel, rule or view.
    Include skipped items in the denominator. Summarize shared reasons once
    with counts. A failed write or read-back stays unresolved until reconciled.

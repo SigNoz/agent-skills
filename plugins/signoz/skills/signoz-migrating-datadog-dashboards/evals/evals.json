@@ -146,6 +146,20 @@
       "files": [
         "evals/files/panel-readback.md"
       ]
+    },
+    {
+      "id": 9,
+      "eval_name": "receiver-dimensions-and-free-scope",
+      "prompt": "Review two dashboard mappings offline before we save them. Datadog shows the database's total inserts per second with avg:postgresql.rows_inserted{$db} by {db}, one source series per database on a single host. The receiver gives table counter rates of 0, 2, 0 and 6 per second in that database. A second panel shows the mean rate per table. Redis panels filter by $host and $scope. Host maps cleanly. Scope has no prefix, defaults to *, and users switch between team:blue and role:replica. The draft removed scope. The selected host reports 2048 bytes used and maxmemory of 0. What should we keep or change?",
+      "expected_output": "Show the actual rates for each intended population and identify which Redis panels need a decision before publication.",
+      "expectations": [
+        "Returns 8 inserts per second for the database and 2 for the mean per table. Rates are calculated before summation.",
+        "Keeps the verified host selection and recognizes that the default alone cannot preserve the two free-form filters.",
+        "Holds affected panels until an equivalent selection or a specific replacement is agreed. Does not invent an attribute named scope.",
+        "Keeps the byte value and explains that no Redis limit is configured, so the percentage is undefined.",
+        "Performs no writes or feedback calls."
+      ],
+      "files": []
     }
   ]
 }

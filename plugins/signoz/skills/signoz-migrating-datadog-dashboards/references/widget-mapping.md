@@ -290,7 +290,7 @@ Both products use a 12-column grid, so `x` and `width` carry over for
 | `available_values` | `signoz/CustomVariable` `customValue: "a,b,c"` | when the author restricted the list |
 | `default: "*"`, `defaults: ["*"]` | `allowMultiple: true`, `allowAllValue: true` | ALL means no filter |
 | `defaults: ["prod"]` | `defaultValue` | translate the value to the SigNoz spelling |
-| no `prefix` (free `key:value` variable) | none | ask what it should filter on |
+| absent or null `prefix` (free `key:value` variable) | no direct fixed-key equivalent | Check actual keys and saved selections. Verify a replacement with the owner or hold the affected panels. |
 | `template_variable_presets` (saved views) | none | unsupported; list them in the report |
 
 Wire a variable into exactly the panels whose Datadog queries referenced it,

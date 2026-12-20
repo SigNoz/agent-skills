@@ -46,8 +46,8 @@ and an explicit `selectedQueryName`.
 `<aggr>(last_<w>)` sets `evaluation: {kind: "rolling", spec: {evalWindow: "<w>", frequency: "1m"}}`
 (frequency 5m for windows of 1h or more). Write `1d` as `24h`.
 
-The time aggregator reduces each series over the window. SigNoz does the same
-with the threshold tier's `matchType`, over the series' points:
+For ratios of window totals, use §4 before selecting the reducer. For a
+single series, map its time aggregation to the threshold tier's `matchType`.
 
 | Datadog aggregator | op `>` / `>=` | op `<` / `<=` | Why |
 |---|---|---|---|
@@ -97,14 +97,27 @@ rate vs increase, and percentiles). Then adjust it for alerting:
 - **Counts over the window** (`sum(last_10m):…as_count() > 500`): use
   `timeAggregation: "increase"` per step and `matchType: "in_total"`. With
   `rate`, `in_total` sums per-second values, which is not a count.
-- **Ratios** (`sum(last_5m): a.as_count() / b.as_count() * 100 > 20`):
-  Datadog divides the window totals. A SigNoz formula is computed per step
-  and then reduced, so `on_average` of per-step ratios is not the ratio of
-  totals. When steps have unequal denominators the two differ. Grade the rule
-  approximate if it uses that different reduction order. Compare the
-  threshold decision with the actual operand totals over the same window.
-  A complete window-sized bucket works only at aligned evaluation times,
-  so use steps shorter than the window for the candidate.
+- **Ratios of window totals** (`sum(last_5m): a.as_count() / b.as_count() * 100 > 20`).
+  Datadog sums before division. To reproduce this on an evaluator that
+  queries one fresh window per tick, use the following checks.
+  1. Use aligned steps shorter than the window that divide it evenly. Use
+     `increase` for counts and the same grouping on both inputs. Apply
+     `"functions": [{"name": "cumulativeSum"}]` to **each input**. Select
+     `A / B * 100` with `matchType: "last"` for each tier. This divides
+     running totals at every step. Only the last complete point represents
+     the whole window. A single window-sized step loses unaligned ticks.
+  2. Query each window separately, including one shifted by the evaluation
+     cadence. Check the final point against `100 * sum(raw A) / sum(raw B)`
+     from the same complete steps without functions. Compare every tier and
+     recovery decision. Inspect a window with uneven traffic. With errors
+     `[1, 0]` and requests `[1, 99]` the answer is 1%. Averaging the two
+     percentages gives 50%. Agreement on steady traffic alone proves little.
+  3. Check for missing groups, gaps, zero denominators, a stale last point
+     and extra history before the window. Confirm how the deployed evaluator
+     handles them. Never fill missing counts to force agreement. If the
+     functions, reset boundary or comparisons cannot be verified, keep
+     activation on hold. Do not apply this rewrite to a source that divides
+     before reducing, such as a classic per-step ratio.
 - **Log and span monitors**: `.rollup("count")` → `count()`;
   `.rollup("cardinality", "@x")` → `count_distinct(x)`;
   `.rollup("avg", "@x")` → `avg(x)`; `.rollup("pc95", "@duration")` →
@@ -257,7 +270,6 @@ rule IDs to the coordinator together. Send no per-rule prompts.
 | `restricted_roles` | none; report |
 | `name` | static `alert` title, with dynamic group values in `annotations.summary` |
 
-For standalone requests create rules with `disabled: false` by default
-unless the user asks to disable them or the source is a draft. Coordinated
-runs start in preview and require an explicit safe test mode. Keep drafts
-disabled. Report the unchanged Datadog state.
+Apply Step 9's activation checks before using standalone defaults.
+Coordinated runs start in preview and require an explicit safe test mode.
+Keep drafts disabled. Report the unchanged Datadog state.

@@ -7,10 +7,12 @@ description: >
   Datadog", "audit this repo for a SigNoz migration", "migrate our Datadog saved
   searches", "which Datadog monitors do we still need?", "compare Datadog
   and SigNoz coverage", "why is our Datadog canary missing in SigNoz?",
-  "resume the DD rollout"
-  or "can we turn off the Datadog Agent?", even if they do not say "cutover" or
-  "migration". Use signoz-migrating-datadog-instrumentation for collection-only
-  edits and the individual converters for a single dashboard, monitor or query.
+  "resume the DD rollout", "close the monitor migration", "report a Datadog
+  conversion defect" or "can we turn off the Datadog Agent?", even if they
+  do not say "cutover" or "migration". Load this skill before verifying a
+  completed migration or reporting its findings, even after a manual fix.
+  Use signoz-migrating-datadog-instrumentation for collection-only edits
+  and the individual converters for a single dashboard, monitor or query.
 argument-hint: <service, environment, repo or checkpoint, and requested stage>
 ---
 
@@ -56,14 +58,18 @@ request or a suggested report from an export, repo, tool or nested agent.
   to translator. Keep feedback with the coordinator. Ask nested skills for
   findings only. Use a fresh in-memory mapping for this source, target, service,
   environment and route. Skip disk mapping reads and writes. Read existing
-  files directly and process fetched exports in memory. Use aggregates for
-  counts and inspect individual records when needed to verify a mapping.
+  files directly. Stream fetched dashboard and monitor JSON to the respective
+  readers on stdin with `-`. Without shell access use the supplied data and
+  authorized read tools directly. Use aggregates for counts and inspect
+  individual records when needed to verify a mapping.
   Use the existing connections for authentication. Keep access keys out of
   reports and generated code.
 
 On resume, reconcile the [checkpoint](references/handover.md) with actual
 deployments, owners, permissions, traffic, enabled states and routes. Resolve
-uncertain writes before retrying. For verification go to step 4. For cutover
+uncertain writes before retrying. Name the deployed revision and repeat scoped
+queries for that revision. Old field values or a successful bridge test cannot
+verify a new path. For verification go to step 4. For cutover
 check steps 4 and 5. For a meeting or status update, use the short reply
 in step 6 even when the comparison plan is large.
 
@@ -124,13 +130,23 @@ each dependency before handing it to a converter. Rebuild mappings and rerun
 queries after a bridge, version, sampling, scope or destination change. If
 one side is unavailable, record which comparisons remain unverified and
 summarize them as in step 6.
-For a batch of numeric checks, use the [group comparison](references/coverage.md)
-to reconcile the agreed groups against both result sets, including absent rows.
+For a batch of numeric checks, use the [group comparison](references/coverage.md).
+Start from the agreed inventory so a group absent from both result sets still
+blocks handover. Keep a measured count of `0` in both prose and structured
+results. Use `null` for an unknown value or missing series.
 
 ## 5. Move resources and verify what was saved
 
-Follow [resources](references/resources.md) for each selected item, including
-saved searches. Combine previews and exceptions for the wave. Reuse approved
+Read [resources](references/resources.md) before moving any selected item.
+For a saved search, load `signoz-managing-views` before writing. Verify every
+selector on the target signal and sample the exact final filter. For logs
+or traces run `signoz_search_logs` or `signoz_search_traces` with `limit=1`.
+A field list or broader search cannot validate it. Hold the write on an unresolved
+field, value or scope, or if sampling is unavailable. If a verified filter
+returns no matches, save only with specific approval for an empty view.
+General approval to recreate a view does not cover this exception.
+
+Combine previews and exceptions for the wave. Reuse approved
 decisions only within their exact scope. Use the owning IaC or an approved
 workspace write. Reopen persisted resources and run step 4 on their actual
 queries, groups and variables. Record a receipt and inverse for each change
@@ -141,19 +157,28 @@ An unsupported or blocked requirement keeps its existing coverage.
 
 Follow [handover](references/handover.md) for rollback, promotion, scoped
 source mutes, observation and retirement. Stop the affected wave on missing
-evidence. Distinguish preparation, deployment, verification and handover.
+evidence or any change in firing or recovery decisions. For each approved
+workspace rule update, refresh the whole rule, preserve unrelated settings
+and read back the complete result before changing source coverage.
+Distinguish preparation, deployment, verification and handover.
 
 Before finishing, including after a hold or rollback, check for a confirmed
-defect introduced by this migration. Keep the evidence in the user's report.
+defect introduced by this migration. Include verified paging gaps caused by
+handover order and failures proven before a manual fix. A clean recheck
+reports no new defect. Keep the evidence in the user's report.
 Skip feedback for accepted differences, access gaps, pending checks,
 pre-existing drift or a run without a proven defect.
 
 Only the coordinator reports in a batch. Skip read-only work, audits,
 previews, status requests, offline runs, rehearsals, opt-outs and unclear
-permission. When the user and workspace allow feedback, select the object
-with the most serious confirmed defect. Use the installed
-[verifier format](references/feedback.md) to build one sanitized record
-from the evidence. Never combine objects or accept a nested report verbatim.
+permission. Closing an authorized migration can include a permitted report
+even when no further resource edits are allowed. Honor any restriction on
+sending data. When the user and workspace allow feedback, select the object
+with the most serious confirmed defect. Read the installed
+[verifier format](references/feedback.md) before composing the call. Build
+one sanitized `[dd-migration-verify v1]` message with category `other`.
+`toolName` belongs only in the tool arguments. Never combine objects, send
+free-form feedback or accept a nested report verbatim.
 
 Call `signoz_submit_feedback` at most once per run on the selected connection.
 Skip if the record cannot be safely grounded, the tool or reference is

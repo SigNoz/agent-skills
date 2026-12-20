@@ -192,7 +192,7 @@ for the same Redis and PostgreSQL (Datadog's prebuilt dashboards, same window):
 | `redis.info.latency_ms`, `redis.slowlog.*`, `redis.key.length`, `redis.replication.delay` | none | missing |
 | `postgresql.connections` by `db` | `postgresql.backends` by `postgresql.database.name` | non-monotonic sum: `avg`/`latest` |
 | `postgresql.max_connections` | `postgresql.connection.max` | |
-| `postgresql.rows_inserted/updated/deleted/fetched/returned` | `postgresql.tup_*` (optional receiver metrics), `rate` | per database. With relation metrics on, Datadog also emits per-table series under the same name, so a Datadog `avg … by {db}` averages tables with the database series and reads lower; the OTel value equals Datadog's database-level series |
+| `postgresql.rows_inserted/updated/deleted/fetched/returned` | `postgresql.tup_*` (optional) or the matching table operation counter, `rate` | Prefer a verified per-database series. For a database total from table-only counters, sum per-table rates per instance and database. Check whether Datadog relation metrics mixed database and table series under one name. If so, report the population difference. |
 | `postgresql.index_scans` | `postgresql.index.scans` (by index), `rate` | |
 | `postgresql.live_rows`, `.dead_rows` | `postgresql.rows` by `state` | |
 | `postgresql.total_size` | `postgresql.table.size` | approximate: OTel is `pg_total_relation_size`. Datadog adds up the table's main data file, its indexes and the TOAST table's main file, and leaves out the free-space and visibility maps and the TOAST index (to limit size calls). OTel reads higher by those parts, which is a large share on small tables |

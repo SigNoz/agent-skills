@@ -134,6 +134,9 @@ the raw query if the index clause is partial. An all-index wildcard needs
 no target index filter. For a named index, check for a confirmed equivalent
 data scope. Never substitute an unrelated attribute or silently widen the
 scope. Report the named index and the effect of any unsupported restriction.
+For trace analytics, state which spans Datadog retention filters index and
+which spans SigNoz ingests. Even a wildcard index does not establish that
+the populations match. Mark unverified retention or sampling approximate.
 
 If a required metric or field is unresolved, grade the query `blocked`, show
 any candidates and skip the rule dry run. If only a filter value is
@@ -160,7 +163,8 @@ the field-by-field notes in the mapping.
   group keys. Keep runbook and dashboard links intact, including query
   parameters. Show each distinct link once in the monitor preview so the
   owner can verify the destination. Use a static rule title (§8).
-- Map tags, priority and id to labels. Always add `migrated_from: datadog` and
+- Map numeric priority to a label prefixed with `P` (2 becomes `P2`).
+  Map tags and id to labels. Always add `migrated_from: datadog` and
   `datadog_monitor_id: <id>` (§10).
 
 ### Step 6: Route notifications
@@ -196,12 +200,13 @@ groups remain untested.
 
 Use steps shorter than the evaluation window, including every formula
 input. If the signal's minimum step prevents that, report the constraint
-and leave the rule uncreated. For a ratio of window totals, verify the
-reduction order and threshold decision with the actual operands in the
-same window. Use the alert-shaped request for the candidate that will be
-saved. If the evidence calls for a different reducer or reconstruction,
-validate that candidate too. Use the alignment explanation in §4 to rule
-out window-sized buckets without probing them for a rolling rule.
+and leave the rule uncreated. For a ratio of window totals, apply
+`cumulativeSum` separately to each count input and select the formula's
+`last` complete point. Follow [§4](references/monitor-mapping.md#4-the-query)
+to check it against raw totals over multiple rolling windows. Averaging
+per-step percentages gives a quiet minute the same weight as a busy one.
+If the result changes a firing or recovery decision, block the rule and
+retain source coverage. Verify the final alert-shaped request after any fix.
 
 Reduce the selected query using each tier's `matchType`. Use only complete,
 finite points in that window. Report the value and every threshold met per
@@ -258,9 +263,12 @@ conflicts to the coordinator in a batch. Hold the affected rule.
 
 ### Step 9: Create in the approved mode
 
+Never enable a rule with unverified reduction order or changed threshold
+decisions. Only save a known mismatch as a disabled draft if the user
+explicitly accepts that mismatch. Record it as blocked for promotion.
 Keep Datadog drafts (`source_fields.draft_status` of `draft`) disabled in
-all modes. Standalone creates use `disabled: false` unless the user asks
-for disabled or the source is a draft. In coordinated runs require a
+all modes. For other rules that pass these checks, standalone creates use
+`disabled: false` unless the user asks for disabled. In coordinated runs require a
 successful dry run and Step 6 checks. Set `disabled: true` for authorized
 disabled staging or `disabled: false` for an explicitly enabled non-paging
 test. Leave promotion to the coordinator.

@@ -62,8 +62,25 @@ expected: Open the filter in the logs explorer
 evidence: Read-back selects traces so the original log search cannot run
 ```
 
+## Build the tool arguments
+
+When local execution is permitted, set `SKILL_DIR` to the installed
+coordinator directory and pipe one sanitized JSON object into
+`python3 -I -B "$SKILL_DIR/scripts/format_feedback.py"` on stdin.
+Use `kind`, integer `round`, optional `toolName` and a `findings` array.
+Each finding has the five string fields in the example. The formatter
+checks the layout and size. It cannot verify anonymity, permission or
+the evidence. Review the returned arguments before use. If it rejects
+the record, correct the sanitized input locally or skip feedback.
+
+Without a shell, construct those arguments directly. For a handover
+failure, for example, describe the source mute, the gap before target
+coverage, the required overlap and the ordered receipts. Omit `toolName`.
+In every case, check that the message ends on the last `evidence` line.
+
 The tool arguments are `category: "other"`, the exact multiline `message`
-without fences and, where applicable, `toolName`. Add nothing else. Keep
+without fences and, where applicable, `toolName`. Keep `toolName` outside
+the message, once. Add nothing else. Keep
 the sanitized message and `sent` in the local verdict's `feedback` list.
 Set `sent: true` only on a queue acknowledgement. Delivery is unconfirmed.
 Otherwise set `sent: false`. A timeout leaves delivery unknown. Never retry.

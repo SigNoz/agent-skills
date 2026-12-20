@@ -43,7 +43,10 @@ action. Never ask for a raw key or make a write to probe permission.
 
 ## 2. Discover the running path
 
-1. For an approved Git tree on a POSIX host, use the installed skill's
+1. If the task supplies only a scenario, use that evidence directly. With
+   no shell, use the provided reads and files. Skip all commands, including
+   Git, scanners and validation scripts. State which checks remain unrun.
+   For an approved Git tree with shell access on a POSIX host, use the installed skill's
    [scanner](scripts/scan_datadog.py).
    Use a physical absolute path for the selected directory.
 
@@ -89,6 +92,9 @@ variables and tags. Resolve standard mappings from evidence without prompting.
 Return the proposed mapping, source evidence and any conflicts to the caller.
 For a custom counter, an existing scrape, a host or database check, a
 logging bridge or Lambda, follow the [source-specific steps](references/sources.md).
+For Lambda, identify the original handler and retained log path. Use a new
+compatible version with one wrapper and record the prior alias version
+and weights for rollback.
 
 For an audit stop at the findings and proposal. For authorized edits, change
 the owning code or IaC, including startup, pinned dependencies, tests and
@@ -109,10 +115,11 @@ checks, unexpected exposure or missing authorization. Offer `signoz-mcp-setup`
 for live verification gaps.
 Finish the authorized repo work even without MCP.
 
-For an authorized Datadog receiver rehearsal, follow the
-[isolated fixture](references/bridge-rehearsal.md) before running
-[the script](scripts/rehearse_bridge.py). It starts temporary loopback
-listeners and uses synthetic data only. Skip it during an audit.
+For a Datadog receiver bridge, include the [isolated rehearsal](references/bridge-rehearsal.md)
+in the plan. Verify synthetic traces, metrics and logs at both local sinks,
+removal of a test marker, a control-only neighbor and rollback to one sink.
+Run [the script](scripts/rehearse_bridge.py) on loopback only with authority
+and shell access. Skip execution during an audit.
 
 Before finishing a standalone migration, including after a rollback, check
 whether verification proved the change broke collection. Missing access,

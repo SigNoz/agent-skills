@@ -233,11 +233,19 @@ Compare the source reading and unit with the discovered SigNoz type,
 temporality and unit. If the target already stores the desired values, use
 its own rollup. See the applicable aggregation and unit sections in
 [`references/metric-types.md`](references/metric-types.md) for other types
-or receiver paths. Map the remaining query parts:
+or receiver paths.
+
+Verify what a single source series measures before copying its space
+aggregation. Inspect target dimensions for a split into disjoint parts.
+Rebuild an additive total by summing the parts per source entity after
+computing each counter's rate or increase. Then apply the requested
+aggregation across those entities. Avoid summing replicas or combining
+parent totals with their children. If the second aggregation is needed
+and unavailable, flag the difference. Map the remaining query parts below.
 
 | Datadog part | SigNoz part |
 |---|---|
-| Space aggregator prefix (`avg:`, `sum:`, `max:`, `min:`) | `spaceAggregation` |
+| Space aggregator prefix (`avg:`, `sum:`, `max:`, `min:`) | `spaceAggregation` over equivalent contributors |
 | Rollup method (explicit `.rollup(method, s)` or the type default) | Preserve the counter operation above and check any additional rollup. For other metrics choose `timeAggregation` for the **SigNoz** type. |
 | Rollup interval | `stepInterval` (metrics minimum is 60 s) |
 | Percentile aggregator (`p95:`) on a distribution | `spaceAggregation: p95` on the `<name>.bucket` histogram, empty `timeAggregation` |
