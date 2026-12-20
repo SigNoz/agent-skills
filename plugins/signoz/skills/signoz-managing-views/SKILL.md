@@ -33,9 +33,17 @@ before create or update**. Return the proposed filter and the missing
 evidence. Keep every predicate. A guessed attribute prefix, a broader
 search or a warning after saving cannot repair a missing field.
 
-If all selectors are verified but their combination has no matches, follow
-the empty-result rule in Create step 5. Honor any restrictions on raw reads
-and any narrower permissions from the calling skill.
+Keep any tighter limits from the caller. For a log or trace import,
+decide in this order.
+
+1. If raw reads are forbidden, stay in preview. Skip both sample searches
+   and raw builder queries. An aggregate count does not clear the write.
+2. Require a successful `signoz_search_logs` or `signoz_search_traces`
+   call with `limit=1` on the exact filter you will save. On timeout or
+   error, keep the preview. A builder result cannot replace this check.
+3. Only a **successful probe with zero matches** can use the empty-result
+   exception in Create step 5. Permission to save an empty view never
+   overrides either of the first two steps.
 
 After a write, compare the saved source, filters and grouping with the
 preview. Fetch the view by ID with `signoz_get_view` if the response is
@@ -179,8 +187,8 @@ Read both MCP resources by URI using your client's resource-read mechanism:
 
    Required even if Step 3 ran cleanly: the sub-skill validates the
    query *it* authored, not whatever you persist after edits or lifts.
-   If the probe fails or cannot run, hold the write. For an empty result,
-   show the filter, window and reason. Save only if the user explicitly
+   If the required probe fails or cannot run, hold the write. For an empty
+   result, show the filter, window and reason. Save only if the user explicitly
    accepts a view with no matching data. A general “go ahead” or “don't
    ask” does not authorize an empty view. Otherwise leave it unsaved and
    offer a revision. For a Datadog import, unresolved selectors always
