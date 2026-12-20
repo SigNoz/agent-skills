@@ -24,11 +24,26 @@ are the typed v2 shape (`source` + `spec`), not the retired v1
 `compositeQuery`/`category`/`tags`/`extraData` shape; the `sourcePage`
 parameter was renamed to `source`.
 
-This skill covers the full CRUD surface in one place because the operations
-share the same schema, the same identity model (UUID per view), and the same
-prerequisite resources. The only operation with real blast radius is delete,
-and update has two sharp edges (full-body replace, and a `source` change
-moves the view to another Explorer); both get explicit guards below.
+## Importing a Datadog saved search
+
+Apply these checks even for a single view with advance approval. Verify
+each field and value on the destination signal and test the exact final
+filter. If a selector is missing, unresolved or cannot be sampled, **stop
+before create or update**. Return the proposed filter and the missing
+evidence. Keep every predicate. A guessed attribute prefix, a broader
+search or a warning after saving cannot repair a missing field.
+
+If all selectors are verified but their combination has no matches, follow
+the empty-result rule in Create step 5. Honor any restrictions on raw reads
+and any narrower permissions from the calling skill.
+
+After a write, compare the saved source, filters and grouping with the
+preview. Fetch the view by ID with `signoz_get_view` if the response is
+incomplete. Return findings to the migration coordinator. For a standalone
+import, if read-back proves a conversion defect and feedback is permitted,
+use only the reporting instructions in `signoz-migrating-from-datadog`
+step 6. Skip feedback if those instructions are unavailable. A held write
+or an accepted empty window is not a conversion defect.
 
 ## Prerequisites
 
@@ -164,14 +179,19 @@ Read both MCP resources by URI using your client's resource-read mechanism:
 
    Required even if Step 3 ran cleanly: the sub-skill validates the
    query *it* authored, not whatever you persist after edits or lifts.
-   Empty → save anyway / revise / abort. Autonomous mode without
-   authorization to persist empty views: abort and escalate.
+   If the probe fails or cannot run, hold the write. For an empty result,
+   show the filter, window and reason. Save only if the user explicitly
+   accepts a view with no matching data. A general “go ahead” or “don't
+   ask” does not authorize an empty view. Otherwise leave it unsaved and
+   offer a revision. For a Datadog import, unresolved selectors always
+   block the write.
 6. **Preview before writing; this step is not optional.** Before calling
    `signoz_create_view`, show the user a summary: name, source,
    panelType, the full filter expression, and the Step 5 probe result
    ("sample fetch: N rows in last 1h"; for a `meter` view the probe window
    is 24h, so report it as such). For a human in the loop, wait
-   for confirmation. For an autonomous agent, log the preview and proceed.
+   for confirmation. An autonomous agent may log the preview and proceed
+   only if the checks in Step 5 passed.
 7. Call `signoz_create_view`. On success the response `data` carries the
    new view's `id` (HTTP 201 upstream). The server populates `id`,
    `createdAt/By`, `updatedAt/By`; never send those.
@@ -247,9 +267,8 @@ renaming a view means changing `spec.displayName`. The flow:
    never renders. For a `meter` or `metrics` move, also flip the
    per-query `source:"meter"` field to match.
 5. **Mandatory pre-save sample fetch, when `spec.queries` changed.**
-   Run the 1-row probe from the Create flow's Step 5 against the new
-   filter. Empty → save anyway / revise / abort. Skip only for pure
-   metadata tweaks (display-label rename).
+   Apply Create step 5 to the new filter, including its stop conditions.
+   Skip only for pure metadata tweaks such as a display-label rename.
 6. **Show a diff-style preview before writing.** One line per changed
    field: `spec.displayName: "slow-checkout" → "slow-checkout-p99"`.
    Explicitly note any fields that are unchanged (e.g. "queries:
