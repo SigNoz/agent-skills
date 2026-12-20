@@ -150,9 +150,13 @@ For a histogram suffix, search the base name before considering a rename.
 Check for the original series, `.bucket`, `.sum` and `.count`. If the average
 is absent, divide the increases of the matching sum and count with identical
 groups and steps. Explain how weighting can change the result. Without
-those series, describe the missing inputs and hold the query. Never use
-a similar latency metric from another source. Min, max, sum and count
-cannot recover a percentile. See [metric types](references/metric-types.md).
+those series, describe the missing inputs and hold the query. Do not run
+an unrelated metric as a diagnostic. Equal units or values cannot prove a
+rename. For a percentile, check explicitly for buckets or a stored quantile.
+Min, max, sum and count cannot recover a percentile. Offer a verified mean
+or maximum only as a labeled alternative. If the entire family is absent,
+ask how it was collected and whether the destination kept its histogram.
+See [metric types](references/metric-types.md).
 
 For tag keys, scope discovery to the signal and metric you are querying:
 `signoz_get_field_keys(signal: "metrics", metricName: "<resolved metric>")`.

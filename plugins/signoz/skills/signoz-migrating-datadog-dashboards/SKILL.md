@@ -214,10 +214,12 @@ Then build the rest:
 - **Variables.** One SigNoz variable per Datadog template variable, wired
   into exactly the panels whose source queries used it. The source dashboard
   already answers "which panels does this variable apply to", so do not ask
-  again; show the wiring in the preview. When the wired panels need different
+  again. Show the wiring in the preview. When the wired panels need different
   keys with different values (`service` vs `service.name`), keep the filter on
-  every one of those panels and list the values with a query variable. See
-  "Different keys, different values" in the mapping reference.
+  each panel. Use a query variable over the union. Test All with the full
+  array of discovered values. A literal `__all__` tests the wrong selection
+  for a query variable. Follow “Different keys, different values” in the
+  [mapping reference](references/widget-mapping.md).
 - **Metadata.** Title from the Datadog title. Description: the Datadog
   description plus `Migrated from Datadog dashboard <id>`. Tags: the Datadog
   tags as key/value pairs, plus `{key: "migrated_from", value: "datadog"}`
@@ -322,14 +324,20 @@ and get a decision first. A coordinated partial write needs approval for
 its exact omissions. Never publish an empty shell of notes or section headers.
 
 Send the complete dashboard once. Never use create calls as validation
-probes. Supply `schemaVersion: "v6"`, a JSON object for `spec` and the
-title in `spec.display.name`. Check that each panel ID matches exactly one
-grid item and each grid item names an existing panel. Use `[]` / `{}`
-for empty collections. Do not set the top-level `name`.
+probes. Pass `spec` directly as a nested object, starting with
+`"spec": {"display":`. Never quote or stringify the dashboard body.
+Use `schemaVersion: "v6"` and put the title in `spec.display.name`. Check
+that each panel ID matches exactly one grid item and each grid item names
+an existing panel. Use `[]` / `{}` for empty collections. Omit the top-level
+`name`.
 
-On a validation rejection, check the whole payload against the tool schema
-before retrying. Stop on a repeated error. Reconcile an uncertain result
-before another create. Never drop a filter or panel to get past validation.
+On a validation rejection, inspect the actual tool arguments. If the API
+received a string where it expected an object, check the outer `spec`
+first. Large nested arguments can arrive as text after a JSON syntax
+error. Check delimiters, rebuild the object and validate the whole payload
+against the tool schema. Retry only after correcting a confirmed error.
+Stop on a repeated error. Reconcile an uncertain result before another
+create. Never drop a filter or panel to get past validation.
 
 Verify the persisted definition in the create response against the planned
 title, panels and queries, layout, variable wiring, and source tags. If the

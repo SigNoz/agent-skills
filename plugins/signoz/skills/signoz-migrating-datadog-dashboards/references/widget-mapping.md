@@ -328,6 +328,14 @@ Keep that behavior:
 
   Run it once (`signoz_execute_builder_query`, ClickHouse SQL) and check that
   it returns both value sets before saving.
+- For a wildcard default, allow multiple values and the All option with no
+  fixed selection. The dashboard expands All on a query variable to the
+  current list of values. A fixed list would omit new services. Test the
+  panel filters with the full array, then with one value from each key.
+  For example, All sends `["cart", "cart-svc"]` for the two values above.
+  Verify the expected groups appear and the other group disappears on
+  each narrow selection. The special `__all__` value in a builder filter
+  applies only to dynamic variables.
 - Only if the user prefers, use two variables instead (one per key). Say in
   the preview which option you chose.
 
