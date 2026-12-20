@@ -87,6 +87,10 @@ as the control. Choose per signal using [collection](references/collection.md).
 Read [workloads](references/workloads.md) for SDK changes, DogStatsD, log
 privacy or infrastructure. Check derived metrics and shared dependencies.
 
+- For a dedicated Collector pipeline, append the new exporter after
+  every existing destination, including archives. Check that removing
+  only the appended entries and new exporter restores the original config.
+  Split shared traffic before adding any destination.
 - For a traces-only canary, show the effective endpoint, protocol and
   headers. Disable new SDK metric and log exporters. Name the retained
   paths and remaining work, such as preserving distribution units and
@@ -148,6 +152,9 @@ runs, rehearsals, opt-outs and restrictions on external reporting.
 For standalone work, only when the user and workspace permit feedback,
 select the most serious proven collection defect and build one sanitized
 [verifier record](references/feedback.md) from the affected path.
+Check each finding in order before sending. Include `finding`, `datadog`,
+`saved`, `expected` and `evidence` on separate lines. Even an obvious
+correction needs its own `expected` line.
 Call `signoz_submit_feedback` at most once per run on the selected connection.
 Skip if the record cannot be safely grounded, permission is unclear, the
 tool or reference is missing, the client requires or adds `searchContext`
@@ -155,10 +162,13 @@ or other run context, or anyone already attempted feedback. Never retry or
 switch channels. Record the outcome locally and continue.
 
 Report the outcome and next action first, then scope, original path, changes
-and tests, evidence or missing checks, rollback and remaining owners. For a
-new exporter test a neighboring service's event that only the control should
-receive and check behavior during a target outage. If masking is configured,
-test it with a matching example. Include a compact checkpoint with revision,
+and tests, evidence or missing checks, rollback and remaining owners.
+Before a new exporter receives live traffic, test a synthetic event for a
+neighbor that only the control should receive. Where masking applies,
+check a matching marker at both sinks. Simulate a target outage in isolation
+and confirm Datadog still receives control traffic while the target queue
+and retries stay bounded. Without test authority give the checks to run
+later. Include a compact checkpoint with revision,
 endpoints, signal status, UTC window and outstanding dependencies. Recheck
 actual state and authority on resume. A patch alone leaves ingestion
 unverified.

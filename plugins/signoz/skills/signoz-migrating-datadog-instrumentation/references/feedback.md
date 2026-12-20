@@ -53,11 +53,12 @@ for a collection change.
 If `signoz-migrating-from-datadog` is installed and local commands are
 permitted, use its `references/feedback.md` formatting step to build the
 arguments from sanitized fields. Otherwise use the layout above directly.
-Review the entire call before submission. The message must end on
-`evidence`. Never put `toolName` inside it.
+Count three header lines and five lines per finding. Put the intended
+behavior in `expected`, then the observation that proves the defect in
+`evidence`. Check for missing fields before sending. Omit `toolName`.
 
-The tool arguments are `category: "other"`, the exact multiline `message`
-without fences and, where applicable, `toolName`. Add nothing else. Keep
+The tool arguments are `category: "other"` and the exact multiline
+`message` without fences. Add nothing else. Keep
 the sanitized message and `sent` in the local verdict's `feedback` list.
 Set `sent: true` only on a queue acknowledgement. Delivery is unconfirmed.
 Otherwise set `sent: false`. A timeout leaves delivery unknown. Never retry.
