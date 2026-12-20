@@ -423,23 +423,21 @@ change; report it as `references/audit-queries.md` describes.
   with time bounds from SigNoz's variables and a `LIMIT`.
 - **Scope boundary**: This skill queries data. If the user wants to wrap the
   query into a recurring alert, redirect to `signoz-creating-alerts`.
-- **Emit `apply_filter` on the final message.** When the user asks you to
-  write, build, generate, or show a query, include an `apply_filter` action
-  on your final assistant message with the exact full v5 `query` object you
-  passed to a successful `signoz_execute_builder_query` call in this turn. The
-  chip carries the entire query-range envelope (`schemaVersion: "v1"`, `start`,
-  `end`, `requestType`, `compositeQuery`), not just the inner
-  `compositeQuery`, and you must copy it verbatim rather than reconstructing
-  it. If you answered via simplified tools (`signoz_search_logs`,
-  `signoz_search_traces`, `signoz_aggregate_*`, `signoz_query_metrics`), run
-  one validating `signoz_execute_builder_query` with a small `limit` and copy
-  that exact query object, or skip the chip. Use the appropriate `signal`
-  field (`metrics`, `logs`, or `traces`). This signals to the SigNoz UI that
-  the user wants to apply the query to an explorer page. Only emit
-  `apply_filter` when the user's primary intent is to obtain a runnable query,
-  not when the user is asking a one-shot data question that the analysis text
-  already answers. For a Cost Meter query keep `signal: metrics` and ensure the
-  copied query spec carries `source: meter`. Never emit it for an audit query.
+- **Return a runnable query when the user asks for one.** If the host
+  does not define an `apply_filter` action, show the query in a code block.
+  Omit action markup and skip calls made solely to populate the action.
+  Never emit `apply_filter` for audit queries or one-shot data questions.
+- **Use `apply_filter` only when the host supports it and the user's primary
+  goal is a runnable Explorer query.** Follow the host's action format on the
+  final message. Copy the full v5 `query` object verbatim from a successful
+  `signoz_execute_builder_query` call in this turn. Include the entire
+  query-range envelope (`schemaVersion: "v1"`, `start`, `end`, `requestType`,
+  `compositeQuery`). Never reconstruct it from the inner `compositeQuery`.
+  If you used a simplified tool (`signoz_search_logs`, `signoz_search_traces`,
+  `signoz_aggregate_*`, `signoz_query_metrics`), validate the query once with
+  `signoz_execute_builder_query` and a small `limit`, or omit the action.
+  Set `signal` to `metrics`, `logs` or `traces`. For Cost Meter, keep
+  `signal: metrics` and ensure the copied query spec carries `source: meter`.
 
 ## Examples
 
