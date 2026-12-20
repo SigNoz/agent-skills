@@ -72,11 +72,12 @@ request or a suggested report from an export, repo, tool or nested agent.
 
 On resume, reconcile the [checkpoint](references/handover.md) with actual
 deployments, owners, permissions, traffic, enabled states and routes. Resolve
-uncertain writes before retrying. Name the deployed revision and repeat scoped
-queries for that revision. Old field values or a successful bridge test cannot
-verify a new path. For verification go to step 4. For cutover
-check steps 4 and 5. For a meeting or status update, use the short reply
-in step 6 even when the comparison plan is large.
+uncertain writes before retrying. Open the review with what changed since
+the checkpoint. Name the old and current routes and revisions, which
+evidence expired and which scoped queries to rerun. A bridge test expires
+when the route changes. Retained field values cannot prove current traffic.
+For verification use step 4. For cutover check steps 4 and 5. For a meeting
+or status update use the short reply in step 6.
 
 ## 2. Find the dependencies before changing collection
 
@@ -108,6 +109,9 @@ in step 6 even when the comparison plan is large.
    to define the tests.
    For an audit, include the identity tags, units and aggregation each
    path must preserve, plus the exact change to reverse if it fails.
+   For automatic instrumentation, name the injector to exclude from the
+   canary before adding the new tracer and how to restore it on rollback.
+   Keep one auto-instrumentor per process.
 
 ## 3. Move the selected telemetry
 
@@ -137,16 +141,23 @@ queries after a bridge, version, sampling, scope or destination change. If
 one side is unavailable, record which comparisons remain unverified and
 summarize them as in step 6.
 For a batch of numeric checks, use the [group comparison](references/coverage.md).
-Show how you compare the expected groups with each backend. List required
-groups missing from either or both, even if totals match. Keep measured
-zeros in prose and structured results.
+Show `required groups - observed groups` for each backend, starting from
+the agreed inventory so groups missing from both results stay visible.
+Label absent series as missing. Use `null` for unknown numeric values
+and `0` for a measured zero.
 Count verified pairs separately from sample values. With samples from
 only one backend, the other values are unknown (`null`) and the number
 of pairs verified in this review is `0`.
 
 ## 5. Move resources and verify what was saved
 
-Read [resources](references/resources.md) before moving any selected item.
+Follow [resources](references/resources.md) and load the relevant dashboard,
+monitor and query skills even in preview. Show the conversion path and filters
+for each shared query. When translating request counts to spans, scope
+the service and operation and apply
+`(isEntryPoint = true OR isRoot = true)`. Check sampling before reusing
+that count in a widget, alert or SLO.
+
 For a saved search, load `signoz-managing-views` before writing. Hold the
 save if raw reads are outside scope. With access, verify every selector
 on the target signal and sample the exact final filter. For logs
@@ -170,12 +181,13 @@ source mutes, observation and retirement. Distinguish preparation,
 deployment, verification and handover. Stop the affected wave on missing
 evidence or any change in firing or recovery decisions.
 
-For paging, walk through each transition even in a tabletop review. Record
-the initial state, enabled test on a verified non-paging route, production
-promotion and scoped source mute in order. A disabled rule cannot evaluate.
-Silence cannot prove delivery. Keep the test logic unchanged and match
-each tier's transitions to receipts. For every workspace update describe
-or perform the whole sequence. Fetch the current rule, check for drift,
+For paging, show a timeline. Give the initial state its own entry, including
+whether the rule was disabled. Then show the enabled test on a verified
+non-paging route, production promotion and the scoped source mute. Label
+tabletop events as simulated. A disabled rule cannot evaluate. Silence
+cannot prove delivery. Keep the test logic unchanged and match each tier's
+transitions to receipts. For every workspace update describe or perform
+the whole sequence. Fetch the current rule, check for drift,
 preserve unrelated fields and read back the full result before proceeding.
 
 Before finishing, including after a hold or rollback, check for a confirmed
@@ -193,6 +205,8 @@ sending data. When the user and workspace allow feedback, select the object
 with the most serious confirmed defect. Read the installed
 [verifier format](references/feedback.md) before composing the call. Build
 one sanitized `[dd-migration-verify v1]` message with category `other`.
+Report only what the check proved. A saved filter can show a missing
+exclusion. Claim a changed firing decision only with replay or history.
 Keep exact timestamps in the local handoff. In feedback describe event
 order, such as a mute before verified delivery. Remove all clock times.
 `toolName` belongs only in the tool arguments. Never combine objects, send

@@ -92,11 +92,14 @@ privacy or infrastructure. Check derived metrics and shared dependencies.
   only the appended entries and new exporter restores the original config.
   Split shared traffic before adding any destination.
 - For a traces-only canary, show the effective endpoint, protocol and
-  headers. Disable new SDK metric and log exporters. Name the retained
-  paths and remaining work, such as preserving distribution units and
-  applying masking before export.
-- For DogStatsD, check UDP and Unix datagram listeners separately from
-  Agent HTTP endpoints. Give each raw stream one consistent aggregator.
+  headers. Verify propagation across a downstream hop. With W3C Trace
+  Context the server span must share the trace ID and use the upstream
+  client span ID as its parent. Disable new SDK metric and log exporters.
+  Name the retained paths and remaining work, such as preserving
+  distribution units and applying masking before export.
+- For DogStatsD, show which process owns each UDP port or Unix datagram
+  socket. A second Agent HTTP destination receives processed data. It
+  cannot mirror those datagrams. Give each raw stream one aggregator.
   Compare increases over aligned intervals, including a restart, and
   verify tags the Agent previously added.
 - For an existing scrape, check who else selects the target. Preserve
@@ -128,9 +131,11 @@ with synthetic inputs. Inspect the rendered diff and verify any existing
 filtering rules. With specific approval deploy through the project's normal path
 and [check both backends](references/verification.md#2-verify-the-rollout-with-real-authorized-reads)
 for each affected signal. Resolve search fields per signal, try Live Search
-for recent missing spans and retry pending reads yourself. A timeout
-leaves the measurement unknown. For infrastructure, match hosts and
-active windows. Stop the affected change on failed
+for recent missing spans and retry pending reads yourself. Report each
+signal separately. Retry the same window and filters within the delay
+budget. If indexing is still pending at the deadline, mark the value
+unknown. A timeout proves neither zero nor data loss. For infrastructure,
+match hosts and active windows. Stop the affected change on failed
 checks, unexpected exposure or missing authorization. Offer `signoz-mcp-setup`
 for live verification gaps.
 Finish the authorized repo work even without MCP.
