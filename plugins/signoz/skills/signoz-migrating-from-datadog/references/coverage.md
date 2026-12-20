@@ -15,7 +15,7 @@ it via stdin.
    units and owners in the checkpoint. Build the plan from the
    agreed inventory. Show the set difference for each side in the review.
    For example, if north and south are required but both queries return
-   only north, report south missing on **both** sides and hold the consumer.
+   only north, report south missing on both sides and hold the consumer.
 2. Label each result set with the batch it actually came from. Never relabel
    old results. Use the same group keys on both sides, including extra groups.
    Set `complete` false on caps, errors, delayed indexing, unmatched windows,
@@ -58,9 +58,11 @@ python3 -I -B "$SKILL_DIR/scripts/compare_groups.py" <<'JSON'
 JSON
 ```
 
-The result is `hold` with three of four pairs within limits. The total is
-down 1%, east matches, west is absent on the target, and the error rate rose
-0.1 percentage points. Keep the region-dependent panel and pager on hold.
+The result is `hold` with three of four pairs within limits. The observed
+total fell 1%, east matches and the error rate rose 0.1 percentage points.
+The complete target read returned only east. Its 990 requests give the
+observed total, but there is no west value or west delta. Keep the
+region-dependent panel and pager on hold.
 
 Exit 0 means all submitted pairs are within limits. Exit 1 means hold.
 Check `issues` for partial or mismatched batches and unexpected rows, then

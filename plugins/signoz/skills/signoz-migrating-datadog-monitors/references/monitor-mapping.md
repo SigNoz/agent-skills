@@ -108,7 +108,7 @@ rate vs increase, and percentiles). Then adjust it for alerting:
   queries one fresh window per tick, use the following checks.
   1. Use aligned steps shorter than the window that divide it evenly. Use
      `increase` for counts and the same grouping on both inputs. Apply
-     `"functions": [{"name": "cumulativeSum"}]` to **each input**. Select
+     `"functions": [{"name": "cumulativeSum"}]` to each input. Select
      `A / B * 100` with `matchType: "last"` for each tier. This divides
      running totals at every step. Only the last complete point represents
      the whole window. A single window-sized step loses unaligned ticks.

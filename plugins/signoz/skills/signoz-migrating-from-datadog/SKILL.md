@@ -150,8 +150,13 @@ summary and any structured output. If the filter is unverified, coverage
 remains unknown. Hold that signal and check the filter and delivery route.
 Count verified pairs and observed mismatches separately from sample
 values. If no pair ran, both counts are `0`. The unread samples and the
-outcome of the pending comparisons are unknown (`null`). Never calculate a
-delta for an absent group or substitute zero to complete a total.
+outcome of the pending comparisons are unknown (`null`).
+
+Compare observed totals separately from group coverage. For two complete
+reads, sum the returned counts on each side if the groups do not overlap.
+Report the signed change even if a required group is missing. Keep its
+observed count, leave the missing reading and group delta unknown and
+hold its consumers. Never derive a total from a partial read.
 
 ## 5. Move resources and verify what was saved
 
