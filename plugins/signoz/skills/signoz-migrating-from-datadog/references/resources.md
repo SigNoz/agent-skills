@@ -1,11 +1,10 @@
 # Review a batch and verify each resource
 
 1. Bind each source to its site, organization, type, ID and revision. Resolve
-   target workspace, environment and ownership. Pass the original JSON to
-   the reader. Keep query literals, template defaults, notes, links, monitor
-   messages and notification handles intact for mapping. Reuse the parsed
-   batch for the same source revision. Keep source and intended production
-   routes available when configuring a separate test route.
+   target workspace, environment and ownership. Pipe API JSON to the reader
+   via stdin. Preserve literals, defaults, notes, messages, links and handles.
+   Reuse the parsed batch for the same revision. Keep source and intended
+   production routes available when configuring a separate test route.
 
 2. Check for previous work, including writes with an unknown outcome.
    Follow returned pagination on all listings. For offset and total only,
@@ -63,7 +62,7 @@
      using the team's convention, Explorer source and display name. Record
      the source-to-name association before writing. Do not add invented tags.
 
-4. Ask once for permission to write the ready items. Omit blocked items.
+4. For requested writes, ask once about missing authority. Skip blocked items.
    Replace "Preview only" with the exact approved action, item ID and mode.
    Just before writing, recheck scope, source revision, dependencies and target identity.
 

@@ -21,8 +21,13 @@ before the first application import. Preserve unrelated flags.
 Check `NODE_OPTIONS` and manual `init()` calls for a second tracer. ESM loaders
 need their runtime's instructions. Set `OTEL_SERVICE_NAME`, service version and
 the environment resource attribute used by this deployment. Route traces to
-the approved Collector with the exact protocol. Check metric and log exporter
-defaults to avoid sending extra signals. A preload does not port custom spans.
+the approved Collector with the exact protocol. For an OTLP/HTTP traces
+endpoint include `/v1/traces` in `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`.
+Check inherited headers. For a traces-only Node SDK set
+`OTEL_METRICS_EXPORTER=none` and `OTEL_LOGS_EXPORTER=none` where supported.
+Verify the effective readers and processors. Keep existing exporters for
+signals the workload already sends through OTel.
+A preload does not port custom spans.
 
 - Python. Check compatible instrumentations and OTLP exporter packages in
   the locked environment. Replace the canary's `ddtrace-run` wrapper with
@@ -62,11 +67,12 @@ and Agent aggregation. Check [OTel instrument semantics](https://opentelemetry.i
 For an unchanged client, the [StatsD receiver](https://github.com/open-telemetry/opentelemetry-collector-contrib/tree/v0.166.0/receiver/statsdreceiver)
 can aggregate raw datagrams. Check build support for UDP or `unixgram`,
 socket mounts and permissions, tags, sampling and distribution mappings.
-Use one consistent aggregator per stream. Do not distribute packets randomly
-or bind the Agent's live socket. Test loss and grouping. A histogram conversion
-cannot promise DDSketch equivalence. Client redirection can stop Datadog
-traffic. Keep a separate control or a proven dual path. Count the Agent as
-required while any clients, checks or tag enrichment depend on it.
+Use distinct bindings when both transports are needed. Keep each stream on
+one aggregator. Never bind the Agent's live socket. Test loss and grouping.
+A histogram conversion cannot promise DDSketch equivalence. Client
+redirection can stop Datadog traffic. Keep a separate control or a proven
+dual path. Retain the Agent while any clients, checks or tag enrichment
+depend on it.
 
 ## 3. Logs, hosts and infrastructure
 

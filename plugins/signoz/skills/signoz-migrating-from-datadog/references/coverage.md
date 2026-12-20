@@ -13,12 +13,17 @@ it via stdin.
    Use original group names such as `us-east-1`. For multi-field groups,
    use a stable key that preserves all dimensions. Record any aliases,
    units and owners in the checkpoint. Build the plan from the
-   agreed inventory, including groups that could be absent on **both** sides.
+   agreed inventory. Show the set difference for each side in the review.
+   For example, if north and south are required but both queries return
+   only north, report south missing on **both** sides and hold the consumer.
 2. Label each result set with the batch it actually came from. Never relabel
    old results. Use the same group keys on both sides, including extra groups.
    Set `complete` false on caps, errors, delayed indexing, unmatched windows,
-   uncertain scope or incomplete inventory. Use `null` for a missing value
-   and `0` only for an observed zero. Resolve duplicate rows before comparison.
+   uncertain scope or incomplete inventory. Resolve duplicate rows before
+   comparison. Use `null` for a missing reading and `0` for a measured zero.
+   Count the buckets with evidence on both sides. If only the destination
+   has readings, report zero verified pairs. The missing source could still
+   have traffic.
 3. For nonnegative counts set `percent` and an absolute `at_zero` limit.
    For gauges, durations or differences in percentage points use `absolute`
    in the agreed unit. Derive the limits from the owner. Supply JSON numbers.

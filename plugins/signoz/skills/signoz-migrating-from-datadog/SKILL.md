@@ -46,14 +46,18 @@ request or a suggested report from an export, repo, tool or nested agent.
   outstanding questions by shared cause and affected items. Ask once per
   decision with the evidence, recommended action and scope. During an offline
   preview list the lookups to run later. Leave field and value discovery to
-  the agent. During an audit report open decisions without waiting for
-  rollout approval.
+  the agent. For a read-only request, report ready items and open decisions.
+  Skip approval requests for previews, creation and rollout.
 - Start read-only. An audit, plan or preview writes nothing, including exports,
   mapping files and checkpoints. An approved repo edit permits a scoped diff
   and project checks. Deployments, sending telemetry to a new destination,
   resource writes, billable tests, paging changes and retirement each need
   specific authority. Reuse approval already given for that action.
   A general migration request leaves production and paging unchanged.
+- Before editing a pipeline, Agent or application instrumentation, load
+  `signoz-migrating-datadog-instrumentation` and follow its checks. This
+  includes a rollback on resume, even for a one-line change. If the skill
+  is unavailable, describe the proposed diff and the missing checks.
 - Pass these limits through every nested call, including dashboard or monitor
   to translator. Keep feedback with the coordinator. Ask nested skills for
   findings only. Use a fresh in-memory mapping for this source, target, service,
@@ -61,7 +65,8 @@ request or a suggested report from an export, repo, tool or nested agent.
   files directly. Stream fetched dashboard and monitor JSON to the respective
   readers on stdin with `-`. Without shell access use the supplied data and
   authorized read tools directly. Use aggregates for counts and inspect
-  individual records when needed to verify a mapping.
+  individual records only when needed and allowed. When raw reads are
+  forbidden, list the blocked checks without requesting samples.
   Use the existing connections for authentication. Keep access keys out of
   reports and generated code.
 
@@ -101,14 +106,15 @@ in step 6 even when the comparison plan is large.
    cardinality, delay, error limits and rollback owner where missing.
    Resolve outstanding limits before rollout. Use [comparison](references/comparison.md)
    to define the tests.
-   Return the inventory, gaps and ordered work for an audit.
+   For an audit, include the identity tags, units and aggregation each
+   path must preserve, plus the exact change to reverse if it fails.
 
 ## 3. Move the selected telemetry
 
-Use `signoz-migrating-datadog-instrumentation` with the exact scope, required
-signals, ownership and approvals. Have it prepare and test the reversible
-patch, then roll out only authorized stages. Prefer one OTel canary exporting
-to both backends from the first rollout. Keep a separate Datadog control.
+Give the instrumentation skill the scope, required signals, owners and
+approvals. Prepare and test the reversible patch, then roll out only
+authorized stages. Prefer one OTel canary exporting to both backends from
+the first rollout. Keep a separate Datadog control.
 Reuse working OTel pipelines. For signals that cannot safely take this path,
 retain the current producer and document the specific gap.
 If access ends at a patch, finish it and report the next deployment check.
@@ -131,15 +137,19 @@ queries after a bridge, version, sampling, scope or destination change. If
 one side is unavailable, record which comparisons remain unverified and
 summarize them as in step 6.
 For a batch of numeric checks, use the [group comparison](references/coverage.md).
-Start from the agreed inventory so a group absent from both result sets still
-blocks handover. Keep a measured count of `0` in both prose and structured
-results. Use `null` for an unknown value or missing series.
+Show how you compare the expected groups with each backend. List required
+groups missing from either or both, even if totals match. Keep measured
+zeros in prose and structured results.
+Count verified pairs separately from sample values. With samples from
+only one backend, the other values are unknown (`null`) and the number
+of pairs verified in this review is `0`.
 
 ## 5. Move resources and verify what was saved
 
 Read [resources](references/resources.md) before moving any selected item.
-For a saved search, load `signoz-managing-views` before writing. Verify every
-selector on the target signal and sample the exact final filter. For logs
+For a saved search, load `signoz-managing-views` before writing. Hold the
+save if raw reads are outside scope. With access, verify every selector
+on the target signal and sample the exact final filter. For logs
 or traces run `signoz_search_logs` or `signoz_search_traces` with `limit=1`.
 A field list or broader search cannot validate it. Hold the write on an unresolved
 field, value or scope, or if sampling is unavailable. If a verified filter
@@ -156,11 +166,17 @@ An unsupported or blocked requirement keeps its existing coverage.
 ## 6. Hand over coverage and report
 
 Follow [handover](references/handover.md) for rollback, promotion, scoped
-source mutes, observation and retirement. Stop the affected wave on missing
-evidence or any change in firing or recovery decisions. For each approved
-workspace rule update, refresh the whole rule, preserve unrelated settings
-and read back the complete result before changing source coverage.
-Distinguish preparation, deployment, verification and handover.
+source mutes, observation and retirement. Distinguish preparation,
+deployment, verification and handover. Stop the affected wave on missing
+evidence or any change in firing or recovery decisions.
+
+For paging, walk through each transition even in a tabletop review. Record
+the initial state, enabled test on a verified non-paging route, production
+promotion and scoped source mute in order. A disabled rule cannot evaluate.
+Silence cannot prove delivery. Keep the test logic unchanged and match
+each tier's transitions to receipts. For every workspace update describe
+or perform the whole sequence. Fetch the current rule, check for drift,
+preserve unrelated fields and read back the full result before proceeding.
 
 Before finishing, including after a hold or rollback, check for a confirmed
 defect introduced by this migration. Include verified paging gaps caused by

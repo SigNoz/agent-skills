@@ -87,8 +87,8 @@ rendered changes with the deployed version. Verify runtime, region, architecture
 layer compatibility, execution role, egress and secret references.
 
 For a [ZIP function](https://signoz.io/docs/aws-monitoring/lambda/lambda-traces/)
-recover the original handler from the deployment. Use one compatible wrapper
-in a new version. For a [container image](https://signoz.io/docs/aws-monitoring/lambda/lambda-traces-container-image/)
+restore the original application handler as the entry point for the new
+wrapper. Publish a new version. For a [container image](https://signoz.io/docs/aws-monitoring/lambda/lambda-traces-container-image/)
 inspect the entry point and installed packages in the image. Never stack two
 automatic instrumentors. Keep extension-provided logs or metrics covered.
 With authority shift only the canary alias weight. Verify cold and warm starts,

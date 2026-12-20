@@ -87,14 +87,25 @@ as the control. Choose per signal using [collection](references/collection.md).
 Read [workloads](references/workloads.md) for SDK changes, DogStatsD, log
 privacy or infrastructure. Check derived metrics and shared dependencies.
 
+- For a traces-only canary, show the effective endpoint, protocol and
+  headers. Disable new SDK metric and log exporters. Name the retained
+  paths and remaining work, such as preserving distribution units and
+  applying masking before export.
+- For DogStatsD, check UDP and Unix datagram listeners separately from
+  Agent HTTP endpoints. Give each raw stream one consistent aggregator.
+  Compare increases over aligned intervals, including a restart, and
+  verify tags the Agent previously added.
+- For an existing scrape, check who else selects the target. Preserve
+  authentication, TLS, labels and exclusions in the rendered job.
+
 Apply [identity mapping](references/identity.md) when translating environment
 variables and tags. Resolve standard mappings from evidence without prompting.
 Return the proposed mapping, source evidence and any conflicts to the caller.
 For a custom counter, an existing scrape, a host or database check, a
 logging bridge or Lambda, follow the [source-specific steps](references/sources.md).
-For Lambda, identify the original handler and retained log path. Use a new
-compatible version with one wrapper and record the prior alias version
-and weights for rollback.
+For Lambda, restore the original handler when removing the Datadog shim.
+Keep the log path, use one compatible wrapper in a new version and record
+the prior alias version and weights for rollback.
 
 For an audit stop at the findings and proposal. For authorized edits, change
 the owning code or IaC, including startup, pinned dependencies, tests and
@@ -109,8 +120,9 @@ with synthetic inputs. Inspect the rendered diff and verify any existing
 filtering rules. With specific approval deploy through the project's normal path
 and [check both backends](references/verification.md#2-verify-the-rollout-with-real-authorized-reads)
 for each affected signal. Resolve search fields per signal, try Live Search
-for recent missing spans and retry pending reads yourself. For infrastructure
-find matched hosts and active windows. Stop the affected change on failed
+for recent missing spans and retry pending reads yourself. A timeout
+leaves the measurement unknown. For infrastructure, match hosts and
+active windows. Stop the affected change on failed
 checks, unexpected exposure or missing authorization. Offer `signoz-mcp-setup`
 for live verification gaps.
 Finish the authorized repo work even without MCP.
@@ -118,8 +130,10 @@ Finish the authorized repo work even without MCP.
 For a Datadog receiver bridge, include the [isolated rehearsal](references/bridge-rehearsal.md)
 in the plan. Verify synthetic traces, metrics and logs at both local sinks,
 removal of a test marker, a control-only neighbor and rollback to one sink.
-Run [the script](scripts/rehearse_bridge.py) on loopback only with authority
-and shell access. Skip execution during an audit.
+For a reproducible plan give the [bundled script](scripts/rehearse_bridge.py)
+command with this skill's directory and the verified Collector binary.
+Run on loopback only with authority and shell access. Skip execution during
+an audit.
 
 Before finishing a standalone migration, including after a rollback, check
 whether verification proved the change broke collection. Missing access,
