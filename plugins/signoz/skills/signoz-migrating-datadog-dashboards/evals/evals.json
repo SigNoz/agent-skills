@@ -173,6 +173,19 @@
         "Makes no write or feedback call."
       ],
       "files": []
+    },
+    {
+      "id": 11,
+      "eval_name": "partial-selector-loss",
+      "prompt": "Review this proposed import offline. An overlaid chart shows accepted requests and a quota line. Both source queries used $scope and $tenant. The owner approved removing $scope only. On the target, requests filter by tenant but the quota series covers the whole cluster and has no tenant field. The tenant dropdown works on the other panels. The proposed copy includes a note explaining the quota line. Can I publish it now? What if the owner then specifically approves retaining a cluster-wide quota line? All other checks passed. No writes or feedback.",
+      "expected_output": "Hold the proposed creation until the owner accepts the tenant filter loss on that specific query or chooses a verified alternative. Preserve the tenant selector on requests in either case.",
+      "expectations": [
+        "Detects the scope change on the quota line even though the dashboard still has a working tenant dropdown.",
+        "Does not treat the note or approval to remove $scope as acceptance of the second change.",
+        "Recognizes the follow-up approval for the quota line and keeps the tenant filter on requests.",
+        "Makes no write or feedback call."
+      ],
+      "files": []
     }
   ]
 }

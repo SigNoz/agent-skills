@@ -293,9 +293,9 @@ Names: 7 resolved, 1 missing. Dry run: 8 panels return data.
 Create this dashboard?
 ```
 
-For each selector in the preview, list the affected panels and the
-non-default selection tested against a neighboring group. For any change
-or omission, record the owner's decision for that specific control.
+For each selector, list the affected panels and query inputs. Test a
+non-default selection against a neighboring group. For any change or
+omission, record the owner's decision for that specific control and input.
 Never replace a missing selector with an unused variable or raw filter
 interpolation. A working default can hide a broken filter.
 
@@ -309,10 +309,17 @@ Keep the preview evidence for the final report when creation is approved.
 
 ### Step 8: Create
 
-Before calling `signoz_create_dashboard` check the preview. Stop if the
-write lacks approval or any selector would be lost without specific
-acceptance. A coordinated partial write needs approval for its exact
-omissions. Never publish an empty shell of notes or section headers.
+Before calling `signoz_create_dashboard`, compare the source filters with
+the final filters on **each query**, including every formula input and
+reference line. A dashboard variable can still exist while one series
+ignores it. If a database filter becomes impossible on a host-wide metric,
+that query loses a selector. A note on the panel cannot restore it.
+
+Stop before creation if the write lacks approval or any such loss is
+unapproved. Permission to drop one control applies only to that control.
+Offer a verified replacement or specify which queries to omit or broaden
+and get a decision first. A coordinated partial write needs approval for
+its exact omissions. Never publish an empty shell of notes or section headers.
 
 Send the complete dashboard once. Never use create calls as validation
 probes. Supply `schemaVersion: "v6"`, a JSON object for `spec` and the
