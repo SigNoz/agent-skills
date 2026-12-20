@@ -72,10 +72,11 @@ request or a suggested report from an export, repo, tool or nested agent.
 
 On resume, reconcile the [checkpoint](references/handover.md) with actual
 deployments, owners, permissions, traffic, enabled states and routes. Resolve
-uncertain writes before retrying. Open the review with what changed since
-the checkpoint. Name the old and current routes and revisions, which
-evidence expired and which scoped queries to rerun. A bridge test expires
-when the route changes. Retained field values cannot prove current traffic.
+uncertain writes before retrying. In the handoff show the previous revision
+and route beside the current ones. Name the expired checks. A bridge mapping
+cannot verify a new SDK or Collector path. Retained field values cannot prove
+current traffic. For each affected signal give the two queries to rerun,
+including service, environment, revision, groups and matched window.
 For verification use step 4. For cutover check steps 4 and 5. For a meeting
 or status update use the short reply in step 6.
 
@@ -145,16 +146,19 @@ Show `required groups - observed groups` for each backend, starting from
 the agreed inventory so groups missing from both results stay visible.
 Label absent series as missing. Use `null` for unknown numeric values
 and `0` for a measured zero.
-Count verified pairs separately from sample values. With samples from
-only one backend, the other values are unknown (`null`) and the number
-of pairs verified in this review is `0`.
+Count verified pairs and observed mismatches separately from sample
+values. If no pair ran, both counts are `0`. The unread samples and the
+outcome of the pending comparisons are unknown (`null`). Never calculate a
+delta for an absent group or substitute zero to complete a total.
 
 ## 5. Move resources and verify what was saved
 
 Follow [resources](references/resources.md) and load the relevant dashboard,
-monitor and query skills even in preview. Show the conversion path and filters
-for each shared query. When translating request counts to spans, scope
-the service and operation and apply
+monitor and query skills even in preview. Show how each converter shares
+the in-memory mapping without a disk cache. Keep prior user choices in
+the handoff and mark which need confirmation on the new route. Show the
+conversion path and filters for each shared query. For request counts from
+spans, scope the service and operation and apply
 `(isEntryPoint = true OR isRoot = true)`. Check sampling before reusing
 that count in a widget, alert or SLO.
 
@@ -225,8 +229,9 @@ Keep per-check evidence and retry inputs for follow-up. Show the breakdown
 when requested or when it changes the decision.
 
 For a full handoff include scope, prior state, changes, evidence, gaps
-and actions by owner. State what stays on Datadog and why. Update the
-checkpoint even on an early stop.
+and actions by owner. Tie each decision to its source evidence, including
+the review or receipt ID when supplied. State what stays on Datadog and why.
+Update the checkpoint even on an early stop.
 
 ### Short reply for a status or meeting update
 
@@ -238,5 +243,6 @@ detail once. End there without a procedure, recap or second action list.
 When one blocker covers all pending checks, use at most three sentences
 unless the user asks for detail. This is a complete example.
 
-> Keep Datadog active. The baselines are ready. The workspace owner needs
-> to restore SigNoz access to run five pending trace, metric and log checks.
+> Keep Datadog active. We have five baselines, but all five comparisons are
+> pending because no SigNoz query ran. The workspace owner needs to restore
+> read access.

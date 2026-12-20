@@ -18,8 +18,10 @@ Never send a Datadog key to SigNoz or use a SigNoz API token for ingestion.
   host and bind `signoz-ingestion-key` from a secret only on the SigNoz path.
 - Self-hosted targets use the actual receiver or ingress. Common receiver
   ports are 4317 for OTLP/gRPC and 4318 for OTLP/HTTP. Check local auth,
-  CA and mTLS requirements. Omit Cloud credentials. Never disable certificate
-  verification to make a test pass.
+  trusted CAs and the client certificate policy. If the ingress rejects clients
+  without a trusted certificate, configure mutual TLS using secret references.
+  If the evidence only says mTLS is supported, preserve it and confirm whether
+  it is mandatory. Omit Cloud credentials. Never disable certificate verification.
 - Trace effective [OTLP settings](https://opentelemetry.io/docs/specs/otel/protocol/exporter/)
   through code, launch flags and environment. Signal-specific endpoints,
   protocols and headers can override shared settings independently. For SDK
