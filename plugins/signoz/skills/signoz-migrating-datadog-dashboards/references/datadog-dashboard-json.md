@@ -168,5 +168,5 @@ Found by scanning the 528 dashboards in `DataDog/integrations-core`
 | boolean scope | `{(a IN ("x y","z")) AND NOT b:c AND $team}` | translate as a filter expression; quoted values with spaces stay quoted |
 | `group_by` as a list of strings | `"group_by": ["@reason"]` | bare facet names |
 | `group_by` as an object | `"group_by": {"fields": ["@reason"], "limit": 10, "sort": {…}}` | newest export shape |
-| free template variable (no `prefix`) | `{"name": "scope"}` used as `{$scope}` | a whole scope string; ask what it filters |
+| free template variable (no `prefix`) | `{"name": "scope"}` used as `{$scope}` | Inspect saved selections and actual uses. If the scope is unknown, keep the dashboard in preview. |
 

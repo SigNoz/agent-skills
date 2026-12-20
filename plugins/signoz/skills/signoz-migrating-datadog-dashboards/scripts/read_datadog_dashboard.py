@@ -494,6 +494,21 @@ def read_dashboard(doc):
     }
     walk(doc.get("widgets"), [], out)
     out["summary"] = summarise(out)
+    # Put scope risks before the large widget list. The summary groups by
+    # title, which can hide distinct panels with the same display name.
+    unprefixed = {v["name"]: [] for v in variables if not v["prefix"] and v["name"]}
+    if unprefixed:
+        query_widgets = [w for w in out["widgets"] if w["queries"]]
+        for widget in query_widgets:
+            used = {v for q in widget["queries"] for v in q.get("template_variables") or []}
+            for name in used.intersection(unprefixed):
+                unprefixed[name].append(widget["id"])
+        affected = {name: ids for name, ids in unprefixed.items() if ids}
+        if affected:
+            out["dashboard"]["selector_review"] = {
+                "query_widgets": len(query_widgets),
+                "unprefixed": affected,
+            }
     return out
 
 
@@ -511,6 +526,13 @@ def main(argv=None):
         return 2
     if not isinstance(doc, dict) or "widgets" not in doc:
         print("error: not a Datadog dashboard export (no top-level 'widgets')", file=sys.stderr)
+        return 2
+    variables = doc.get("template_variables")
+    if variables is not None and (
+        not isinstance(variables, list)
+        or not all(isinstance(v, dict) and isinstance(v.get("name"), str) for v in variables)
+    ):
+        print("error: expected template_variables to be a list of named definitions", file=sys.stderr)
         return 2
 
     out = read_dashboard(doc)

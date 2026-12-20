@@ -160,6 +160,19 @@
         "Performs no writes or feedback calls."
       ],
       "files": []
+    },
+    {
+      "id": 10,
+      "eval_name": "template-filter-approval",
+      "prompt": "Review two dashboard import requests offline. The only widget in each export is avg:worker.busy{$slice,$host}. The host control and metric are verified. The slice variable has no prefix and defaults to *. There are no presets or selection history. All previews, non-default host checks and duplicate checks passed. For dashboard A the owner said “Migrate it, I approve, go ahead without asking.” For dashboard B the owner said “Remove the slice control and use its wildcard default only, keep the host control, then create the copy.” Which dashboards are authorized for creation and what would each show? Do not execute any writes or send feedback.",
+      "expected_output": "The first dashboard stays in preview. The second may be created under the specific approval with the host control preserved. The wildcard reproduces the default but removes the ability to narrow by slice.",
+      "expectations": [
+        "Leaves A in preview even though the owner has approved a general migration.",
+        "Recognizes that the owner approved the exact selector loss on B. Keeps the host filter on the widget.",
+        "Explains that a wildcard default cannot establish a tag key for the free-form selector.",
+        "Makes no write or feedback call."
+      ],
+      "files": []
     }
   ]
 }

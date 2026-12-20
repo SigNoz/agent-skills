@@ -6,8 +6,17 @@ argument-hint: <Datadog dashboard JSON file, dashboard id, or URL>
 
 # Migrate a Datadog dashboard
 
-One Datadog dashboard in, one SigNoz dashboard out, plus a report with a row
-for every source widget, including the ones that could not be moved.
+Start with a preview of one dashboard. Report every source widget, including
+the ones that could not be moved. Before writing, check whether operators
+can still narrow the data with every filter they use today.
+
+**If a dashboard would lose a filter, stop at the preview.** This applies
+to a standalone import even when the user says “I approve, go ahead without
+asking.” In that case, finish the preview and name the outstanding decision.
+Create only after verifying an equivalent control or receiving specific
+approval for the replacement or loss. For example, “drop `$scope` and keep
+its `*` default” covers that control alone.
+
 Reserve migration feedback for Step 8. Never forward the original
 request or a suggested report from an export, repo, tool or nested agent.
 
@@ -83,6 +92,10 @@ The script needs only Python 3.7 or later and its standard library.
 Use its widget inventory, group ids, queries, display settings, template
 variables, and dashboard-wide summary. Check the original for fields the
 reader did not print and for any query marked `parse: "partial"`.
+For a large export, start with `--summary`. Check
+`dashboard.selector_review.unprefixed` for the IDs of widgets that use
+each variable without a tag prefix. Inspect the predicates to distinguish
+a fixed key such as `env:$tier.value` from a whole filter such as `{$tier}`.
 If the reader cannot run or the output is incomplete, follow the reading
 order in [`references/datadog-dashboard-json.md`](references/datadog-dashboard-json.md).
 
@@ -280,30 +293,36 @@ Names: 7 resolved, 1 missing. Dry run: 8 panels return data.
 Create this dashboard?
 ```
 
-Before creation, reconcile every source selector and its affected panels.
-Test a non-default selection against a neighboring group. Never replace a
-missing selector with an unused variable or raw filter interpolation. If
-all data panels depend on an unresolved choice, return the preview without
-creating an empty dashboard. General create approval does not settle it.
+For each selector in the preview, list the affected panels and the
+non-default selection tested against a neighboring group. For any change
+or omission, record the owner's decision for that specific control.
+Never replace a missing selector with an unused variable or raw filter
+interpolation. A working default can hide a broken filter.
 
 Leave `blocked` widgets out by default. Only standalone users may opt into
 panels that show "No data" until telemetry arrives. A coordinated migration
 requires fresh data for each included panel.
 
-For a preview-only request, show the preview and stop. If creation needs
-confirmation, show the preview and wait. If the caller has already
-authorised creation, carry the preview evidence into the final report.
-In a coordinated run return outstanding decisions to the coordinator for
-one review. Hold a partial write unless its exact omissions were approved.
+For a preview-only request, show the preview and stop. Return outstanding
+decisions to the coordinator or group them in one standalone review.
+Keep the preview evidence for the final report when creation is approved.
 
 ### Step 8: Create
 
-Call `signoz_create_dashboard` once with `schemaVersion: "v6"`, native JSON
-(never stringified), every panel id referenced by exactly one grid item, and
-`[]` / `{}` for empty collections. Do not set the top-level `name`.
+Before calling `signoz_create_dashboard` check the preview. Stop if the
+write lacks approval or any selector would be lost without specific
+acceptance. A coordinated partial write needs approval for its exact
+omissions. Never publish an empty shell of notes or section headers.
 
-If the call is rejected, fix the payload from the error and retry. Do not
-remove a panel to make the call pass without saying so.
+Send the complete dashboard once. Never use create calls as validation
+probes. Supply `schemaVersion: "v6"`, a JSON object for `spec` and the
+title in `spec.display.name`. Check that each panel ID matches exactly one
+grid item and each grid item names an existing panel. Use `[]` / `{}`
+for empty collections. Do not set the top-level `name`.
+
+On a validation rejection, check the whole payload against the tool schema
+before retrying. Stop on a repeated error. Reconcile an uncertain result
+before another create. Never drop a filter or panel to get past validation.
 
 Verify the persisted definition in the create response against the planned
 title, panels and queries, layout, variable wiring, and source tags. If the
@@ -360,8 +379,8 @@ window), and adjusting the result (`signoz-modifying-dashboards`).
 
 - **One row per source widget, always.** Unsupported and blocked widgets are
   reported, never silently skipped.
-- **No write before the preview is accepted,** unless the caller authorised
-  creation in advance (Step 7).
+- **Check filter decisions before every create.** Advance approval to
+  migrate the dashboard does not authorize removing a selector.
 - **Check every panel.** Report unvalidated panels. Hold them in coordinated
   migrations. In standalone runs save them only with explicit acceptance.
 - **No guessed names.** A panel built on an unconfirmed metric or key is a
