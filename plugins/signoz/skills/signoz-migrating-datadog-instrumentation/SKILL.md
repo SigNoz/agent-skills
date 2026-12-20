@@ -97,6 +97,10 @@ privacy or infrastructure. Check derived metrics and shared dependencies.
   verify tags the Agent previously added.
 - For an existing scrape, check who else selects the target. Preserve
   authentication, TLS, labels and exclusions in the rendered job.
+- For logs, trace each field from the client to the split and through
+  each exporter. Keep client-side masking that runs before the split.
+  Count confirmed gaps separately from masking whose location is unclear.
+  Verify both before sending data.
 
 Apply [identity mapping](references/identity.md) when translating environment
 variables and tags. Resolve standard mappings from evidence without prompting.

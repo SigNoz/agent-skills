@@ -22,6 +22,8 @@ selector, array index or deeper field path. Use a known parent path.
 - Check the entire call. Exclude raw queries, config, customer values,
   names, IDs, URLs, addresses, credentials, notification handles, prompts,
   telemetry and error text, including anything embedded in a field or tag.
+  Keep dates and clock times local. Describe event order or relative
+  intervals in feedback.
   If safe substitution loses the proof, omit that finding. Skip empty records.
 
 Use `kind: alert_rule` and the Datadog monitor type after the separator.

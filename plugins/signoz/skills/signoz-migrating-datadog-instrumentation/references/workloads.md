@@ -79,7 +79,8 @@ depend on it.
 - Trace each source through stdout, files, SDKs, forwarders and indexes.
   Choose one path per destination. Port exclusions, multiline and timestamp
   parsing, severity, trace correlation and retention requirements. Preserve
-  existing masking rules. If a rule runs only inside Datadog, reproduce it
+  client-side masking. Identify where each rule first takes effect.
+  If a rule runs only inside Datadog, reproduce it
   on the new path and test matching events and parser failures. Otherwise
   keep the original fields and values.
 - For `filelog` check include and exclude paths, permissions, rotation, start

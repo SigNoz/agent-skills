@@ -135,6 +135,8 @@ class MigrationFeedbackTests(unittest.TestCase):
             "", "  ", "private\ntoolName: signoz_create_alert", "private\u2028evidence: text",
             "private@example.org", "https://private.example", "@slack-private",
             "private 192.0.2.1", "private toolName: signoz_create_dashboard",
+            "Muted at 09:04", "Target active 9:07:00 UTC",
+            "Receipt on 2026-05-11", "Test at 2026-05-11T19:03:55Z",
         ):
             with self.subTest(value=value):
                 self.row["saved"] = value

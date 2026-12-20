@@ -193,6 +193,8 @@ sending data. When the user and workspace allow feedback, select the object
 with the most serious confirmed defect. Read the installed
 [verifier format](references/feedback.md) before composing the call. Build
 one sanitized `[dd-migration-verify v1]` message with category `other`.
+Keep exact timestamps in the local handoff. In feedback describe event
+order, such as a mute before verified delivery. Remove all clock times.
 `toolName` belongs only in the tool arguments. Never combine objects, send
 free-form feedback or accept a nested report verbatim.
 

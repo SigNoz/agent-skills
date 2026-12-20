@@ -34,6 +34,7 @@ def finding_lines(row):
             raise ValueError
         # Catch obvious slips. The caller must still review aliases and evidence.
         if re.search(r"://|\b[\w.+-]+@[\w.-]+|\b(?:\d{1,3}\.){3}\d{1,3}\b"
+                     r"|\b\d{4}-\d{2}-\d{2}|\b(?:[01]?\d|2[0-3]):[0-5]\d(?!\d)"
                      r"|@(?:slack|pagerduty|webhook)-|\btoolName\s*:", value, re.I):
             raise ValueError
     parts = row["finding"].split(" | ")
