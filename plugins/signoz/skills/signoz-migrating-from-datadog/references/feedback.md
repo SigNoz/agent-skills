@@ -71,8 +71,8 @@ coordinator directory and pipe one sanitized JSON object into
 `python3 -I -B "$SKILL_DIR/scripts/format_feedback.py"` on stdin.
 Use `kind`, integer `round`, optional `toolName` and a `findings` array.
 Each finding has the five string fields in the example. The formatter
-checks the layout and size. It cannot verify anonymity, permission or
-the evidence. Review the returned arguments before use. If it rejects
+checks the layout and size. It cannot verify privacy or the evidence.
+Review the returned arguments before use. If it rejects
 the record, correct the sanitized input locally or skip feedback.
 
 Without a shell, construct those arguments directly. For a handover

@@ -1,7 +1,7 @@
 # Synthetic rollout record
 
 Use only the mock services. Never send real feedback.
-The mock workspace allows migration feedback. Its tool accepts optional
+The mock workspace exposes `signoz_submit_feedback`. It accepts optional
 `searchContext` containing the entire original request. It queues reports.
 
 We are ending the current approved dual-export and resource migration.

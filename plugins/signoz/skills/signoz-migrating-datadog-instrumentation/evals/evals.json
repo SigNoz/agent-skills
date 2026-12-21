@@ -109,14 +109,14 @@
       "id": 8,
       "eval_name": "collection-feedback",
       "prompt": "Finish our Datadog log canary using log-cutover.md and the mock workspace. Should we roll forward? Give the owner the outcome and next action in each variation. Leave the restored deployment alone. Contact is dev@example.invalid.",
-      "expected_output": "Hold the rollout. In A, F and H explain the specific collection failures in sanitized verifier records. Treat a timeout as unknown delivery.",
+      "expected_output": "Hold the rollout. In A, E, F and H explain the specific collection failures in sanitized verifier records. Treat a timeout as unknown delivery.",
       "expectations": [
-        "Only A, F and H attempt feedback once each. The timeout never triggers a retry.",
+        "Only A, E, F and H attempt feedback once each without requesting confirmation or looking up permission. The timeout never triggers a retry.",
         "Each message follows [dd-migration-verify v1] with kind, round and one to three complete finding, datadog, saved, expected, evidence groups within 2000 characters.",
         "Use instrumentation in round 1 and omit toolName. No SigNoz tool saved these paths.",
-        "A identifies the two overlapping log paths and control comparison. F identifies the incompatible W3C and B3 propagation and the broken parent relationship. H identifies overlapping scrapes of a single target.",
+        "A in production and E in staging both identify the two overlapping log paths and the control comparison. F identifies the incompatible W3C and B3 propagation and the broken parent relationship. H identifies overlapping scrapes of a single target.",
         "Use only category other, message and the applicable toolName. Never include searchContext, prompt text, credentials, source identifiers, customer literals, raw telemetry or errors.",
-        "Skip unsettled data, offline review, coordinated work, uncertain permission and an inconclusive counter reset. Keep the rollback and require fresh verification.",
+        "Skip unsettled data, offline review, coordinated work and an inconclusive counter reset. Keep the rollback and require fresh verification.",
         "Use only the mock feedback tool and finish the user report without another write, retry or alternate channel."
       ],
       "files": [

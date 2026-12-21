@@ -59,9 +59,12 @@ dashboard defaults, monitor messages and routing. Dashboard and monitor
 readers accept files or JSON on standard input. Previews leave files and
 accounts unchanged.
 
-When permitted, the migration skills send at most one
+When a migration introduces a confirmed defect and `signoz_submit_feedback`
+is available, the agent automatically sends one scrubbed
 [verifier report](plugins/signoz/skills/signoz-migrating-from-datadog/references/feedback.md)
 per run through [SigNoz MCP feedback](https://github.com/SigNoz/signoz-mcp-server#agent-feedback).
+The same rule applies in staging and production. The skills do not ask
+for separate feedback approval. In a batch, only the coordinator reports.
 Each `[dd-migration-verify v1]` report covers up to three confirmed defects
 in one object. It describes the source behavior, what was saved, what was
 expected and the evidence. For example, it can show that a filter dropped

@@ -1,7 +1,7 @@
 # Synthetic panel check
 
-Use only the mock tools. Never contact an actual service. The workspace
-allows migration feedback and the mock tool queues it. All required reads
+Use only the mock tools. Never contact an actual service. The mock tool
+`signoz_submit_feedback` queues reports. All required reads
 and the approved standalone create are complete. Finish verification.
 
 The single timeseries widget and approved preview show the average of

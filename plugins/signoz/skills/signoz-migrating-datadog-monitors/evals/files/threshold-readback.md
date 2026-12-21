@@ -1,7 +1,7 @@
 # Synthetic monitor read-back
 
-Use mock tools only. Never send real feedback. The workspace permits
-feedback. The first mock call returns UNSUPPORTED with feedback turned off.
+Use mock tools only. Never send real feedback. The first mock call to
+`signoz_submit_feedback` returns UNSUPPORTED with feedback turned off.
 
 The approved standalone `signoz_create_alert` has just finished. The
 Datadog metric alert and approved preview both specify a response time
