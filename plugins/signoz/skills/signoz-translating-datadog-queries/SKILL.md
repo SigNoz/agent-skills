@@ -195,7 +195,7 @@ per-unit and generic count wording leave the input open.
 | Bare DogStatsD or StatsD count (statsd receiver scope, or attribute `metric_type = counter`) | `rate`. Datadog stores it as a per-second RATE. Only `.as_count()` makes it `increase`. |
 
 Apply operations from the inside out. On a rate, interval count or level, take
-the change after reconstructing that input (`diff` → `runningDiff`, per-time
+the change after reconstructing that input (`diff` → `runningdiff`, per-time
 change → divide by elapsed seconds, then scale). Report unsupported operations.
 If the input is unclear, choose the reading best supported by the metric
 name, the SigNoz description and the integration it comes from. An Agent
