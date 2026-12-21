@@ -422,6 +422,9 @@ absolute Unix-ms window (usually the last 30-60 minutes), never the panel's
 display range by reflex; apply that section's empty-result and timeout rules
 before widening or retrying. Use representative variable values in the
 dry-run copy and keep `$var` in `signoz_create_dashboard`.
+For ClickHouse SQL, keep the same unquoted placeholders in both requests
+and bind the dry-run values in `query.variables`. Substituting literals by
+hand can hide a broken template.
 
 If the executor cannot represent a saved field, report the
 panel as unvalidated and continue only after explicit user acceptance. Server or

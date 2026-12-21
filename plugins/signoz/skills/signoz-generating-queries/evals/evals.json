@@ -301,6 +301,19 @@
         "Does not state as fact that the workspace lacks a license"
       ],
       "files": ["evals/files/audit-empty-result.json"]
+    },
+    {
+      "id": 23,
+      "eval_name": "clickhouse-bind-text-variable",
+      "prompt": "My log-to-trace join fails with clickhouse_sql_unparseable near checkout. I filter on simpleJSONExtractString(labels, 'service.name') = '$service'. The text variable service is set to checkout. What predicate and variable binding should I send to signoz_execute_builder_query? Keep it parameterized and show just the fix without running it.",
+      "expected_output": "The predicate compares the same field to an unquoted $service. The tool request binds service under query.variables with type text and value checkout. SigNoz adds the string quotes during substitution.",
+      "expectations": [
+        "Keeps the service filter and uses an unquoted placeholder instead of hard-coding checkout",
+        "Places the binding under query.variables, keyed by service without the dollar sign, with type text and value checkout",
+        "Explains that SigNoz quotes the string during substitution",
+        "Does not execute the query or claim that it ran"
+      ],
+      "files": []
     }
   ]
 }

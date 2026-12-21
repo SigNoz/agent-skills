@@ -141,7 +141,7 @@ INDEX body_index_v2_token  lower(body) TYPE tokenbf_v1(10000, 2, 0)   GRANULARIT
 INDEX body_index_v2_ngram  lower(body) TYPE ngrambf_v1(4, 15000, 3, 0) GRANULARITY 1
 ```
 
-Index names depend on which migrations the tenant has run: a tenant on the older schema has one `body_idx` ngram index on `lower(body)` and no token index. Run `EXPLAIN indexes=1` (below) to see which indexes the tenant has.
+Index names depend on which migrations the tenant has run. The older schema has one `body_idx` ngram index on `lower(body)` and no token index. The bundled schema cannot confirm which indexes a tenant has.
 
 ClickHouse compares predicate ASTs to the index expression **literally**. A predicate must reference `lower(body)` to engage either index; `hasToken(body, …)` and `body LIKE '%x%'` prune nothing.
 
@@ -197,7 +197,9 @@ Pick the AND-prefix in this order: (1) most distinctive single token via `hasTok
 - Use `hasToken(lower(body), 'settlement') AND hasToken(lower(body), 'requested')`, or
 - Use `lower(body) LIKE '%settlement-requested%'` (ngrambf handles punctuation).
 
-#### Verify with `EXPLAIN indexes=1`
+#### Verify index use in the ClickHouse CLI
+
+Only use this check in an authorized ClickHouse CLI session. SigNoz SQL validation rejects `EXPLAIN` through `signoz_execute_builder_query`. If you only have MCP access, report index use as unverified.
 
 ```sql
 EXPLAIN indexes=1

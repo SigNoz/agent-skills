@@ -66,8 +66,12 @@ Where an examples resource gives a column a different name or type than the
 schema resource, use the schema resource. The schema resource is a snapshot
 of the migrations bundled with the MCP server, so it can lag the tenant: a
 column or index that a local reference names and the snapshot lacks can still
-exist on the tenant. When the tenant rejects a table or column, follow the
-tenant's error.
+exist on the tenant. Respect errors about unknown columns or tables.
+For live field names, use `signoz_get_field_keys` with the target signal.
+For logs, set `fieldContext` to `log` for intrinsic fields or `body` for
+indexed JSON paths. Never infer physical columns from field names. Skip
+`system.*`, `information_schema`, `SHOW`, `DESCRIBE` and `EXPLAIN`. If the
+schema and tools lack the requested metadata, state the gap and stop.
 
 Metrics: where a Workflow step names the reference, build from the examples
 resource and check column names and types against the schema resource.
@@ -129,6 +133,19 @@ metrics schema could not be read; do not guess table or column names.
 - Main table: `signoz_traces.distributed_signoz_index_v3`.
 - Resource table: `signoz_traces.distributed_traces_v3_resource`.
 
+## Dashboard variables
+
+Keep placeholders unquoted in the saved SQL and in the dry run. SigNoz
+quotes string values, so `= '$service'` would render as `= ''checkout''`.
+Use `= $service` for one value and `IN $service` for a list of strings.
+
+When checking the panel with `signoz_execute_builder_query`, bind each user
+variable in `query.variables` alongside `query.compositeQuery`. Use its
+declared type and a representative selection. If a required value is
+unknown, ask for it before running the query. For a text variable, set
+`query.variables` to `{"service":{"type":"text","value":"checkout"}}`.
+SigNoz supplies the time variables from `start` and `end`.
+
 ## Top Anti-Patterns
 
 - Missing `ts_bucket_start BETWEEN $start_timestamp - 1800 AND $end_timestamp`.
@@ -169,6 +186,12 @@ Replace `YYYY-MM-DD` with today's date (e.g., `2026-04-03`). If the query
 already has a `SETTINGS` clause, append `log_comment` to it with a comma.
 
 ## Workflow
+
+For a parameterized panel, follow Dashboard variables above. If SigNoz
+reports `clickhouse_sql_unparseable` or `invalid ClickHouse SQL`, check the
+error position and bindings. For an alias inside a comparison, try defining
+it in `WITH` first. Check that the rewrite preserves the filters and
+aggregation before retrying.
 
 1. Detect the signal (logs, traces, or metrics), then read its schema and
    examples resources, reads 1 and 2 in Reference Routing.

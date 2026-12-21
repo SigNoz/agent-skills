@@ -187,9 +187,11 @@ Then build the rest:
 
 Dry-run every query-bearing panel as saved, following "Dry-run a panel query"
 in `signoz://dashboard/widgets-instructions`. Keep the final limits, order,
-step, filters, formulas, and disabled inputs. Substitute one discovered
-value per `$variable` in the dry-run copy only. Reuse a recent reader
-`source_read_at_ms` or one `date +%s` reading for the shared window.
+step, filters, formulas, and disabled inputs. For ClickHouse SQL, keep
+the unquoted placeholders and bind discovered values in `query.variables`.
+For other queries, substitute one discovered value per `$variable` in the
+dry-run copy only. Reuse a recent reader `source_read_at_ms` or one
+`date +%s` reading for the shared window.
 
 For independent Query Builder time series panels with the same validation
 window and request options, put two or three panels in one
