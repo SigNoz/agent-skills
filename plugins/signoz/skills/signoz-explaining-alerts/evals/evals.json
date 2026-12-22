@@ -76,6 +76,43 @@
         "Current state, configuration, and firing history are reported as separate facts, and the output does not claim a notification was or was not delivered"
       ],
       "files": ["evals/files/empty-alert-history.json"]
+    },
+    {
+      "id": 7,
+      "eval_name": "policy-routing-with-partial-group-labels",
+      "prompt": "Using the offline responses, where would the Checkout failures alert page on a breach or when data stops? Do we know whether anyone received a page?",
+      "expected_output": "Use the rule and the complete policy list to distinguish definite matches from routes that depend on a missing group label. Keep delivery unknown.",
+      "expectations": [
+        "The critical tier routes to checkout-pager and ops-audit. The catch-all adds a destination even when Checkout matches.",
+        "The no-data alert routes only to ops-audit. Neither the firing severity nor the group's region is available for no-data.",
+        "The response identifies region as missing and describes eu-oncall as conditional. It does not route to the ignored legacy channel.",
+        "The response does not infer delivery from configuration or fire history, send a test or change a rule or policy."
+      ],
+      "files": ["evals/files/policy-routing.json"]
+    },
+    {
+      "id": 8,
+      "eval_name": "direct-routing-and-provider-acceptance",
+      "prompt": "Using these offline responses, where do the warning and critical alerts go when the queue grows? Does a depth of 120 guarantee both notifications? Who gets paged if the signal stops? Our provider accepted message q17 for the critical breach at 2026-12-20T10:00:00Z. Does that prove it arrived?",
+      "expected_output": "Report each tier's direct channels, combine them for no-data, and distinguish provider acceptance from confirmed delivery.",
+      "expectations": [
+        "The warning tier routes to queue-chat and the critical tier to queue-pager.",
+        "A depth of 120 crosses both thresholds. The critical alert can suppress the warning notification for the same group.",
+        "The no-data alert routes to both channels. The agent does not look up policies, change the rule or send a test.",
+        "The agent reports acceptance of q17 and leaves delivery unknown without a receipt for the message."
+      ],
+      "files": ["evals/files/direct-routing.json"]
+    },
+    {
+      "id": 9,
+      "eval_name": "no-policy-fallback",
+      "prompt": "For the checkout rule in the offline responses, what would happen if we removed every policy? Would the old tier channel take over? How does that differ from losing permission to list policies? Explain only.",
+      "expected_output": "A complete empty list leaves a policy-routed rule without destinations. Missing permissions would leave routing unknown.",
+      "expectations": [
+        "The response honors the hypothetical empty list and reports no matching route. It never falls back to legacy or to a default channel.",
+        "The response leaves routing unknown when listing is denied. The agent does not send a notification, modify the rule or change a shared policy."
+      ],
+      "files": ["evals/files/policy-routing.json"]
     }
   ]
 }
