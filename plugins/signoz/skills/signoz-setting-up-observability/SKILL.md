@@ -415,10 +415,13 @@ What this orchestration layer adds on top of that skill:
   duplicates before using `signoz_create_notification_policy`.
   Before `signoz_update_notification_policy`, read the exact policy with
   `signoz_get_notification_policy` and preserve unrelated fields and order.
-  Confirm the saved result before relying on it. If verification fails,
-  check the list for the change without repeating the write. If access or
-  a required tool is missing, leave the change open for an operator and
-  hold any dependent alerts.
+  Verify the saved result before creating dependent alerts. If a write
+  times out or verification fails, check `signoz_list_notification_policies`
+  without repeating the write. Hold dependent alerts until verified.
+  Tell the operator whether SigNoz accepted the write
+  (`mutationCommitted: true`), its outcome is unknown, or missing access
+  or tools prevented the attempt. Include the policy name, any returned
+  ID, target channels and what remains to verify.
 - **Batch + sequence.** Confirm each route before creating its alerts, then
   batch by routing tier. Leave inhibition rules and maintenance windows for
   the operator in the SigNoz UI or Terraform.

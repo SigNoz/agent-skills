@@ -214,7 +214,7 @@ mappings for stored numeric strings.
   all_the_times (entire window), `3` on_average (window average), `4`
   in_total (window sum), `5` last (most recent point).
 
-State each threshold tier's `name`, `target`, unit, and attached channels.
+State each threshold tier's `name`, `target` and unit.
 State the threshold in its `targetUnit` (e.g. "fires when p99 exceeds
 500 ms", not "…exceeds 500 000 000 ns"); a tier with no `targetUnit` is in
 the query unit, `compositeQuery.unit`. Note `recoveryTarget` if set
@@ -237,12 +237,16 @@ For a rule without a route result, including a legacy numeric ID, check
 - If true, ignore threshold channels. Use `signoz_list_notification_policies`
   when available. Every matching expression adds destinations, including a
   catch-all `true`. Compare the firing tier, rule labels and observed group
-  labels. A query filter alone does not establish a group label. Identify
-  any conditions you cannot verify. If policies are unavailable, leave
-  destinations unknown.
+  labels. A query filter alone does not establish a group label. When
+  `condition.alertOnAbsent` is true, check no-data separately using
+  `nodata="true"` and rule labels, without `severity`, `threshold.name` or
+  query group labels. Flag a tier or enabled no-data alert as unrouted
+  only if you can rule out every match. Otherwise name any conditions
+  you cannot verify. If policies are unavailable, leave destinations unknown.
 - If false, each tier routes through its own `channels`, including for
-  `anomaly_rule`. Flag an empty tier as unrouted. Resolve names from the fully
-  paginated `signoz_list_notification_channels` result if needed.
+  `anomaly_rule`. Flag an empty tier as unrouted. An enabled no-data alert
+  uses the combined channels across all tiers. Resolve names from the
+  fully paginated `signoz_list_notification_channels` result if needed.
 
 Explain `notificationSettings.groupBy` (bundling) and `renotify` (interval
 and states). Never send a test or change routing to explain a rule.

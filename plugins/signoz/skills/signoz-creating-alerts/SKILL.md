@@ -382,17 +382,17 @@ and only when `alertOnAbsent` is set.
 
 ### Step 7: Resolve notification routing
 
-Only use policies on request. Call `signoz_list_notification_policies` when
-available. Check each tier's firing severity (Step 5), confirmed rule labels
-and known group labels against every expression. A query filter alone does
-not establish a group label. All matches apply, including `true`.
+For requested policy routing, call `signoz_list_notification_policies` if
+available. Check each firing tier, rule labels and known group labels
+against all expressions, including `true`. Filters alone do not establish
+group labels. With `condition.alertOnAbsent: true`, check no-data using rule
+labels and `nodata="true"` without `severity`, `threshold.name` or group labels.
 
-If lookup is unavailable, ask for any missing confirmation of the existing
-policy and match criteria. Stop and ask if the requested policy misses a
-tier, a match is uncertain or extra destinations conflict with the request.
-Never invent labels or change a shared policy to make an alert fit.
-For confirmed routes set `notificationSettings.usePolicy: true`, preserve the
-labels and tiers, and preview all matching policies and destinations.
+If lookup fails or is unavailable, disclose that overlap is unchecked and
+ask for missing match criteria. Stop and ask before writing if any required
+route (including no-data) or requested exclusivity is unverified. Never
+invent labels or change policies. Set `notificationSettings.usePolicy: true`
+for confirmed matches, keep the labels and tiers, and preview all destinations.
 
 For direct routing, reuse a fully paginated same-operation channel result or
 page `signoz_list_notification_channels` to the end. Match and route by

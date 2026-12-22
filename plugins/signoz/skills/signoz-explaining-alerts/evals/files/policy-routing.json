@@ -16,6 +16,7 @@
           "labels": {"team": "checkout", "severity": "warning"},
           "notificationSettings": {"usePolicy": true, "groupBy": ["region"]},
           "condition": {
+            "alertOnAbsent": true,
             "thresholds": {
               "kind": "basic",
               "spec": [{"name": "critical", "target": 25, "op": "above", "matchType": "at_least_once", "channels": ["legacy"]}]

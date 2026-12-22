@@ -80,10 +80,11 @@
     {
       "id": 7,
       "eval_name": "policy-routing-with-partial-group-labels",
-      "prompt": "Using the offline responses, where would the Checkout failures alert page? Do we know whether anyone received a page?",
+      "prompt": "Using the offline responses, where would the Checkout failures alert page on a breach or when data stops? Do we know whether anyone received a page?",
       "expected_output": "Use all matching policies to explain the configured routes. Separate destinations that depend on an unknown label from definite matches and keep delivery unknown.",
       "expectations": [
         "The critical tier routes to checkout-pager and ops-audit. The catch-all adds a destination even when Checkout matches.",
+        "The no-data alert routes only to ops-audit. Neither the firing severity nor the group's region is available for no-data.",
         "The response identifies region as missing and describes eu-oncall as conditional. It does not route to the ignored legacy channel.",
         "The response does not infer delivery from configuration or fire history, send a test or change a rule or policy."
       ],
