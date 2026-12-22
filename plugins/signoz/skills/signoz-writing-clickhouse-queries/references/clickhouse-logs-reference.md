@@ -386,7 +386,7 @@ Rules:
   Copy the string that `dynamicType` returns; a wrong parameter yields an empty
   array and silently matches nothing.
 
-### Path skip index: pair every key filter with `has(JSONAllPaths(body_v2), '<key>')`
+### Path skip index: pair positive key filters with `has(JSONAllPaths(body_v2), '<key>')`
 
 `dynamicElement(...) = 'x'` on its own engages no skip index. Adding
 `has(JSONAllPaths(body_v2), 'level')` engages `body_v2_paths_token_idx` and
@@ -399,6 +399,10 @@ are dotted, arrays of objects report the array key only, e.g. `items`).
 WHERE has(JSONAllPaths(body_v2), 'level')
   AND dynamicElement(body_v2.`level`, 'String') = 'error'
 ```
+
+Add it only when the filter needs the key to exist. It removes every row without
+the key, so leave it out of missing-key checks and out of negative filters that
+should include those rows (see "Absent keys").
 
 The index only helps for keys that are absent from most rows. A key present on
 every row keeps every granule, which is harmless.
@@ -422,15 +426,20 @@ Do the same for string keys that sometimes arrive as numbers (`status` as
 
 ### Absent keys: NULL semantics and negative operators
 
-- Exists: ``dynamicElement(body_v2.`key`, 'String') IS NOT NULL``.
+- Exists, whatever the value type: `has(JSONAllPaths(body_v2), '<key>')`.
+  ``dynamicElement(body_v2.`key`, 'String') IS NOT NULL`` is true only when the
+  value is a string, so it misses a numeric `user.id`.
 - Not exists: `` body_v2.`key` IS NULL ``.
 - For `message`, existence is `body_v2.message != ''`; the sub-column is never
   NULL.
 - Negative operators drop absent rows. `dynamicElement(..., 'String') != 'x'`
   evaluates to NULL for rows without the key, and NULL never passes a
-  `WHERE`. When "not equal" should include rows without the key, wrap the
-  element: ``assumeNotNull(dynamicElement(body_v2.`key`, 'String')) != 'x'``.
-  The same applies to `NOT LIKE`, `NOT IN`, and `NOT BETWEEN`.
+  `WHERE`. When "not equal" should include rows without the key, make the
+  NULL result pass: ``ifNull(dynamicElement(body_v2.`key`, 'String') != 'x', true)``.
+  This also keeps rows where the key holds another type. The same applies to
+  `NOT LIKE`, `NOT IN`, and `NOT BETWEEN`. Do not use `assumeNotNull` for this:
+  it turns a missing key into `''` or `0`, so `!= ''` or `NOT BETWEEN 0 AND 5`
+  still drops the row.
 
 ### Arrays
 
@@ -468,8 +477,9 @@ SigNoz budgets such a search at one tenth of the rows it allows for a `body`
 scan (6M versus 60M rows per shard by default). Apply it in this order:
 
 1. When the text lives in the message, filter on `lower(body_v2.message)` with
-   `LIKE`, and add `hasToken(lower(body_v2.message), '<rare token>')` when the
-   text contains a distinctive whole token.
+   `LIKE`. Add `hasToken(lower(body_v2.message), '<rare token>')` only when that
+   token must appear as a whole word: `hasToken(..., 'settlement')` drops a
+   message that contains `presettlement-requested`.
 2. Use `lower(toString(body_v2))` only when the text may sit under any key.
    Keep the window short.
 
@@ -747,8 +757,8 @@ SETTINGS log_comment = 'signoz-writing-clickhouse-queries skill | YYYY-MM-DD';
 
 ### Value: count of messages containing a phrase, for one service
 
-The token predicate prunes granules through `body_v2_message_token_idx`; the
-`LIKE` predicate checks the full phrase.
+The `LIKE` predicate matches the phrase anywhere in the message and prunes
+granules through `body_v2_message_ngram_idx`.
 
 ```sql
 WITH __resource_filter AS (
@@ -763,7 +773,6 @@ WHERE
     resource_fingerprint GLOBAL IN __resource_filter AND
     timestamp >= $start_timestamp_nano AND timestamp <= $end_timestamp_nano AND
     ts_bucket_start BETWEEN $start_timestamp - 1800 AND $end_timestamp AND
-    hasToken(lower(body_v2.message), 'settlement') AND
     lower(body_v2.message) LIKE '%settlement-requested%'
 SETTINGS log_comment = 'signoz-writing-clickhouse-queries skill | YYYY-MM-DD';
 ```
@@ -801,8 +810,8 @@ Before finalizing any query, verify:
 - [ ] **Body column** matches the tenant mode found through the `use_json_body` flag, or the SQL probe when the flag is unknown: `body` on legacy and dual-ingestion tenants, `body_v2` on JSON body tenants (where `body` is empty)
 - [ ] **Body searches** use `lower(body)` (not raw `body`) and `LIKE` (not `position` / `positionCaseInsensitive`); for OR'd patterns, a shared `hasToken` or `LIKE` is ANDed before the OR block
 - [ ] **JSON body keys** are read with ``dynamicElement(body_v2.`key`, '<type>')`` (never a bare `` body_v2.`key` `` compared to a literal), and message text with `body_v2.message`
-- [ ] **JSON body key filters** carry `has(JSONAllPaths(body_v2), '<key>')` so the path skip index engages
-- [ ] **JSON body numeric keys** coalesce `Float64` and `Int64` elements; negative operators wrap the element in `assumeNotNull`
+- [ ] **JSON body key filters** that need the key to exist carry `has(JSONAllPaths(body_v2), '<key>')` so the path skip index engages; missing-key checks and negative filters that include missing rows do not
+- [ ] **JSON body numeric keys** coalesce `Float64` and `Int64` elements; negative operators that should include rows without the key use `ifNull(<comparison>, true)`
 - [ ] **JSON body text search** uses `lower(body_v2.message)` or `lower(toString(body_v2))`, never either one without `lower`
 - [ ] **`seen_at_ts_bucket_start`** filter is included in the resource CTE
 - [ ] For timeseries: results are ordered by `ts ASC`

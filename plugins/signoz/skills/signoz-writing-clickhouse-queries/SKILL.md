@@ -99,8 +99,9 @@ syntax, dashboard templates, query examples, and a validation checklist.
   JSON body tenant: `body` is empty there, so the panel shows no data. Read
   keys with ``dynamicElement(body_v2.`key`, '<type>')`` and message
   text with `body_v2.message`.
-- Bare `` body_v2.`key` `` compared to a literal, or a `body_v2` key filter
-  without `has(JSONAllPaths(body_v2), '<key>')`.
+- Bare `` body_v2.`key` `` compared to a literal.
+- Positive `body_v2` key filter without `has(JSONAllPaths(body_v2), '<key>')`,
+  or that `has(...)` on a filter that must match rows without the key.
 
 ## Query Attribution
 
