@@ -7,6 +7,9 @@ description: >
   user asks "show me error rates", "query logs for timeout errors",
   "what's the p99 latency for the cart service", "how many requests hit
   the payment endpoint", "find slow traces", "errors in the last hour",
+  "which agent runs cost the most", "LLM token usage by model",
+  "LLM calls from agent runs with many tool calls", "why does AI
+  Observability show no data", "who deleted the checkout dashboard",
   or otherwise asks an exploratory question that needs live observability
   data, even if they don't say "query" or "search" explicitly.
 ---
@@ -19,7 +22,10 @@ This skill calls SigNoz MCP server tools heavily (`signoz_execute_builder_query`
 `signoz_query_metrics`, `signoz_search_logs`, `signoz_search_traces`,
 `signoz_aggregate_logs`, `signoz_aggregate_traces`, `signoz_get_field_keys`,
 `signoz_get_field_values`, `signoz_list_metrics`, `signoz_list_services`,
-`signoz_get_service_top_operations`, `signoz_get_trace_details`). Before
+`signoz_get_service_top_operations`, `signoz_get_service_map`,
+`signoz_get_trace_details`,
+`signoz_get_ai_pricing`, `signoz_list_ai_attribute_mappings`,
+`signoz_test_ai_attribute_mapping`). Before
 running the workflow, confirm the `signoz_*` tools are available. If they
 are not, run `signoz-mcp-setup` first to initialize or repair the MCP connection.
 Do not fall back to raw HTTP calls or fabricate query results without the MCP
@@ -27,20 +33,10 @@ tools.
 
 ## When to use
 
-Use this skill when the user asks to:
-- Query, search, or look up observability data (traces, logs, metrics)
-- Compute aggregations (error rate, p99 latency, request count, throughput)
-- Find specific log entries, traces, or metric values
-- Investigate patterns (spikes, drops, trends over time)
-
 Do NOT use when:
-- User wants raw ClickHouse SQL for a dashboard panel (custom joins, window
-  functions, regex over log bodies); that's a separate dashboard-panel SQL
-  workflow, not this skill.
-- User needs the Exceptions Explorer as an exception-specific signal: the
-  current MCP contract has no exception query tool. Explain that limitation and
-  offer an equivalent error-trace or error-log query only if it answers their
-  underlying question.
+- Raw ClickHouse SQL for a dashboard panel: `signoz-writing-clickhouse-queries`.
+- The Exceptions Explorer: the MCP server has no exception query tool. Say so,
+  and offer an error-trace or error-log query only if it answers the question.
 
 ## Instructions
 
@@ -50,16 +46,20 @@ Map the user's intent to the right signal:
 
 | User intent | Signal | Why |
 |---|---|---|
-| Error rate, latency, throughput, request count | **metrics** (preferred) or **traces** | Metrics are pre-aggregated and fastest. Use traces if the user needs per-request detail or no matching metric exists. |
-| p50/p75/p90/p95/p99 latency | **metrics** (histogram) or **traces** (aggregate on `duration_nano`) | Prefer metrics if a histogram metric exists (e.g., `signoz_latency_bucket`). Fall back to trace aggregation. |
+| A service's request rate, error rate, or latency | **traces**, through `signoz_list_services` | It counts each service's requests at its entry spans. For a breakdown it does not return (by operation, over time), aggregate traces with the entry-span filter in Step 3. The span metrics `signoz_calls_total` and `signoz_latency` count every span, so they do not measure requests. |
+| Other rate, count, or throughput questions | **metrics** (preferred) or **traces** | Metrics are pre-aggregated and fastest. Use traces if the user needs per-span detail or no matching metric exists. |
+| p50/p75/p90/p95/p99 of a metric or of span duration | **metrics** (histogram) or **traces** (aggregate on `duration_nano`) | Use a histogram metric that discovery returns; fall back to trace aggregation. For a service's request latency, use the first row. |
 | Find specific log entries, error messages, stack traces | **logs** | Text search, pattern matching, severity filtering. |
 | Find specific traces, slow requests, error spans | **traces** | Per-request detail, span attributes, duration filtering. |
 | Infrastructure metrics (CPU, memory, disk, network) | **metrics** | Always metrics for resource utilization. |
 | Ingestion volume (bytes or count), cost, or billing usage | **metrics** with `source=meter` (Cost Meter) | `signoz.meter.*` ingestion metrics (logs/spans/datapoints by count **and** bytes) live only in the meter store; bytes are unavailable on the raw signals. Dollar **cost is not a metric**; derive it from volume × per-unit price (see Step 2). groupBy/filter work like a normal metric, but only over the limited attribute set the meter retains (not arbitrary log/trace fields). For a *count* sliced by an attribute the meter doesn't carry, aggregate logs/traces directly instead. |
+| LLM or AI-agent cost, tokens, models, or tool calls | **traces** (`gen_ai.*` span attributes) | See `references/ai-queries.md`. LLM token cost is a trace attribute, not SigNoz ingestion cost; never answer it from the Cost Meter. |
 | "How many X per Y" (count/rate grouped by dimension) | **traces** or **logs** (aggregate) | Use `signoz_aggregate_traces` or `signoz_aggregate_logs` for grouped counts. |
+| Who created, changed, or deleted a SigNoz dashboard, alert rule, view, channel, user, or role | **logs** with `source: "audit"` | SigNoz audit events. See `references/audit-queries.md`. |
 
-Traces have no unqualified full-text search; use `CONTAINS` against a discovered
-structured trace field. `searchText` convenience search is logs-only.
+Use `search('text')` in a trace `filter` to match text across span fields.
+For one field, use `CONTAINS` on a discovered trace field. Use `searchText`
+for log searches only.
 
 If the signal is genuinely ambiguous, ask the user before proceeding. The
 host application decides how the question is surfaced (e.g. a structured
@@ -81,14 +81,11 @@ Run discovery calls in parallel where possible:
   <discovered-name>)`; metric labels are not trace/log attributes (`db.system`,
   for example, is a span attribute unless discovery also returns it for metrics).
 
-  Choose `timeAggregation` from the discovered metric metadata:
-
-  | Metric type | Valid `timeAggregation` |
-  |---|---|
-  | gauge | `latest`, `sum`, `avg`, `min`, `max`, `count`, `count_distinct` |
-  | monotonic counter/sum | `rate`, `increase` |
-  | non-monotonic sum | `avg`, `sum`, `min`, `max`, `count`, `count_distinct`; never `latest` or `rate` |
-  | histogram / exponential histogram | omit; aggregation is automatic |
+  Choose `timeAggregation` for the question, from the discovered metric type.
+  Omit it for the type's default: `avg` for a gauge or a non-monotonic sum,
+  `rate` for a counter, none for a histogram percentile. On a counter, `rate`
+  is per second and `increase` is the count in each step; on a cumulative
+  counter `latest`, `max`, `min`, `avg`, and `sum` read its running total.
 - **For Cost Meter** (ingestion volume, cost, billing): pass `source=meter` to
   `signoz_list_metrics` to discover the metrics (`signoz.meter.*`); they're
   invisible in the default store and the set evolves, so don't hardcode it.
@@ -110,7 +107,9 @@ Run discovery calls in parallel where possible:
   `signoz_get_field_keys(signal: "traces")`.
 - **For logs**: Before any attribute filter or grouping, call
   `signoz_get_field_keys(signal: "logs")`; use `signoz_get_field_values` only
-  after discovery to validate values.
+  after discovery to validate values. Filter on a body field (`body.<path>`)
+  freely, but group or select it only when `signoz_get_field_keys(signal:
+  "logs", fieldContext: "body")` lists it; SigNoz rejects the others.
 
 Field keys are signal-specific: `service.name` may be absent on logs, while
 `body` is logs-only. Never carry a key across signals. Skip key discovery only
@@ -121,80 +120,168 @@ guesses such as `traceID` or `hostname`. Never assume tenant keys (`org.id`,
 `signoz_get_field_keys` before `signoz_get_field_values`; both require `signal`,
 and values also require a non-empty discovered `name`.
 
-### Step 3: Choose the right tool
+An unknown filter key usually returns no rows plus a `key ... not found in
+metadata` warning instead of an error. That means the key is absent: rerun
+discovery and retry with a returned key; never report "nothing matched".
+
+Audit events (`source: "audit"`) are the exception to the discovery rules in
+this step. Field discovery does not list their fields, so take each name
+from the audit section of `signoz://logs/query-builder-guide`, and check a
+key SigNoz reports as not found against that section.
+
+### Step 3: Choose the right tool and read its guide
 
 **Use the simplest tool that answers the question:**
 
 | Question type | Tool | When to use |
 |---|---|---|
-| Metric time series, scalar, ratio, or formula | `signoz_query_metrics` | Ordinary metrics queries, Cost Meter trends/rates, and metric ratios via `formula` + `formulaQueries`. |
+| Metric time series, scalar, ratio, or formula | `signoz_query_metrics` | Ordinary metrics queries, Cost Meter trends/rates, and metric ratios via `formula` + `formulaQueries`. `limit`, `orderBy` (`__result` or a `groupBy` label), and `having` (for example `__result > 0.5`) shape grouped results. |
 | Cost Meter total or grouped total attribution | `signoz_execute_builder_query` | Use the discovered meter metric with raw `timeAggregation: "sum"`; sum complete hourly buckets. Do not use `signoz_query_metrics` for totals. |
-| Log search (find matching entries) | `signoz_search_logs` | Finding specific log lines. Use `searchText` for literal text (`searchScope` chooses where it matches; the default is the log body), `filter` for field filters, `severity` for level filtering. |
-| Trace search (find matching spans) | `signoz_search_traces` | Finding specific traces/spans. Use `service`, `operation`, `error`, `minDuration`/`maxDuration` shortcuts plus `filter` for field filters. |
-| Log aggregation (count, avg, percentiles) | `signoz_aggregate_logs` | Plain totals, grouped counts, and top-N by one aggregation. |
-| Trace aggregation (count, avg, percentiles) | `signoz_aggregate_traces` | Plain totals, grouped counts, and top-N by one aggregation. |
+| Log search (find matching entries) | `signoz_search_logs` | Finding specific log lines. Use `searchText` for literal text (`searchScope` chooses where it matches; the default is the log body), `filter` for field filters, `severity` for level filtering. Rows carry a default set of columns (timestamp, id, body, severity_text, trace_id, span_id); add others with `selectFields`, and set `orderBy` (for example `timestamp asc`) to change the newest-first order. |
+| Trace search (find matching spans) | `signoz_search_traces` | Finding specific traces/spans. Use `service`, `operation`, `error`, `minDuration`/`maxDuration` shortcuts plus `filter` for field filters. Give durations with a unit (`'500ms'`, `'2s'`); a bare number is nanoseconds. |
+| Log aggregation (count, avg, percentiles) | `signoz_aggregate_logs` | Plain totals, grouped counts, and top-N by one or more aggregations. |
+| Trace aggregation (count, avg, percentiles) | `signoz_aggregate_traces` | Plain totals, grouped counts, and top-N by one or more aggregations. |
 | Complex log/trace formula or shaping | `signoz_execute_builder_query` | Use when ratios, shaping, ordering, or cardinality control exceed the convenience tools; never hand-build a plain grouped count. |
+| Which services call or depend on a service | `signoz_get_service_map` | Caller and callee edges between traced services in the window. |
+| One service's operations with latency and call counts | `signoz_get_service_top_operations` | Ranked by p99, highest first. To rank operations by calls or errors, aggregate traces instead. |
+| A join on `trace_id`, or a value extracted from a log body, that no builder query expresses | `signoz_execute_builder_query` with a `clickhouse_sql` query | Only under the conditions in **ClickHouse SQL** below. |
+
+**Read the guide for the query before you write it.** Do this once per
+conversation for each guide, before the first `filter`, aggregation
+expression, formula, or `signoz_execute_builder_query` payload of that kind.
+A call that uses only shortcut parameters and `searchText` does not need it.
+
+1. Traces: `signoz://traces/query-builder-guide`.
+2. Logs: `signoz://logs/query-builder-guide`.
+3. Metrics, formulas, and `reduceTo`: `signoz://metrics-aggregation-guide`.
+4. PromQL: `signoz://promql/instructions`.
+5. A full `signoz_execute_builder_query` payload: `signoz://query-builder/examples`.
+6. LLM and AI-agent queries: `signoz://ai/query-builder-guide`.
+
+**Two rules change the number without raising an error.** They apply even
+when you skip the guides:
+
+- A service's requests are its entry spans. For a service's request count,
+  rate, error rate, or latency, call `signoz_list_services`, or filter the
+  trace aggregation on `isEntryPoint = true OR isRoot = true`. Keep the
+  `service` argument and set `filter` to that expression; with other
+  conditions, AND them with it in parentheses. Without it, `count()`,
+  `rate()`, and duration percentiles cover every span the service records,
+  and a request with a server span nested inside another counts twice.
+- A scalar metric value reduces one value per step: `reduceTo: "avg"` of a
+  percentile is not the window's percentile, and `reduceTo: "sum"` of a rate
+  is not a count. For a count, use `timeAggregation: "increase"` with
+  `reduceTo: "sum"`.
+
+**ClickHouse SQL.** Query Builder tools are the default. Send a
+`clickhouse_sql` query through `signoz_execute_builder_query` only when no
+builder query answers the question in one call:
+
+- a join on `trace_id`: two sets of logs, logs and traces, or spans of one
+  trace (child to parent on `c.parent_span_id = p.span_id`, or the first and
+  last span per trace or per key);
+- a value extracted from the log body with a regular expression or
+  `JSONExtract*`, then grouped or counted.
+
+Compare two time windows with `timeshift` (`references/functions.md`). Only
+when the question already needs SQL for a case above, compare them in that
+SQL, and first read "Compare windows in ClickHouse SQL" in that file: a
+wrong window bound gives a wrong count with no error. Before the SQL:
+
+1. Read `signoz://dashboard/clickhouse-schema-for-logs` or
+   `signoz://dashboard/clickhouse-schema-for-traces` for the tables, columns,
+   and types. Use `signoz_get_field_keys` for live fields. Skip `system.*`,
+   `information_schema`, `SHOW`, `DESCRIBE` and `EXPLAIN`. State gaps and stop.
+2. Read `signoz://query-builder/examples` for the `clickhouse_sql` request
+   shape. SigNoz fills `$start_timestamp`, `$end_timestamp`,
+   `$start_timestamp_nano`, `$end_timestamp_nano`, `$start_datetime`, and
+   `$end_datetime` from the request's `start` and `end`.
+3. Bound both time columns of every log and span table with those
+   variables, never with a literal epoch number: `timestamp`, and
+   `ts_bucket_start BETWEEN $start_timestamp - 1800 AND $end_timestamp` (a
+   resource table: `seen_at_ts_bucket_start`). A millisecond literal fails
+   on the traces `timestamp` with a Decimal overflow; as a lower bound on
+   `ts_bucket_start` (seconds) it matches no rows and raises no error.
+4. Filter on the resource when the question names a service, namespace, or
+   host. Use `GLOBAL IN` for a subquery on a distributed table. When you
+   need columns from both, `GLOBAL JOIN` a small, time-bounded right side.
+   Leave variables unquoted. For `= $service`, set `query.variables` to
+   `{"service":{"type":"text","value":"checkout"}}`. SigNoz quotes strings.
+5. End with a `LIMIT`, and aggregate in SQL; do not pull raw rows to join or
+   count them yourself. Count each event once: a join returns a row per
+   matching pair, so extra logs or spans in a trace inflate `count()` with
+   no error. Make the side you take a value from one row per `trace_id`, and
+   count events with `uniqExact` on their key when one event has several rows.
+
+For `clickhouse_sql_unparseable` or `invalid ClickHouse SQL`, check the error
+position, aliases and bindings. Retry only after a fix that preserves scope.
+See `signoz-writing-clickhouse-queries` for query patterns and type errors.
+If a role or the host forbids SQL, report what the builder cannot answer.
+
+**AI agent and LLM questions:** read `references/ai-queries.md` before the
+first query about LLM calls or AI-agent runs. It covers when to set
+`queryType: "builder_ai_query"`, per-call versus per-run queries, the
+aggregation rules SigNoz enforces, and checking attribute mappings when AI
+Observability shows no data.
+
+**Change history:** read `references/audit-queries.md` before the first
+query about who created, changed, or deleted something in SigNoz.
+
+**Comparing windows and shaping a series:** read `references/functions.md`
+when the user compares a window with an earlier one (week over week, day over
+day, before and after a deploy), or asks for a smoothed series, zeros for
+missing steps, capped spikes, the change per step, or a running total.
 
 **Canonical log search contract:**
 
 - `signoz_search_logs` accepts `filter`; the former `query` alias is
   rejected.
-- `searchText` is literal text to find, escaped automatically.
-  `searchScope` chooses where it matches; the default is the log body. It
-  combines with `filter` using AND. `searchScope` without `searchText` is a
-  validation error.
-- `searchScope` values: `body` (default) for message text; `attribute` or
-  `resource` for their keys and values; `all` for every field. Scopes other
-  than `body` are slower, and SigNoz may reject them over wide time ranges.
-  Use them only when you don't know which key holds the text; when you do,
-  put a predicate such as `attribute.<key> CONTAINS 'text'` in `filter`
-  instead.
-- For explicit cross-field search, use `filter: "search('timeout')"`.
+- `searchText` matches only the log body unless `searchScope` says
+  otherwise. When a body search of application logs returns nothing and the
+  text could be an attribute value (an ID, an error message), rerun it with
+  `searchScope: "attribute"` or `"all"` before reporting no match. Those
+  scopes scan more, so narrow the time range or add a `service` filter if
+  SigNoz rejects the query. When you know which key holds the text, filter
+  on it instead (`attribute.<key> CONTAINS 'text'`).
+- For explicit cross-field search of application logs, use
+  `filter: "search('timeout')"`.
   The `search()` scopes documented by `signoz://logs/query-builder-guide`
   support body, attribute, resource, log, or their allowed combinations.
   Unscoped `search()` means all supported log fields; enumerate scopes when
   the user requests only a subset.
-- Prefer a direct known-field predicate such as
-  `service.name = 'payments'` when the field is known, or use the `service`
-  shortcut; the server composes that shortcut into the same ANDed
-  `service.name` predicate. Discover unfamiliar fields first.
 - When constructing a search literal, escape backslashes first and apostrophes
   second. Leave a caller-authored raw `filter` untouched; do not escape it
   again.
 
-For `signoz_aggregate_logs` / `signoz_aggregate_traces`, `aggregation` is one
-bare token: `count`, `count_distinct`, `avg`, `sum`, `min`, `max`, `p50`, `p75`,
-`p90`, `p95`, `p99`, or `rate`. Never include parentheses or a column; put the
-column in `aggregateOn` (`count` and `rate` need none). Omit `orderBy` for the
-default aggregation-expression descending order; explicit ordering should use a
-`groupBy` key or the aggregation expression. Custom aliases or formulas require
-`signoz_execute_builder_query`.
+For `signoz_aggregate_logs` / `signoz_aggregate_traces`, the `aggregations`
+parameter description lists the expressions; several come back as
+`__result_0`, `__result_1`, and so on, in order. The tools reject the former
+`aggregation` and `aggregateOn` inputs. Use `having` to keep only groups whose
+aggregate passes a condition (for example `count() > 100`). Custom aliases or
+formulas require `signoz_execute_builder_query`.
 
 For every `signoz_execute_builder_query` payload, put a positive `limit` and
-non-empty Query Builder v5 `order` on each `builder_query` and
-`builder_formula` spec. Raw requests and trace-signal `requestType: trace`
-default to 100 rows: traces order by timestamp desc, while raw logs order by
-timestamp desc then id desc. Scalar/time-series requests default to 100 groups
-ordered by `__result` desc for metrics/formulas or the primary aggregation desc
-for logs/traces. Formula results stay at 100, but every `builder_query`
-referenced by a formula uses 10000 because each component limit is applied
-before formula evaluation; independently top-100 inputs can drop a high-ratio
-group. When calculating those input bounds, inspect every formula expression,
-including formulas with `disabled: true`, and follow formula references until
-all `builder_query` leaves are found. This dependency walk sets bounds only; it
-does not prove deterministic formula-to-formula evaluation order, so validate
-the complete composite payload. Narrow filters/grouping if input cardinality
-can exceed 10000. This wire field is `order`, not dashboard editor `orderBy`.
+non-empty `order` on each `builder_formula` spec and on each `builder_query`
+spec no formula references: 100 rows or groups unless the question needs
+another bound. Order raw rows by `timestamp` desc (logs: then `id` desc),
+metrics and formulas by `__result` desc, and other aggregates by the primary
+aggregation desc. Leave `limit` and `order` unset on every `builder_query` that a
+formula references: an input limit applies before the formula runs and cuts
+each input to its own top N, which can drop a high-ratio group. To find those
+inputs, inspect every formula expression, including formulas with
+`disabled: true`, and follow formula references until all `builder_query`
+leaves are found. This dependency walk sets bounds only; it does not prove
+the order in which formulas evaluate, so validate the complete payload.
 Time-series top-N ranks groups over the whole window, so a short-lived local
 spike may fall outside the returned set.
 
-**`requestType` decision for aggregations:**
-- `scalar` (default): "How many?", "What is the p99?", "Which service has the most?"
-- `time_series`: "When did errors spike?", "How did latency change?", "Show trend"
-- If the question has ANY temporal component (spike, trend, change), use `time_series`
+`signoz_query_metrics` defaults to `time_series`, and a scalar metrics request
+must set `reduceTo` on query A and every `formulaQueries` item: `last` for the
+current value, `max` for the peak, `avg` for a typical value, or `sum` with
+`timeAggregation: "increase"` for a total count over the window.
 
 Aggregate tools accept only `scalar` or `time_series`. For builder-query
-envelopes passed to `signoz_execute_builder_query`, use only:
+envelopes passed to `signoz_execute_builder_query`, an ad-hoc question needs one of:
 
 | Signal | Valid `requestType` |
 |---|---|
@@ -203,154 +290,170 @@ envelopes passed to `signoz_execute_builder_query`, use only:
 | logs | `raw`, `scalar`, `time_series` |
 
 Never invent `aggregate`, `table`, `timeseries`, or `series`. This matrix does
-not apply to PromQL or ClickHouse SQL envelopes.
+not apply to PromQL or ClickHouse SQL envelopes, or to a dashboard panel
+dry-run such as `heatmap`.
 
 ### Step 4: Execute the query
 
-- Always include `searchContext` with the user's original question; it improves
-  result relevance.
-- Respect the requested range; otherwise use 1h. Search/aggregate log and trace
-  tools accept relative `timeRange` strings (`"1h"`, `"24h"`; default `1h`);
-  prefer them. Valid Unix-ms `start`/`end` override `timeRange`; malformed explicit
-  timestamps return validation guidance pointing to `timeRange`.
-  `signoz_execute_builder_query` has no relative option: its outer `query` requires
-  absolute `start` and `end` as JSON integer Unix-ms or fails with
-  `missing start or end timestamp`.
+- Always pass `searchContext`: the user's original request, verbatim.
+- Respect the requested range; otherwise use 1h. Prefer a relative `timeRange`
+  (`"1h"`, `"24h"`). For a fixed window pass `start`, and `end` only together
+  with it, in a form the tool's parameter description accepts; `start`
+  overrides `timeRange`. The `query` object of `signoz_execute_builder_query`
+  differs: it has no relative option and takes absolute `start` and `end` as
+  JSON integer Unix milliseconds.
 - Use shortcut parameters (`service`, `severity`, `operation`, `error`) when they
   match the user's filters; they are simpler and less error-prone than building
   `filter` expressions.
 - Combine shortcut params with `filter` for additional constraints; they
   are ANDed together.
-- For `signoz_query_metrics`, pass `metricType`, `temporality`, and `isMonotonic`
-  from the `signoz_list_metrics` response to avoid an extra auto-fetch round trip.
-- For a **Cost Meter total or grouped total attribution**, use
-  `signoz_execute_builder_query`, not `signoz_query_metrics`. Pass the full tool arguments with
-  an outer `query` object, Unix-millisecond `start`/`end`, `requestType: "time_series"`,
-  `formatOptions`, and `variables`. The builder spec keeps `signal: "metrics"`,
-  `source: "meter"`, the discovered `metricName` and `temporality`, `stepInterval: 3600`,
-  and raw `timeAggregation: "sum"` plus `spaceAggregation: "sum"`. For grouped totals,
-  discover the meter field with `signoz_get_field_keys` and copy its `name`,
-  `fieldDataType`, `fieldContext`, and `signal` into `groupBy` without dropping
-  or translating fields. Exclude datapoints marked `partial: true`, then sum the
-  complete hourly buckets for each returned group.
+- For **Cost Meter totals**, call `signoz_execute_builder_query`. Pass an outer
+  `query` with Unix-millisecond `start` and `end`, `requestType: "time_series"`,
+  `formatOptions.fillGaps: false` and `variables`. Set `signal: "metrics"`,
+  `source: "meter"`, the discovered `metricName` and `temporality`, and
+  `stepInterval: 3600`. For Delta increments set `timeAggregation: "sum"` and
+  `spaceAggregation: "sum"`. Copy `name`, `fieldDataType`, `fieldContext` and
+  `signal` from `signoz_get_field_keys` into each `groupBy` key. Check the step
+  by query name in `data.meta.stepIntervals`. Exclude `partial: true` points
+  at either edge of the volume series before formulas can drop that flag.
+  Sum complete buckets in the discovered unit. Compare the grouped sum to an
+  ungrouped query over the same buckets and report gaps or missing groups.
 - `signoz_query_metrics` remains appropriate for a Cost Meter trend or rate that is not a total
   attribution. Carry `source=meter`, use `stepInterval: 3600`, use
   `timeAggregation: increase` for a volume trend, and `rate` only for a per-second rate.
 
 ### Step 5: Handle results
 
+**Scope every claim to what the read returned.** Before reporting, classify
+each result:
+
+1. **Failed read**: the tool returned an error or timed out. This is not
+   evidence of absence. Say the read failed, quote the error, and never report
+   zero, "none", or a total from it.
+2. **Partial result**: a raw search that reports `hasMore` as true, any
+   response with a `nextCursor` or a note saying more results exist or may
+   exist, or a `groupBy` aggregate that returned exactly `limit` groups
+   (aggregate tools do not flag this, so treat it as truncated). Claims cover
+   only the returned rows ("the 100 most recent matching logs all come from
+   pod-a"). Never present a count of returned rows as a total, and never
+   claim "none" or "all" for the full scope or window from a partial result.
+3. **Complete result**: a successful aggregate over the full requested scope
+   and window, or a raw search that reports `hasMore` as false. Read
+   `pagination.hasMore` in the JSON when the result has a `pagination`
+   object, otherwise the note's `hasMore=false`. Do not infer completeness
+   from the row count: a page can hold fewer rows than `limit` while more
+   exist. Only this supports "none", "all", or a
+   total over the full scope. For a total larger than one page, use
+   `signoz_aggregate_logs` or `signoz_aggregate_traces` with
+   `aggregations: "count()"`.
+
 **Data returned:**
 - Present findings as neutral observations with timestamps and values.
 - Include the time range in your response.
-- For aggregations with `groupBy`, highlight the top entries and mention total
-  group count if truncated by `limit`.
+- For aggregations with `groupBy`, highlight the top entries. If exactly
+  `limit` groups came back, say more groups may exist; the total group count
+  is not reported.
 - For search results, summarize patterns rather than listing every entry.
 
-**No data returned. Apply the three-way distinction:**
-1. **Healthy zero**: The query ran successfully but the count is zero. Say so:
-   "No errors found for checkout-service in the last hour; error count is zero."
-2. **No data in range**: The field/metric exists but no data points fall in the
-   time window. Suggest expanding: "No data in the last hour. Try a wider range?"
-3. **Missing instrumentation**: The metric, field, or service doesn't exist in
-   discovery results. Say what's missing and suggest how to instrument.
+**No data returned.** Report what was empty and its scope, and claim nothing
+beyond it:
+
+1. **Zero over the requested scope**: a successful, complete query returned no
+   matches. Say so with the filter and window: "No error spans matched
+   `service.name = 'checkout-service'` in the last hour." Absence of errors or
+   traces does not establish that the service is healthy, that it was never
+   running, or why the data is missing. Offer such explanations only as
+   labeled possibilities.
+2. **No data in range**: the field or metric was seen in discovery, but no
+   data points fall in the requested window. Report the empty window and
+   suggest a wider range. Older data seen in a wider window is outside the
+   requested window, not recent activity.
+3. **Not found in discovery**: the metric, field, or service is absent from
+   discovery results. Discovery is scoped and capped, and a miss in a
+   truncated list shows nothing:
+   - `signoz_list_services` lists only services with traces (6h by default).
+     Follow `pagination.nextOffset` until `hasMore=false`. A service missing
+     here may still send logs or metrics.
+   - `signoz_list_metrics` lists metrics active in the window (1h by default)
+     and has no paging. If its note reports `hasMore=true`, narrow with
+     `searchText`.
+   - `signoz_get_field_keys` and `signoz_get_field_values` set
+     `data.complete=false` when they truncate. Narrow with `searchText`.
+
+   From a complete list, report "not seen in <signal>" with the scope the tool
+   searched (a time window for services and metrics, retained metadata for
+   field keys) rather than "does not exist" or "not instrumented". Missing instrumentation is
+   one possibility to check, alongside a wider window or a different name.
+
+**AI results.** A null or 0 cost means an unpriced model, not zero spend.
+An empty AI result is "no AI traces matched", not "no LLM calls"; check the
+attribute mappings as `references/ai-queries.md` describes.
+
+**Audit results.** An empty audit result does not show that nobody made a
+change; report it as `references/audit-queries.md` describes.
 
 **Drill-down:**
 - If an aggregation reveals an interesting pattern (spike, outlier service),
   offer to drill into individual traces or logs for that scope.
-- If a trace search returns interesting spans, offer to fetch full trace details
-  via `signoz_get_trace_details`.
+- If a trace search returns interesting spans, offer to open one with
+  `signoz_get_trace_details`, passing the row's `trace_id` and `span_id`.
 
 ## Guardrails
 
 - **Discovery first**: Never guess metric, field, or service names. A field is
-  confirmed only by live output for the same signal in this conversation.
+  confirmed only by live output for the same signal in this conversation,
+  except audit fields (Step 2).
 - **Supply required parameters**: Never invoke tools hoping they auto-discover.
-  `signoz_aggregate_*` requires `aggregation`; `signoz_query_metrics` requires a
+  `signoz_aggregate_*` requires `aggregations`; `signoz_query_metrics` requires a
   `metricName` from `signoz_list_metrics`; `signoz_get_trace_details` requires a
   `traceId`; `signoz_get_service_top_operations` requires a `service` from
   `signoz_list_services`. Discover first, then call.
 - **Never claim root cause**: Present data patterns and correlations. Write
   "Error rate for checkout increased from 0.2% to 4.1% at 14:05" not "The
   deployment caused the errors."
+- **Never claim absence beyond the evidence**: A failed, timed-out, or partial
+  read shows nothing about absence. "None", "all", and totals need a complete
+  result over the requested scope (Step 5).
 - **One focused query per question**: Do not scatter-shot multiple queries when
   one precise query answers the question. Use parallel discovery calls, but be
   precise for execution.
-- **Respect MCP server rules**: The MCP server enforces rules about resource
-  attribute filters, filter operators, and redundant queries. Follow them,
-  especially preferring resource attributes in filters for faster queries.
-- **No raw ClickHouse SQL**: Always use the Query Builder tools. Never construct
-  raw SQL.
+- **Follow the server instructions and read result notes**: the instructions
+  cover resource-attribute filters, operators, and negative filters. A result
+  note can say what the query measured, such as every span rather than every
+  request; read the notes before reporting a number.
+- **Query Builder first**: Use ClickHouse SQL only for the cases in Step 3,
+  with time bounds from SigNoz's variables and a `LIMIT`.
 - **Scope boundary**: This skill queries data. If the user wants to wrap the
   query into a recurring alert, redirect to `signoz-creating-alerts`.
-- **Emit `apply_filter` on the final message.** When the user asks you to
-  write, build, generate, or show a query, include an `apply_filter` action
-  on your final assistant message with the exact full v5 `query` object you
-  passed to a successful `signoz_execute_builder_query` call in this turn. The
-  chip carries the entire query-range envelope (`schemaVersion: "v1"`, `start`,
-  `end`, `requestType`, `compositeQuery`), not just the inner
-  `compositeQuery`, and you must copy it verbatim rather than reconstructing
-  it. If you answered via simplified tools (`signoz_search_logs`,
-  `signoz_search_traces`, `signoz_aggregate_*`, `signoz_query_metrics`), run
-  one validating `signoz_execute_builder_query` with a small `limit` and copy
-  that exact query object, or skip the chip. Use the appropriate `signal`
-  field (`metrics`, `logs`, or `traces`). This signals to the SigNoz UI that
-  the user wants to apply the query to an explorer page. Only emit
-  `apply_filter` when the user's primary intent is to obtain a runnable query,
-  not when the user is asking a one-shot data question that the analysis text
-  already answers. For a Cost Meter query keep `signal: metrics` and ensure the
-  copied query spec carries `source: meter`.
+- **When the user asks for a runnable query**, return only a query, filter
+  or tool arguments from a successful call in this turn. If validation fails,
+  explain what failed. For Cost Meter, retain `source: "meter"` and use
+  `signal: "metrics"` in the builder spec. If the host lacks `apply_filter`,
+  use a code block and omit action markup.
+- **When the host supports `apply_filter` and the user's primary goal is a
+  runnable Explorer query**, include the action on the final message in the
+  host's format. Omit it for audit queries and one-shot data questions.
+  Copy the full v5 `query` verbatim from a successful
+  `signoz_execute_builder_query` call in this turn. It must contain a
+  `builder_query`. Keep `schemaVersion: "v1"`, `start`, `end`, `requestType`
+  and `compositeQuery`. Never reconstruct the envelope. Match the signal
+  to the query (`metrics`, `logs` or `traces`). If you used a simplified tool,
+  run one validation with `signoz_execute_builder_query` and a small `limit`
+  or omit the action. Skip calls made solely for an unsupported action.
 
 ## Examples
 
 **User:** "Show me the error rate for the checkout service in the last hour"
 
 **Agent:**
-1. Calls `signoz_list_metrics(searchText: "calls", timeRange: "1h")` and
-   selects the exact returned request-count metric. In this example discovery
-   returns `signoz_calls_total` with `metricType: "sum"`,
-   `temporality: "cumulative"`, and `isMonotonic: true`.
-2. Calls `signoz_get_field_keys(signal: "metrics", metricName:
-   "signoz_calls_total")` to discover both service and error labels, then
-   `signoz_get_field_values` for each returned `name` / `fieldContext` with the
-   same metric, confirming `checkout-service` and `STATUS_CODE_ERROR`. This
-   example's returned names are `service.name` and `status_code`; use whatever
-   names live discovery returns.
-3. Calls `signoz_query_metrics` with these complete arguments. The primary
-   arguments define query A; `formulaQueries` explicitly defines query B with
-   a different filter so the denominator includes every checkout request. Both
-   filters use the label names returned in Step 2 verbatim:
-
-   ```json
-   {
-     "searchContext": "Show me the error rate for the checkout service in the last hour",
-     "metricName": "signoz_calls_total",
-     "metricType": "sum",
-     "isMonotonic": true,
-     "temporality": "cumulative",
-     "timeAggregation": "increase",
-     "spaceAggregation": "sum",
-     "filter": "service.name = 'checkout-service' AND status_code = 'STATUS_CODE_ERROR'",
-     "timeRange": "1h",
-     "requestType": "scalar",
-     "formula": "A / B * 100",
-     "formulaQueries": [{
-       "name": "B",
-       "metricName": "signoz_calls_total",
-       "metricType": "sum",
-       "isMonotonic": true,
-       "temporality": "cumulative",
-       "timeAggregation": "increase",
-       "spaceAggregation": "sum",
-       "filter": "service.name = 'checkout-service'"
-     }]
-   }
-   ```
-
-   Replace every concrete metric, metadata value, field, and field value above
-   with the tenant's discovery results; never assume this example exists.
-4. Presents: "Error rate for checkout-service: 2.3% over the last hour (14:00–
-   15:00 UTC). 47 errors out of 2,041 total requests."
-5. Offers drill-down: "Want me to check which operations have the highest error
+1. Calls `signoz_list_services(timeRange: "1h")` and follows
+   `pagination.nextOffset` while `pagination.hasMore` is true until it finds
+   `checkout-service`.
+2. Reads that service's `errorRate` (a percentage: `0.5` means 0.5%) and
+   `numCalls` (its requests, counted at entry spans).
+3. Presents: "Error rate for checkout-service: 2.3% over the last hour
+   (14:00 to 15:00 UTC), across 2,041 requests."
+4. Offers drill-down: "Want me to check which operations have the highest error
    rate?"
 
 ---
@@ -360,33 +463,40 @@ not apply to PromQL or ClickHouse SQL envelopes.
 **Agent:**
 1. Calls `signoz_search_logs(searchText: "timeout", severity: "ERROR",
    timeRange: "1h")`.
-2. Presents: "Found 23 timeout errors in the last hour. Most are from
-   payment-service (18) and gateway (5). Common pattern: 'context deadline
-   exceeded' in gRPC calls to downstream-api."
-3. Offers: "Want me to check traces for these services to see where the
-   timeouts occur?"
+2. Presents what the returned page shows: "The 20 most recent timeout errors
+   in the last hour come from payment-service (15) and gateway (5), and the
+   search reports more matches. Common pattern: 'context deadline exceeded'
+   in gRPC calls to downstream-api."
+3. Offers: "Want me to count all of them by service, or check traces for
+   these services to see where the timeouts occur?"
 
 ---
 
-**User:** "What's the p99 latency for the cart service?"
+**User:** "How has p99 latency for the cart service changed over the last 6 hours?"
 
 **Agent:**
-1. Calls `signoz_aggregate_traces(aggregation: "p99",
-   aggregateOn: "duration_nano", service: "cart-service",
-   requestType: "scalar", timeRange: "1h")`.
-2. Presents: "p99 latency for cart-service: 1.2s over the last hour."
-3. Offers: "Want me to break this down by operation or show the trend over time?"
+1. Calls `signoz_aggregate_traces(aggregations: "p99(duration_nano)",
+   service: "cart-service", filter: "isEntryPoint = true OR isRoot = true",
+   requestType: "time_series", timeRange: "6h")`. The filter keeps the
+   service's entry spans, so each point is a request latency.
+2. Presents the trend with the window, and the peak with its timestamp.
+3. Offers: "Want me to break the slowest period down by operation?"
 
 ---
 
-**User:** "When did errors spike for the frontend?"
+**User:** "Which agent runs cost the most in the last day?"
 
 **Agent:**
-1. Calls `signoz_aggregate_traces(aggregation: "count", error: "true",
-   service: "frontend", requestType: "time_series", timeRange: "6h")`.
-2. Presents: "Error count for frontend over the last 6 hours. Spike at 11:30 UTC:
-   error count jumped from ~5/min to ~45/min, returning to baseline by 12:15."
-3. Offers: "Want me to check what error types appeared during the spike?"
+1. Reads `signoz://ai/query-builder-guide`.
+2. Calls `signoz_search_traces(queryType: "builder_ai_query",
+   requestType: "trace", orderBy: "trace.estimated_total_cost desc",
+   limit: 10, timeRange: "24h")`.
+3. Presents the runs with `estimated_total_cost`, `total_tokens`,
+   `llm_call_count`, and `root_span_name`, and says cost is a USD estimate.
+   If some runs show a null cost, says their models are unpriced rather than
+   free.
+4. Offers: "Want me to open the most expensive run with
+   `signoz_get_trace_details`?"
 
 ---
 
@@ -394,14 +504,11 @@ not apply to PromQL or ClickHouse SQL envelopes.
 
 **Agent:**
 1. Bytes by service → Cost Meter. `signoz_list_metrics(searchText: "log",
-   source: "meter")` and selects the returned log-volume metric from its live name and unit.
-2. Calls `signoz_execute_builder_query` with the outer `query` wrapper,
-   `schemaVersion: "v1"`, integer Unix-ms range,
-   `requestType: "time_series"`, `formatOptions`, `variables`, and a builder spec using
-   `signal: "metrics"`, `source: "meter"`, the discovered metric name and temporality,
-   `stepInterval: 3600`, raw `timeAggregation: "sum"`, `spaceAggregation: "sum"`, and
-   the `service.name` field returned by `signoz_get_field_keys`, copying its
-   `name`, `fieldDataType`, `fieldContext`, and `signal` into `groupBy`.
-3. Excludes `partial: true` datapoints, sums complete hourly buckets per service, and presents
-   per-service ingestion in the discovered unit. (If the meter lacks a requested attribute,
-   fall back to a direct count and note that bytes remain meter-only.)
+   source: "meter")` and selects the returned log-volume metric from its live
+   name and unit, then discovers `service.name` with `signoz_get_field_keys`.
+2. Calls `signoz_execute_builder_query` with the Cost Meter total payload
+   from Step 4, grouped by the discovered `service.name` field.
+3. Excludes `partial: true` datapoints, sums the complete buckets per service,
+   and presents per-service ingestion in the discovered unit. (If the meter
+   lacks a requested attribute, fall back to a direct count and note that
+   bytes remain meter-only.)

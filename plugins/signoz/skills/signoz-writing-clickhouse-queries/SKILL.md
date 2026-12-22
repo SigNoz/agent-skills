@@ -21,6 +21,8 @@ Use this skill when the user asks for SigNoz queries involving:
   structured fields, containers, services, or environments.
 - Traces: spans, latency, duration, p95 or p99, HTTP operations, DB
   operations, or error spans.
+- Metrics: counter rates, gauge values, or histogram quantiles that the
+  builder cannot express.
 - Dashboard panels: timeseries charts, value widgets, and table breakdowns.
 
 If the user asks for a dashboard panel but does not mention ClickHouse, still
@@ -28,26 +30,82 @@ use this skill.
 
 ## Signal Detection
 
-Identify whether the request is about logs or traces.
+Identify whether the request is about logs, traces, or metrics.
 
 - Logs: log lines, severity, body text, log volume, container logs, or
   structured log fields.
 - Traces: spans, latency, duration, p99, trace analysis, HTTP operations, DB
   operations, or error spans.
+- Metrics: a named metric, a counter rate, a gauge value, or a histogram
+  quantile.
 
 If the request is ambiguous, ask the user to clarify.
 
 ## Reference Routing
 
-- Logs: read
-  [`references/clickhouse-logs-reference.md`](./references/clickhouse-logs-reference.md)
-  before writing any query.
-- Traces: read
-  [`references/clickhouse-traces-reference.md`](./references/clickhouse-traces-reference.md)
-  before writing any query.
+Before writing any query, do these reads in order for the detected signal.
 
-Each reference covers table schemas, optimization patterns, attribute access
-syntax, dashboard templates, query examples, and a validation checklist.
+1. Read the schema resource. It lists the tables, columns, and column types
+   from the schema bundled with the MCP server.
+   - Logs: `signoz://dashboard/clickhouse-schema-for-logs`
+   - Traces: `signoz://dashboard/clickhouse-schema-for-traces`
+   - Metrics: `signoz://dashboard/clickhouse-schema-for-metrics`
+2. Read the examples resource for worked query shapes.
+   - Logs: `signoz://dashboard/clickhouse-logs-example`
+   - Traces: `signoz://dashboard/clickhouse-traces-example`
+   - Metrics: `signoz://dashboard/clickhouse-metrics-example`
+3. Logs and traces: read the local reference,
+   [`references/clickhouse-logs-reference.md`](./references/clickhouse-logs-reference.md)
+   or
+   [`references/clickhouse-traces-reference.md`](./references/clickhouse-traces-reference.md).
+   It holds the optimization patterns, attribute access syntax, dashboard
+   templates, and validation checklist that the resources do not state.
+   Metrics has no local reference; reads 1 and 2 are its full guide.
+
+Where an examples resource gives a column a different name or type than the
+schema resource, use the schema resource. The schema resource is a snapshot
+of the migrations bundled with the MCP server, so it can lag the tenant: a
+column or index that a local reference names and the snapshot lacks can still
+exist on the tenant. Respect errors about unknown columns or tables.
+For live field names, use `signoz_get_field_keys` with the target signal.
+For logs, set `fieldContext` to `log` for intrinsic fields or `body` for
+indexed JSON paths. Never infer physical columns from field names. Skip
+`system.*`, `information_schema`, `SHOW`, `DESCRIBE` and `EXPLAIN`. If the
+schema and tools lack the requested metadata, state the gap and stop.
+
+Metrics: where a Workflow step names the reference, build from the examples
+resource and check column names and types against the schema resource.
+
+Check the assumptions in any metrics example against the tenant. A query
+can silently omit series.
+
+1. Call `signoz_list_metrics` with the metric name and read its temporality.
+   For a `Delta` counter, filter `temporality = 'Delta'` and compute the rate
+   as `sum(value) / <bucket seconds>` over complete buckets. Cumulative
+   counters need per-series differences and reset handling.
+2. Call `signoz_get_field_keys` with `signal: "metrics"` and the metric name.
+   Use the label names it returns, exactly as spelled, in
+   `JSONExtractString(labels, '<name>')`: one tenant stores `service.name`,
+   another `service_name`.
+3. Match the metadata table and its time bounds to the selected window.
+   A direct join on each shard can use local `time_series_v4*` labels.
+   After aggregating `distributed_samples_v4` in a subquery, join
+   `distributed_time_series_v4*` labels so other shards' series still match.
+   For a window under six hours use `distributed_time_series_v4` and round
+   the metadata start down to the hour (3,600,000 ms). Keep the sample bounds
+   unchanged. For longer windows, follow the table and interval pairs in
+   `signoz://dashboard/clickhouse-metrics-example`.
+4. Check the result. Run the SQL through `signoz_execute_builder_query` as a
+   `clickhouse_sql` query over a short window, and run `signoz_query_metrics`
+   for the same metric, window, step, filter and grouping. Check the returned
+   groups and compare their values. When the builder cannot express the
+   final calculation, compare the per-step aggregation the SQL uses. If
+   they differ, or the SQL returns no rows, fix the query before giving it
+   to the user. If the tools are unavailable, say the query was not checked.
+
+If the client cannot read `signoz://` resources in this session, use the
+local reference for logs and traces. For metrics, tell the user that the
+metrics schema could not be read; do not guess table or column names.
 
 ## Quick Reference
 
@@ -79,6 +137,19 @@ syntax, dashboard templates, query examples, and a validation checklist.
 - Main table: `signoz_traces.distributed_signoz_index_v3`.
 - Resource table: `signoz_traces.distributed_traces_v3_resource`.
 
+## Dashboard variables
+
+Keep placeholders unquoted in the saved SQL and in the dry run. SigNoz
+quotes string values, so `= '$service'` would render as `= ''checkout''`.
+Use `= $service` for one value and `IN $service` for a list of strings.
+
+When checking the panel with `signoz_execute_builder_query`, bind each user
+variable in `query.variables` alongside `query.compositeQuery`. Use its
+declared type and a representative selection. If a required value is
+unknown, ask for it before running the query. For a text variable, set
+`query.variables` to `{"service":{"type":"text","value":"checkout"}}`.
+SigNoz supplies the time variables from `start` and `end`.
+
 ## Top Anti-Patterns
 
 - Missing `ts_bucket_start BETWEEN $start_timestamp - 1800 AND $end_timestamp`.
@@ -91,6 +162,14 @@ syntax, dashboard templates, query examples, and a validation checklist.
   projections such as `JSONExtractString(body, ...)`.
 - Logs query with `$start_datetime` or `$end_datetime`.
 - Traces query with `$start_timestamp_nano` or `$end_timestamp_nano`.
+- Traces `timestamp` compared with an epoch-millisecond number: the column is
+  `DateTime64(9)`, so `timestamp BETWEEN 1791920500000 AND ...` fails with
+  `Decimal math overflow`. Use `$start_datetime` and `$end_datetime`, or
+  `toDateTime64(<epoch seconds>, 9)` for a literal.
+- `=` or `!=` on `attributes_number['key']` with an integer literal: the map
+  values are `Float64`, so `attributes_number['http.status_code'] != 200`
+  fails with `Bad get: has UInt64, requested Float64`. Write `200.0` or
+  `toFloat64(200)`.
 - Logs query against `signoz_logs.logs`, bare `logs`, or `distributed_logs`;
   always use `signoz_logs.distributed_logs_v2`.
 - Traces query with `resources_string['service.name']` instead of
@@ -148,7 +227,14 @@ milliseconds):
 
 ## Workflow
 
-1. Detect the signal: logs or traces.
+For a parameterized panel, follow Dashboard variables above. If SigNoz
+reports `clickhouse_sql_unparseable` or `invalid ClickHouse SQL`, check the
+error position and bindings. For an alias inside a comparison, try defining
+it in `WITH` first. Check that the rewrite preserves the filters and
+aggregation before retrying.
+
+1. Detect the signal (logs, traces, or metrics), then read its schema and
+   examples resources, reads 1 and 2 in Reference Routing.
 2. Read the matching reference file before writing the query.
 3. For logs, decide which body column the tenant uses (legacy `body` or
    JSON `body_v2`) before writing any body predicate: read the resolved

@@ -23,9 +23,12 @@ generic HTTP MCP clients.
 | [signoz-generating-queries](plugins/signoz/skills/signoz-generating-queries/SKILL.md) | Generate queries against SigNoz observability data (traces, logs, metrics). |
 | [signoz-writing-clickhouse-queries](plugins/signoz/skills/signoz-writing-clickhouse-queries/SKILL.md) | Optimized ClickHouse queries for SigNoz OpenTelemetry traces and logs. |
 | [signoz-searching-docs](plugins/signoz/skills/signoz-searching-docs/SKILL.md) | SigNoz docs guidance for instrumentation, setup, querying, alerts, and APIs. |
-| [signoz-managing-views](plugins/signoz/skills/signoz-managing-views/SKILL.md) | Create, list, inspect, update, or delete SigNoz saved Explorer views (logs, traces, metrics) via the SigNoz MCP server. |
+| [signoz-managing-views](plugins/signoz/skills/signoz-managing-views/SKILL.md) | Create, list, inspect, update, or delete SigNoz saved Explorer views (logs, traces, metrics, Cost Meter) via the SigNoz MCP server. |
 | [signoz-setting-up-observability](plugins/signoz/skills/signoz-setting-up-observability/SKILL.md) | Orchestrate the full post-ingestion observability setup for a service — SLI/SLO capture, RED/USE exploration, focused dashboards, saved views, burn-rate and absent-data alerts, and a tuning loop — sequencing the single-artifact skills into one SLO-aware workflow. |
 | [signoz-reducing-telemetry-cost](plugins/signoz/skills/signoz-reducing-telemetry-cost/SKILL.md) | Investigate and reduce SigNoz telemetry ingestion cost and metric cardinality across metrics, logs, and traces through the Cost Meter, with dashboard-, alert-, and Infra-page-aware reduction recommendations. |
+| [signoz-translating-datadog-queries](plugins/signoz/skills/signoz-translating-datadog-queries/SKILL.md) | Translate one Datadog metric, log, or APM query into a SigNoz Query Builder query, resolve its names against what the workspace stores, and dry-run it. |
+| [signoz-migrating-datadog-dashboards](plugins/signoz/skills/signoz-migrating-datadog-dashboards/SKILL.md) | Recreate a Datadog dashboard in SigNoz from its JSON export: map each widget to a panel, translate its queries, preview, create, and report widget by widget. |
+| [signoz-migrating-datadog-monitors](plugins/signoz/skills/signoz-migrating-datadog-monitors/SKILL.md) | Recreate a Datadog monitor as a SigNoz alert rule: window, thresholds, no-data and re-notify options, message, and routing, with a dry run before it is created. |
 
 ## Installation
 
@@ -86,7 +89,7 @@ rebuilding, deliberately remove or rename `dist/signoz`, or pass a different
 new output path as the command's final argument.
 
 This creates `dist/signoz` containing only `plugin.json`, `mcp.json`, `LICENSE`,
-and immediate-child Agent Skills under `skills/`. It can be loaded locally in a
+`assets/`, and immediate-child Agent Skills under `skills/`. Load it locally in a
 [compatible Agent Plugins client](https://agent-plugins.org/compatible-clients)
 for testing. The source tree at [`plugins/signoz`](plugins/signoz) intentionally
 also contains native Claude, Codex, Cursor, and Grok files and is not itself a
@@ -400,7 +403,15 @@ npx skills add SigNoz/agent-skills --skill signoz-writing-clickhouse-queries    
 │       ├── signoz-modifying-dashboards/
 │       ├── signoz-searching-docs/
 │       ├── signoz-generating-queries/
-│       └── signoz-managing-views/
+│       ├── signoz-managing-views/
+│       ├── signoz-translating-datadog-queries/
+│       │   └── references/                 # Datadog syntax, metric types, name mapping
+│       ├── signoz-migrating-datadog-dashboards/
+│       │   ├── references/                 # Widget to panel mapping
+│       │   └── scripts/                    # Reads a Datadog dashboard export
+│       └── signoz-migrating-datadog-monitors/
+│           ├── references/                 # Monitor to alert rule mapping
+│           └── scripts/                    # Reads a Datadog monitor export
 └── README.md
 ```
 

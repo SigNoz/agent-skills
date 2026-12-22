@@ -1,0 +1,117 @@
+[
+  {
+    "id": 9101,
+    "name": "CPU high on {{host.name}}",
+    "type": "query alert",
+    "query": "max(last_10m):avg:system.cpu.user{env:prod} by {host} > 90",
+    "message": "{{#is_alert}}CPU on {{host.name}} is {{value}}% (threshold {{threshold}}).{{/is_alert}}\n{{#is_recovery}}CPU on {{host.name}} recovered.{{/is_recovery}}\n@pagerduty-infra @slack-infra-noise",
+    "tags": [
+      "team:infra",
+      "service:web"
+    ],
+    "priority": 2,
+    "options": {
+      "thresholds": {
+        "critical": 90,
+        "critical_recovery": 80,
+        "warning": 75
+      },
+      "notify_no_data": true,
+      "no_data_timeframe": 20,
+      "renotify_interval": 60,
+      "evaluation_delay": 300,
+      "require_full_window": false,
+      "include_tags": true,
+      "notify_audit": false
+    }
+  },
+  {
+    "id": 9102,
+    "name": "Payment failures spiking",
+    "type": "query alert",
+    "query": "sum(last_10m):sum:checkout.payment.failed{env:prod}.as_count() > 50",
+    "message": "More than {{threshold}} failed payments in 10 minutes. @slack-payments-oncall",
+    "tags": [
+      "team:checkout"
+    ],
+    "priority": null,
+    "options": {
+      "thresholds": {
+        "critical": 50
+      },
+      "notify_no_data": false,
+      "require_full_window": false
+    }
+  },
+  {
+    "id": 9103,
+    "name": "Checkout error rate above 5%",
+    "type": "query alert",
+    "query": "sum(last_5m):sum:trace.http.request.errors{service:checkout,env:prod}.as_count() / sum:trace.http.request.hits{service:checkout,env:prod}.as_count() * 100 > 5",
+    "message": "Checkout error rate is {{value}}%. @slack-payments-oncall",
+    "tags": [
+      "team:checkout"
+    ],
+    "priority": null,
+    "options": {
+      "thresholds": {
+        "critical": 5,
+        "warning": 2
+      },
+      "notify_no_data": false
+    }
+  },
+  {
+    "id": 9104,
+    "name": "Checkout error logs",
+    "type": "log alert",
+    "query": "logs(\"service:checkout status:error\").index(\"main\").rollup(\"count\").by(\"service\").last(\"5m\") > 100",
+    "message": "{{value}} error logs from {{service.name}} in 5 minutes. @slack-payments-oncall",
+    "tags": [
+      "team:checkout"
+    ],
+    "priority": null,
+    "options": {
+      "thresholds": {
+        "critical": 100
+      },
+      "enable_logs_sample": true,
+      "groupby_simple_monitor": false
+    }
+  },
+  {
+    "id": 9105,
+    "name": "Checkout degraded (CPU and payments)",
+    "type": "composite",
+    "query": "9101 && 9102",
+    "message": "Both the CPU and payment-failure monitors are alerting. @pagerduty-infra",
+    "tags": [
+      "team:checkout"
+    ],
+    "priority": null,
+    "options": {
+      "renotify_interval": 30
+    }
+  },
+  {
+    "id": 9106,
+    "name": "Queue depth anomaly",
+    "type": "query alert",
+    "query": "avg(last_4h):anomalies(avg:checkout.queue.depth{env:prod}, 'agile', 2, direction='above', interval=60, alert_window='last_15m', count_default_zero='true', seasonality='daily') >= 1",
+    "message": "Queue depth is above its usual range. @slack-payments-oncall",
+    "tags": [
+      "team:checkout"
+    ],
+    "priority": null,
+    "options": {
+      "thresholds": {
+        "critical": 1,
+        "critical_recovery": 0
+      },
+      "threshold_windows": {
+        "trigger_window": "last_15m",
+        "recovery_window": "last_15m"
+      }
+    }
+  }
+]

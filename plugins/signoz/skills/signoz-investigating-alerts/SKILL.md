@@ -29,9 +29,7 @@ This skill calls SigNoz MCP server tools heavily (`signoz_get_alert`,
 `signoz_get_trace_details`, etc.). Before running the workflow,
 confirm the `signoz_*` tools are available. If they are not, the
 SigNoz MCP server is not installed or configured; run `signoz-mcp-setup` first
-to initialize or repair the MCP connection. The investigation depends on
-correlating multiple MCP queries; without the server there is no way to ground
-the analysis.
+to initialize or repair the MCP connection.
 
 ## When to use
 
@@ -57,42 +55,52 @@ Do NOT use when the user wants to:
 | Time window | no | default to most recent fire from `signoz_get_alert_history` |
 
 If the alert name is fuzzy, this skill is **best-effort** (read-only):
-1. Call `signoz_list_alert_rules`, paginate, fuzzy-match the name.
+1. Resolve the name as Step 1 describes and pick the closest match.
 2. State the interpretation: "Investigating fire of 'High Error Rate -
    Checkout' (id 42) at 14:32 UTC. If you meant a different alert or
    fire, tell me."
 3. Proceed.
 
-If no firing transition exists in the queried lookback window, **stop**: there is
-nothing to investigate. Respond with:
-> "Alert '[name]' has not fired in the last 7d, so there is no fire
-> window to investigate. Use `signoz-explaining-alerts` to walk through
-> the rule, or check whether the alert is enabled."
+If the complete history (Step 1 says when it is complete) has no firing
+transition in the queried lookback window, **stop**: there is no fire window to
+investigate. Respond with:
+> "No firing events were returned for alert '[name]' in the last 7d, so
+> there is no fire window to investigate. Use `signoz-explaining-alerts` to
+> walk through the rule, or check whether the alert is enabled."
+
+Never shorten this to "has not fired": retention or a rule recreated under a new
+ID can empty a complete history. If the history is incomplete, say it could
+not be fully read and give any fire count as "at least N". Report firing history, current
+`state`, `disabled`, and delivery (no alert tool returns it) as separate facts.
 
 ## Workflow
 
 The investigation runs in three tiers with strict early-stop gates.
 Tier 1 always runs. Tier 2 runs only if tier 1 confirms a real fire.
 Tier 3 runs only if tier 2 surfaces correlated anomalies. Skipping the
-gates produces hundreds of unnecessary trace/log queries on quiet
-alerts.
+gates pulls hundreds of unnecessary traces and logs on quiet alerts.
 
 ### Step 1: Resolve alert + fire window (Tier 0)
 
-1. Resolve the alert id via `signoz_list_alert_rules` (paginated) if
-   not given.
+1. If no rule id was given, call `signoz_list_alert_rules` with `filter`
+   set to one distinctive word of the name (a bare word matches name,
+   description, and labels, ignoring case), following `pagination.nextOffset`
+   while `pagination.hasMore` is true. List unfiltered when no match is close.
 2. Call `signoz_get_alert` for the full rule config, needed to know
-   what query, threshold, and resource scope the alert evaluated.
-3. First call `signoz_get_alert_history` with `timeRange: "7d"` and
+   what query, threshold, and resource scope the alert evaluated. Read
+   `signoz://alert/instructions` before interpreting its thresholds, units,
+   evaluation, and `limit`/`order`, unless already read in this
+   conversation. If the client cannot read it, work from the fields as
+   returned and say which one you could not interpret.
+3. Call `signoz_get_alert_history` with `timeRange: "7d"` and
    `order: "desc"`; omit `state` so the timeline includes firing and inactive
-   transitions. Continue only when `data.nextCursor` exists (the completeness
-   note also reports `hasMore: true`). Pass it as `cursor`, replace `timeRange`
-   with the note's resolved absolute `start` and `end`, and preserve the same
-   state/filter (including omission) and order. Stop when `nextCursor` is absent
-   / the note reports `hasMore: false`; never use `offset` or page fullness.
-   If a later intentional state filter means "resolved" / "recovered", use
-   `inactive`. The enum is `inactive|pending|recovering|firing|nodata|disabled`;
-   `recovering` is a transient keep-firing state, not resolution.
+   transitions. While the completeness note reports more results, fetch the
+   next page exactly as the note says. The history is complete only when the
+   note says all matching results were returned (`hasMore=false`). A note
+   that the tool could not count the rows, a failed call, or a pagination
+   stopped early means incomplete history, even with no `nextCursor`.
+   For "resolved" / "recovered", filter on `inactive`; `recovering` is a
+   transient keep-firing state, not resolution.
    Pattern analysis needs the complete transition set. Rows are emitted per
    label-group `fingerprint`; do not interleave them. From the response:
    - **Build rule-wide incident windows** from distinct rows where
@@ -101,8 +109,9 @@ alerts.
      matching timestamps and sort by `unixMilli` ascending before pairing.
      Default to the most recent incident unless `$ARGUMENTS[1]` selects another.
    - **Partition affected series by `fingerprint`** and retain each row's
-     labels. Use only `stateChanged: true` rows to decide when that group fired
-     and resolved, and which group should scope Tier 1–3 queries.
+     `labels`; they name the service, host, or other group that fired. Use
+     only `stateChanged: true` rows to decide when that group fired and
+     resolved, and which group should scope Tier 1–3 queries.
    - **Note the fire pattern** from rule-wide transitions or one named fingerprint:
      - `one-off` → single fire with a long quiet period before/after.
      - `sustained` → fires that stayed firing for ≥ 1 evaluation cycle.
@@ -115,26 +124,51 @@ alerts.
 This tier always runs. It establishes the fire is real (vs. transient
 threshold tickle or flap) and quantifies the magnitude.
 
-1. Re-run the alert's primary query over a window centered on the fire
-   start: `[fire_start - 30m, fire_start + 30m]`.
-   - Use `signoz_execute_builder_query` for the alert's stored builder,
-     formula, PromQL, or ClickHouse query envelope.
-   - Preserve positive bounds/order so Tier 1 reproduces the stored alert. If a formula input is below 10000, record truncation risk and compare at 10000 before ruling groups out.
-     For omissions, use 10000 on formula-input `builder_query` leaves and 100 on standalone/formula results. Find leaves from every formula expression, including `disabled: true` formulas, following references through the dependency graph.
-     This walk sets comparison bounds only; it does not prove deterministic formula-to-formula order. Use v5 `order`: `__result desc` for metrics/formulas or primary aggregation desc for logs/traces, never dashboard `orderBy`.
-     Time-series top-N ranks over the whole window and may omit a short-lived local spike.
-2. Compute:
-   - **Peak value** during the fire window.
+1. Read `signoz://query-builder/examples` before turning the stored query
+   into a `signoz_execute_builder_query` request, and the guide for its
+   kind when the grammar is unfamiliar: `signoz://traces/query-builder-guide`,
+   `signoz://logs/query-builder-guide`, `signoz://metrics-aggregation-guide`,
+   `signoz://promql/instructions`, or `signoz://ai/query-builder-guide`. If
+   the client cannot read them, send `query` as `{start, end, requestType:
+   "time_series", compositeQuery: {queries: <the rule's
+   condition.compositeQuery.queries>}}` with Unix-ms bounds.
+2. Re-run the alert's stored query (builder, formula, PromQL, or ClickHouse
+   envelope) over a window centered on the fire start,
+   `[fire_start - 30m, fire_start + 30m]`, for magnitude and context.
+   - If the rule carries `limit` and `order` on a grouped query, also run it
+     as stored over `[start - delay, fire_start - delay]`, both bounds rounded
+     down to the minute. `start` is `fire_start - evalWindow`, or the
+     schedule's last reset for a cumulative rule; `delay` is the ruler's
+     evaluation delay, 2 minutes by default. SigNoz ranks top-N groups over
+     the whole window, so this run estimates the subset the rule evaluated:
+     late data or an assumed delay can change the ranking, and the Step 1
+     fingerprints show which groups fired. Record the cap as a finding: a
+     breaching group outside the top N was never evaluated, and a `below` rule
+     ordered descending can exclude every breaching series. Remediation: drop
+     `limit`/`order` unless top-N was intended.
+   - If the stored queries carry no bounds, the alert evaluated every
+     series, but `signoz_execute_builder_query` still applies its own display
+     `limit`. To check a specific fingerprint from Step 1, add its labels to
+     the filter instead of raising the limit; to rank groups, use v5 `order`
+     (`__result desc` for metrics/formulas, primary aggregation desc for
+     logs/traces), never dashboard `orderBy`, and say when exactly `limit`
+     groups came back.
+3. Compute:
+   - **Extreme value** during the fire window: the peak for an `above`
+     rule, the trough for a `below` rule.
    - **Threshold breach magnitude**: `(peak - threshold) / threshold *
-     100` for "above" alerts, inverted for "below".
+     100` for "above" alerts, inverted for "below", with the target
+     converted to the series unit. When the target is 0 or the series is an
+     anomaly score, report the absolute distance from the target instead.
    - **Fire duration**: the rule's overall firing→inactive interval, or the
      selected fingerprint's interval for a group-scoped investigation. Say which.
    - **Pre-fire baseline**: average value in the 30m before fire start.
-3. **Early-stop gate**: if the breach magnitude is < 10% over the
+4. **Early-stop gate**: if the breach magnitude is < 10% over the
    threshold AND the fire duration is < 1 evaluation window, classify
    as "marginal fire"; the alert may be too sensitive. Skip tiers 2
    and 3 and go to Step 5 with a single hypothesis: "threshold may be
-   too tight, recommend tuning."
+   too tight, recommend tuning." The gate does not apply when no
+   percentage could be computed; continue to Tier 2.
 
 ### Step 3: Tier 2 (neighbor signals vs baseline)
 
@@ -146,23 +180,23 @@ baseline window.
    (`fire_start - 24h, fire_start - 24h + fire_duration`). If the
    alert fired during a known-anomalous time (deploy, weekly job),
    note it in the output but still proceed.
-
 2. **Look up neighbor signals** for the alert's resource type. See
    `references/neighbor-signals.md` for the lookup table. Common cases:
-   - **Service-level alert** (`service.name = X`): pull error rate,
-     p95/p99 latency, request throughput, dependency error rates if
-     trace data is available.
+   - **Service-level alert** (`service.name = X`): error rate, p95/p99
+     latency, and request throughput on entry spans, filtered with
+     `isEntryPoint = true OR isRoot = true`, plus dependency error rates on
+     outbound spans, if trace data is available.
    - **Host / VM alert** (`host.name = X`): CPU, memory, disk I/O,
      network I/O.
    - **K8s pod / namespace alert**: pod restarts, container CPU/memory
      limits, node pressure, recent rollouts.
-
 3. For each neighbor signal:
    - Query both windows (fire + baseline) via
-     `signoz_execute_builder_query` or `signoz_query_metrics`.
+     `signoz_execute_builder_query` or `signoz_query_metrics`. Read
+     `references/baseline-comparison.md` for the paired request, the delta
+     formula, and what to do when the baseline window is unusable.
    - Compute the delta (% change in fire window vs baseline).
    - Rank by absolute delta.
-
 4. **Early-stop gate**: if no neighbor signal shows ≥ 25% deviation
    from baseline, classify as "isolated fire: the alert's own signal
    moved but nothing else did." This is unusual and worth surfacing.
@@ -181,23 +215,18 @@ specific failing operations.
      `service.name = <scope>` AND `has_error = true`. Cap at top 20.
    - Group by `name` and `status_message`. Surface the sample's top 3 with one
      trace ID each; do not call a 20-row sample count full-window frequency.
-   - Optionally call `signoz_get_trace_details` for span attributes. Pass the
-     search row's `trace_id` as `traceId` **plus the same absolute fire-window
-     `start` and `end`**; otherwise the 6h default misses older incidents.
-
+   - Optionally open a failing span with `signoz_get_trace_details`: pass the
+     row's `trace_id` as `traceId` and its `span_id` as `spanId`, which returns
+     the span's attributes. The tool takes no time window.
 2. **Logs** for the fire window:
    - Call `signoz_search_logs` with filter:
      `<scope_filter>` AND `severity_text IN ('ERROR', 'FATAL')`. Cap
      at top 20 most recent.
    - Group by `body` pattern (or `exception.type` if present). Surface
-     the top 3 distinct messages with counts.
-
+     the top 3 distinct messages with their counts in the sample.
 3. Cross-reference: do the traces and logs point at the same
    downstream service, dependency, or code path? If so, that becomes
    the leading hypothesis.
-
-See `references/baseline-comparison.md` for query templates that pair
-fire-window and baseline-window calls cleanly.
 
 ### Step 5: Build the structured output
 
@@ -213,10 +242,6 @@ action. Example:
 > 14:32 UTC; most likely cause is payments-api timing out
 > (high confidence). Open trace `7af3a09b…` to see the failing call."
 
-If no hypothesis reaches medium confidence, the leading line is
-"No clear root cause found." rather than a low-confidence guess
-dressed up as the answer.
-
 **2. What fired**
 The alert (id, name), the fire window (absolute UTC + relative),
 peak magnitude ("error rate hit 12.4% vs. 5% threshold, 148% over"),
@@ -224,15 +249,22 @@ fire duration, and the fire pattern (`one-off` / `sustained` /
 `flapping` / `recurring` / `marginal`).
 
 **3. Investigation trail**
-A scannable list of what was checked, with ✅ for confirmed signals
-and ❌ for ruled out, each followed by a one-line finding. The point
-is that the reader can see what work the AI did and what it found.
+The background the reader needs, then what was checked. Open with history
+and context: earlier fires of the same rule in the history you fetched
+(how many, when, what pattern), and a recent deploy or config change when
+a query result or the user gave evidence of one. Then list each check,
+starting with its result in words: "confirmed", "ruled out", or "not
+checked" (a query that failed or timed out, with the error), followed by a
+one-line finding. Write the result as a word, never as an emoji or symbol:
+a host can strip those and the trail must still read correctly.
 Example:
-- ✅ Tier 1: peak error rate 12.4%, fire was real (not marginal).
-- ✅ Tier 2: payments error rate +8900%, p99 +1180%; downstream
+- History: third fire of this rule in 7d; the earlier two lasted under 5m.
+- Confirmed, Tier 1: peak error rate 12.4%, fire was real (not marginal).
+- Confirmed, Tier 2: payments error rate +8900%, p99 +1180%; downstream
   cascade.
-- ❌ CPU / memory pressure: flat through the fire window.
-- ✅ Tier 3: 30 error traces all hit payments-api, same message.
+- Ruled out, CPU / memory pressure: flat through the fire window.
+- Confirmed, Tier 3: all 20 sampled error traces hit payments-api, same
+  message.
 
 **4. Likely causes** (ranked, max 3)
 Each cause has three parts:
@@ -254,10 +286,9 @@ fewer hypotheses with `low` confidence and explicitly call out the
 limitation.
 
 **5. Ruled out**
-Short but explicit. List candidates the evidence eliminated and the
-one-line reason why. Skip the section if there's nothing meaningful
-to rule out, but if you considered something and dropped it, say so
-here so the user doesn't waste time re-checking it.
+List candidates the evidence eliminated, each with a one-line reason, so
+the user doesn't re-check them. Skip the section if there is nothing
+meaningful to rule out.
 
 **6. Suggested next steps**
 Action items the user can take. Be concrete and use SigNoz-native
@@ -272,20 +303,17 @@ handles so the user can act immediately:
 - "Open an incident" or "page the owning team" if the cause is
   cross-service.
 
-Do not pad with generic advice ("verify connectivity", "check
-dashboards"); that's noise during an active incident.
-
-**Mirroring as navigation chips.** Mirror up to 3 of these "Suggested
-next steps" as host follow-up intents: the most actionable,
-alert-scoped ones. Keep the rest in the report prose so the user has
-the full picture. The chip surface is capped; the prose is not.
+Keep all suggested next steps in the report. If the host supports follow-up
+actions, use its format to offer up to 3 of the most actionable steps for
+this alert. Otherwise use plain text alone.
 
 ## Out of scope (v1)
 
 - **Deployment / config-change correlation**: SigNoz MCP does not
-  expose a deployments tool; do not fabricate one. If the user
-  mentions a recent deploy, surface it as context but don't claim it
-  caused the fire without the signal evidence.
+  expose a deployments tool; do not fabricate one. If the user mentions
+  a deploy, or a queried signal shows one (a rollout metric, a changed
+  `service.version`), put it in the investigation trail as context; don't
+  claim it caused the fire without the signal evidence.
 - **Cross-service blast-radius walking**: investigating downstream
   callers of the alert's service. Out of scope to keep context
   bounded.
@@ -296,51 +324,35 @@ the full picture. The chip surface is capped; the prose is not.
 
 ## Guardrails
 
-- **Three-tier early-stop is mandatory.** Skipping the gates pulls
-  hundreds of traces/logs on quiet alerts and explodes context. The
-  gates are not optional optimizations.
-- **Anchor every claim to an MCP query result.** No speculation. If
-  evidence is missing, lower confidence and say so.
-- **Show the supporting query** with each hypothesis so the user can
-  reproduce and dig deeper.
-- **Keep it short and evidence-backed.** TL;DR is one or two sentences max; the
-  full report is a triage card, not a postmortem. Engineers under
-  pressure should be able to skim the top and act. Every section
-  earns its place by adding evidence the user couldn't already see
-  in the alert payload.
-- **Correlation ≠ causation.** Label something a cause only when at
-  least two of the following converge: temporal precedence (signal
-  moved before symptom), topology / dependency edge, shared service
-  or entity, correlated metric/log/trace evidence, or a recent
-  deploy/config change. A single time-aligned anomaly is a
-  "co-occurring signal," not a cause; say so explicitly.
-- **Don't restate the alert or recommend the obvious.** "Check
-  logs", "verify connectivity", "investigate dashboards": the
-  reader of this output already knows they need to. Replace generic
-  suggestions with specific queries, traces, or filters they can run
+- **Three-tier early-stop is mandatory.** Apply both gates on every
+  investigation.
+- **Anchor every claim to an MCP query result**, and show that query with
+  each hypothesis. If evidence is missing, lower confidence and say so.
+- **A failed or partial read rules nothing out.** An errored or timed-out query
+  is "not checked". Capped trace or log samples support claims only about their
+  rows; "none", "all", or a total for the window needs a complete result.
+- **Keep it short.** The report is a triage card, not a postmortem: every
+  section adds evidence the user couldn't already see in the alert payload.
+- **Correlation ≠ causation.** Label something a cause only when at least
+  two of the Step 5 confidence signals converge. A single time-aligned
+  anomaly is a "co-occurring signal," not a cause; say so explicitly.
+- **Don't recommend the obvious.** Replace "check logs" or "verify
+  connectivity" with specific queries, traces, or filters the user can run
   immediately.
-- **No fabricated identifiers.** Trace IDs, span names, alert rule
-  IDs, channel names, deploy IDs: every identifier in the output
-  must come from a real MCP response. Don't invent placeholders that
-  look plausible.
+- **No fabricated identifiers.** Trace IDs, span names, alert rule IDs,
+  channel names, deploy IDs: every identifier in the output must come from
+  a real MCP response.
 - **Report uncertainty honestly.** If no hypothesis reaches medium
-  confidence, the answer is "No clear root cause found; here's
-  what we checked and what's ruled out." Do not promote a
-  low-confidence guess to the leading hypothesis just to sound
-  useful. False positives waste active incident time more than false
-  negatives.
-- **Prefer resource-attribute filters** in every drill-down query.
-  This is the SigNoz MCP guideline and it directly affects query
-  speed at scale.
+  confidence, the answer is "No clear root cause found; here's what we
+  checked and what's ruled out." Do not promote a low-confidence guess to
+  the leading hypothesis; a false cause costs more incident time than none.
+- **Prefer resource-attribute filters** in every drill-down query; they
+  directly affect query speed at scale.
 - **Do not modify any alert.** Investigate is read-only. If the user
   says "and tighten this alert", surface that as a next-step
   recommendation; do not call `signoz_update_alert`.
-- **Stay in scope.** Static rule explanation belongs to
-  `signoz-explaining-alerts`. Cause analysis without an alert anchor
-  belongs to `signoz-generating-queries`.
-- **Time zones.** Always state fire windows in UTC alongside relative
-  time ("14:32 UTC, 2h ago") so autonomous and interactive consumers
-  agree on the window.
+- **Time zones.** State fire windows in UTC alongside relative time
+  ("14:32 UTC, 2h ago") so every consumer agrees on the window.
 
 ## Examples
 
@@ -354,15 +366,15 @@ the full picture. The chip surface is capped; the prose is not.
    error rate 12.4% (vs 5% threshold, 148% over). Pre-fire baseline
    0.3%. Real fire, not marginal.
 4. **Tier 2**: pulls neighbor signals for `service.name = checkout`:
-   - p99 latency: 4.1s vs 320ms baseline (+1180%).
+   - p99 latency, peak step: 4.1s vs 320ms mean of baseline steps (+1180%).
    - Throughput: -42% (drop).
    - Downstream `payments` error rate: 18% vs 0.2% baseline (+8900%).
    - CPU/memory: flat (no resource pressure).
 5. **Tier 3**: traces for `service.name = checkout, has_error = true`
    in the fire window: top operation `POST /checkout/submit`, top
    error message "context deadline exceeded calling payments-api".
-   30 traces, all hitting the same downstream URL. Logs show
-   matching "payments client timeout" lines, 142 occurrences.
+   All 20 sampled error traces hit the same downstream URL; 17 of 20
+   sampled error logs read "payments client timeout".
 6. **Output**:
 
    > **TL;DR**: checkoutservice error rate hit 12.4% (threshold 5%)
@@ -373,18 +385,19 @@ the full picture. The chip surface is capped; the prose is not.
    - **What fired**: alert 42 fired 2h ago at 14:32 UTC, sustained
      8m. Error rate peaked at 12.4% (148% over threshold).
    - **Investigation trail**:
-     - ✅ Tier 1: peak 12.4% vs 5% threshold, pre-fire baseline 0.3%.
-       Real fire.
-     - ✅ Tier 2: payments error rate +8900%, p99 latency +1180%,
+     - History: the only fire of this rule in the last 7d.
+     - Confirmed, Tier 1: peak 12.4% vs 5% threshold, pre-fire baseline
+       0.3%. Real fire.
+     - Confirmed, Tier 2: payments error rate +8900%, p99 latency +1180%,
        throughput −42%.
-     - ❌ CPU / memory pressure on checkout: flat.
-     - ✅ Tier 3: 30 error traces all hit payments-api with
-       `context deadline exceeded`; 142 matching timeout logs.
+     - Ruled out, CPU / memory pressure on checkout: flat.
+     - Confirmed, Tier 3: all 20 sampled error traces hit payments-api with
+       `context deadline exceeded`; 17 of 20 sampled logs are timeouts.
    - **Likely causes** (high confidence): payments service errors
      cascading into checkout. Evidence converges across topology
      (checkout → payments edge), temporal precedence (payments
-     errors lead checkout p99), and shared entity (every error
-     trace targets the payments-api URL).
+     errors lead checkout p99), and shared entity (every sampled
+     error trace targets the payments-api URL).
    - **Ruled out**: checkout-side resource pressure (CPU/memory
      flat); upstream traffic spike (throughput dropped, didn't
      spike).
@@ -417,7 +430,8 @@ the full picture. The chip surface is capped; the prose is not.
      `flapping`. 7 fires in the last 1h, each 2–4m. Peak 84% (5%
      over the 80% threshold).
    - **Investigation trail**:
-     - ✅ Tier 1: every fire was within 5% of threshold; duration
+     - History: 7 fires in the last 1h, alternating fire and resolve.
+     - Confirmed, Tier 1: every fire was within 5% of threshold; duration
        short; baseline already at 70–75%. Marginal fire; early-stop
        triggered, Tier 2/3 skipped.
    - **Likely causes** (low / co-occurring signal only): threshold
@@ -438,9 +452,8 @@ the full picture. The chip surface is capped; the prose is not.
 **Agent:**
 1. Resolves alert: "Error Log Volume Spike" (id 14, no service
    filter; groupBy `service.name`).
-2. History: fired at 03:12 UTC, sustained 22m, broke down by service
-   in the alert annotations: `service.name = inventory` was the
-   firing series.
+2. History: fired at 03:12 UTC, sustained 22m; the firing row's
+   `labels` name `service.name = inventory` as the firing series.
 3. **Tier 1**: re-runs log count for inventory in fire window. Peak
    3,400 errors/min vs 1,000/min threshold (240% over). Pre-fire
    baseline 12/min. Real, large fire.
@@ -449,9 +462,9 @@ the full picture. The chip surface is capped; the prose is not.
    - p99 latency: +30% (mild).
    - CPU: -80% (collapsed). Memory: -60%.
    - Pod restarts (k8s): 4 in fire window.
-5. **Tier 3**: logs for inventory in fire window. Top message: "OOMKilled
-   restarting" (1,200 occurrences). Top trace error: graceful-shutdown
-   exceptions.
+5. **Tier 3**: logs for inventory in fire window. Top message in the
+   20-row sample: "OOMKilled restarting" (14 of 20). Top trace error:
+   graceful-shutdown exceptions.
 6. **Output**:
 
    > **TL;DR**: log volume alert 14 fired at 03:12 UTC for
@@ -463,36 +476,24 @@ the full picture. The chip surface is capped; the prose is not.
    - **What fired**: alert 14 fired at 03:12 UTC for service
      `inventory`, sustained 22m, 240% over threshold.
    - **Investigation trail**:
-     - ✅ Tier 1: peak 3,400 errors/min vs 1,000/min threshold;
+     - History: first fire of this rule in the last 7d.
+     - Confirmed, Tier 1: peak 3,400 errors/min vs 1,000/min threshold;
        pre-fire baseline 12/min. Real fire.
-     - ✅ Tier 2: request error rate +600%; CPU/memory collapsed
+     - Confirmed, Tier 2: request error rate +600%; CPU/memory collapsed
        (−80%/−60%); 4 pod restarts in window.
-     - ❌ p99 latency: only +30%, not a latency-driven incident.
-     - ✅ Tier 3: top log message "OOMKilled restarting" (1,200
-       occurrences); top trace error: graceful-shutdown exceptions.
+     - Ruled out, p99 latency as the driver: only +30%.
+     - Confirmed, Tier 3: top sampled log message "OOMKilled restarting"
+       (14 of 20); top trace error: graceful-shutdown exceptions.
    - **Likely causes** (high confidence): inventory pods OOM-killed
      and restarted 4 times during the window. Evidence converges
      across topology (single service), temporal precedence (memory
      fell to zero before error spike), shared entity (all log lines
      from `service.name = inventory`), and a single coherent
      pattern (OOM → restart → graceful-shutdown noise).
-   - **Ruled out**: a true application error-rate change (errors
-     are restart noise, not request-path failures); upstream
-     traffic surge (throughput unchanged).
+   - **Ruled out**: upstream traffic surge (throughput unchanged). Not
+     ruled out: request-path failures (6 of 20 sampled logs are not
+     restarts); count restart vs all error logs to separate them.
    - **Next steps**: check container memory limits for inventory
      pods; review recent deploys; consider whether the alert should
      exclude restart-related error patterns or whether the
      underlying OOM is the real concern.
-
-## Additional resources
-
-- `references/neighbor-signals.md`: lookup table mapping resource type
-  (service / host / k8s) to the neighbor signals to pull in Tier 2.
-- `references/baseline-comparison.md`: query templates that pair
-  fire-window and baseline-window calls cleanly, including how to
-  format `signoz_execute_builder_query` for both.
-- `signoz-explaining-alerts` skill: to decode the rule before
-  investigating, if the user is unfamiliar with what the alert
-  monitors.
-- `signoz-generating-queries` skill: for ad-hoc follow-up queries on the same
-  resource scope.

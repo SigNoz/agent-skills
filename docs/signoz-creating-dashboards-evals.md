@@ -98,7 +98,7 @@ Dashboards use the **Perses schema (`schemaVersion: "v6"`)**: panels are a map, 
 | Aggregation columns named with `alias`, not `as '...'` inside the expression | 14, 16 |
 | Metrics `order` key is the composed `spaceAggregation(timeAggregation(metricName))` | 6 |
 | Filters are one `filter.expression` string | 14, 24 |
-| Result bounds preserved: 100 standalone, 10000 formula inputs, 100 `__result` formula output | 9, 10, 16, 22 |
+| Result bounds preserved: 100 standalone, no limit on formula inputs, 100 `__result` formula output | 9, 10, 16, 22 |
 | One query per panel — multi-series via `signoz/CompositeQuery` (backend-enforced, not schema-enforced) | 9, 16 |
 | Text panels use `signoz/TextPanel`, non-null `queries: []`, and no query dry-run | 26 |
 | Known system dashboard ids can be fetched, but non-user sources cannot be modified | 27 |
@@ -116,7 +116,7 @@ Dashboards use the **Perses schema (`schemaVersion: "v6"`)**: panels are a map, 
 | 6 | `custom-build-scylladb-no-near-template-shortcut` | No catalog template + don't shortcut to a near-neighbour (jmx/cassandra, mongodb) | metrics | TimeSeries, Grid sections | no-near-neighbour-shortcut, no-data warning, OTel resource attrs, composed metrics order key |
 | 7 | `template-kafka-consumer-pressure` | "Don't ask questions, I'm in incident" — agent must still check duplicates + probe | metrics | (template) | discovery + probe under pressure, hand customizations to the modify skill |
 | 8 | `custom-build-checkout-funnel-span-attributes` | Span-attribute-driven business KPIs (orders, revenue, card-type) | traces | TimeSeries, Pie | `signoz_get_field_keys signal=traces` discovery, `sum(app.order.amount)`, `fieldContext: attribute` for span attrs |
-| 9 | `custom-build-slo-error-budget-formula` | SLO availability + error-budget burn-rate; builder mode only | metrics | TimeSeries, Number | composite-per-panel, error-budget arithmetic, 28d as a viewer instruction, `service.name` dotted |
+| 9 | `custom-build-slo-error-budget-formula` | SLO availability + error-budget burn-rate; builder mode only | traces | TimeSeries, Number | requests counted at entry spans (not span metrics), composite-per-panel, error-budget arithmetic, 28d as a viewer instruction, `service.name` dotted |
 | 10 | `custom-build-multi-service-user-journey` | Per-hop latency + error rate across multiple services | traces | TimeSeries | service discovery, IN-list `filter.expression`, per-service `groupBy` + legend, composite formula |
 | 11 | `duplicate-modify-hands-off` | Existing dashboard + user picks "modify" → handoff | (any) | n/a | scope boundary — no `signoz_update_dashboard` / `signoz_patch_dashboard` here |
 | 12 | `shape-check-no-stringify` | Top-level fields are native JSON, every panel has required keys | traces | TimeSeries | `spec` / `panels` / `layouts` not stringified, panel has plugin `kind` + one complete query |
@@ -129,7 +129,7 @@ Dashboards use the **Perses schema (`schemaVersion: "v6"`)**: panels are a map, 
 | 19 | `custom-build-variable-application-selected-panels` | Follow-up selects two panels and keeps the global panel unfiltered | traces | TimeSeries | targeted `$service_name` wiring, representative-value dry-runs, spec reused verbatim |
 | 20 | `custom-build-having-array-validation-gap` | Logs table with a per-group count threshold | logs | Table | `having.expression` not a clause array, dry-run validates the saved panel |
 | 21 | `unsupported-builder-function-blocks-lossy-validation` | Current execution schema cannot represent a requested Builder function | metrics | TimeSeries | surface unsupported field; never claim a stripped dry-run passed |
-| 22 | `formula-order-limit-bounded-execution` | Top-5 formula bound applied after, not before, the formula | traces | Table | formula `limit`/`order`, 10000 on inputs, no `orderBy` anywhere |
+| 22 | `formula-order-limit-bounded-execution` | Top-5 formula bound applied after, not before, the formula | traces | Table | formula `limit`/`order`, no limit on inputs, no `orderBy` anywhere |
 | 23 | `trace-operator-sibling-envelope-contract` | Trace operator as a composite member | traces | TimeSeries | `builder_trace_operator` sibling, no coercion to `builder_query` |
 | 24 | `saved-not-in-to-execution-not-in` | Logs table excluding checkout and frontend services | logs | Table | discover the log-side service field; one `filter.expression` with `NOT IN`; non-empty groupBy `name`; short absolute Unix-ms dry-run window |
 | 25 | `custom-build-raw-log-stable-order` | 20 newest ERROR logs with stable ordering | logs | List | `raw` query kind, `limit` + two-key `order`, `selectFields` |

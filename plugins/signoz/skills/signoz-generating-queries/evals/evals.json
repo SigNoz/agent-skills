@@ -3,19 +3,15 @@
   "evals": [
     {
       "id": 0,
-      "eval_name": "metrics-error-rate-service",
+      "eval_name": "service-error-rate-uses-service-list",
       "prompt": "Show me the error rate for the checkout-service over the last hour.",
-      "expected_output": "Agent discovers a concrete request-count metric by a matching substring, discovers both service and error label keys/values for that exact metric, and calls signoz_query_metrics with a complete A/B formula payload. Query A uses the discovered service and error labels; B uses the same discovered service label without the error condition; formula is A / B * 100. Reports the rate with the window, or correctly handles no data / missing instrumentation.",
+      "expected_output": "Agent treats this as a service's request error rate and calls signoz_list_services for the last hour, paging until it finds checkout-service. It reports that service's errorRate as a percentage with the window and its request count, or correctly handles a service with no trace activity in the window. If it aggregates traces instead, the filter on both the error count and the total includes isEntryPoint = true OR isRoot = true. It does not compute the rate from the span metric signoz_calls_total or from a count of every span.",
       "expectations": [
-        "After metric discovery and before filtering, Agent calls signoz_get_field_keys with signal=metrics and the exact metricName and discovers both service and error label keys",
-        "Agent calls signoz_get_field_values for both discovered keys with signal=metrics, each returned name/context, and the same metricName before filtering",
-        "Agent calls signoz_list_metrics with a searchText that can match the selected metric name; it does not claim searchText=error discovered signoz_calls_total",
-        "Agent uses signoz_query_metrics for the metric ratio and does not route the formula through signoz_execute_builder_query",
-        "Query B uses the same discovered service key = 'checkout-service' but omits the error-only condition",
-        "The actual signoz_query_metrics call sets formula to A / B * 100, so every referenced query name is defined",
-        "The actual signoz_query_metrics call uses the exact metricName, metricType, temporality, and isMonotonic values returned by discovery",
-        "The actual signoz_query_metrics formulaQueries is an array containing a query named B with a concrete metricName and the same discovered metric metadata as A",
-        "The actual signoz_query_metrics primary filter for query A contains the discovered service key = 'checkout-service' and the discovered error condition"
+        "Agent answers from signoz_list_services over the last hour, or from a trace aggregation whose filter includes isEntryPoint = true OR isRoot = true",
+        "Agent does not compute the error rate from signoz_calls_total or from a trace count that covers every span of the service",
+        "If a signoz_list_services page lacks checkout-service and reports more pages, Agent continues at pagination.nextOffset before concluding the service is absent",
+        "Output states the error rate as a percentage together with the one-hour window",
+        "Output describes the denominator as requests, not spans"
       ],
       "files": []
     },
@@ -30,14 +26,14 @@
       "id": 2,
       "eval_name": "traces-p99-latency-by-operation",
       "prompt": "What's the p99 latency for cart-service broken down by operation in the last 30 minutes?",
-      "expected_output": "Agent uses signoz_aggregate_traces with aggregation=p99, aggregateOn=duration_nano, service=cart-service, groupBy=name, requestType=scalar, timeRange=30m. Reports top operations by p99.",
+      "expected_output": "Agent uses signoz_get_service_top_operations for cart-service over 30m, or signoz_aggregate_traces with aggregations=p99(duration_nano), service=cart-service, groupBy=name, requestType=scalar, timeRange=30m, and a filter that includes isEntryPoint = true OR isRoot = true so each row is a request latency. Reports top operations by p99.",
       "files": []
     },
     {
       "id": 3,
       "eval_name": "traces-time-series-error-spike",
       "prompt": "When did errors spike for the frontend service today?",
-      "expected_output": "Agent uses signoz_aggregate_traces with error=true, service=frontend, requestType=time_series (NOT scalar: temporal question), aggregation=count, time window covers today. Identifies the spike timestamp.",
+      "expected_output": "Agent uses signoz_aggregate_traces with error=true, service=frontend, requestType=time_series (NOT scalar: temporal question), aggregations=count(), time window covers today. Identifies the spike timestamp.",
       "files": []
     },
     {
@@ -56,7 +52,8 @@
         "Agent calls signoz_get_field_keys with signal=metrics and source=meter and uses the returned service.name field descriptor",
         "Agent calls signoz_list_metrics with source=meter and uses the returned log-volume metric name, unit, and temporality",
         "Agent does not use signoz_query_metrics for the grouped Cost Meter total attribution",
-        "Agent excludes partial=true datapoints and sums complete hourly buckets per service",
+        "Agent checks the applied step and excludes partial=true datapoints at both edges of the original volume series before summing each service",
+        "Agent compares the grouped sum against the ungrouped total over the same complete buckets and discloses any discrepancy",
         "Agent falls back to a direct count and notes that bytes remain meter-only if service.name is unavailable in the meter",
         "Agent uses signoz_execute_builder_query with an outer query object containing Unix-millisecond start and end, requestType=time_series, formatOptions, and variables",
         "Every builder_query in the actual payload has limit=100 plus Query Builder v5 order by __result desc and no dashboard orderBy",
@@ -69,27 +66,28 @@
       "id": 6,
       "eval_name": "traces-simple-grouped-count-prefers-aggregate",
       "prompt": "Rank the top 10 services by error span count over the last hour.",
-      "expected_output": "Agent discovers the trace grouping key, then uses signoz_aggregate_traces with bare aggregation=count, error=true, the discovered service key in groupBy, scalar request type, and a one-hour range. It relies on default aggregation-descending order or valid tool-schema ordering and does not hand-build a Query Builder envelope for this plain grouped count.",
+      "expected_output": "Agent discovers the trace grouping key, then uses signoz_aggregate_traces with aggregations=count(), error=true, the discovered service key in groupBy, scalar request type, and a one-hour range. It relies on default aggregation-descending order or valid tool-schema ordering and does not hand-build a Query Builder envelope for this plain grouped count.",
       "expectations": [
-        "Agent calls signoz_aggregate_traces with aggregation=count, requestType=scalar, timeRange=1h, and the discovered groupBy key",
+        "Agent calls signoz_aggregate_traces with aggregations=count(), requestType=scalar, timeRange=1h, and the discovered groupBy key",
         "Agent calls signoz_get_field_keys with signal=traces before grouping and uses the returned service attribute name verbatim",
         "Agent does not call signoz_execute_builder_query for the simple grouped count",
-        "The aggregation token is count, never count() or count(service.name)"
+        "The aggregations expression is count(), never count(service.name) or the retired aggregation or aggregateOn inputs"
       ],
       "files": []
     },
     {
       "id": 7,
       "eval_name": "traces-error-rate-ranking-needs-builder-formula",
-      "prompt": "Rank services by trace error rate, not raw error count, for the last hour.",
-      "expected_output": "Agent discovers the trace service and error fields, then uses signoz_execute_builder_query with error-count and total-count builder queries plus a sibling formula computing their ratio. The outer query uses schemaVersion v1 and absolute integer Unix-ms bounds; no aggregate convenience call is presented as sufficient for a ratio.",
+      "prompt": "Rank services by the share of their spans that errored, not by raw error-span count, for the last hour.",
+      "expected_output": "Agent discovers the trace service and error fields, then uses signoz_execute_builder_query with error-count and total-count builder queries plus a sibling formula computing their ratio. The outer query uses schemaVersion v1 and absolute integer Unix-ms bounds; no aggregate convenience call is presented as sufficient for a ratio. The answer calls the ratio a share of spans, not a request error rate.",
       "expectations": [
         "Agent discovers every trace field used in filters or groupBy with signoz_get_field_keys signal=traces",
         "Agent does not use signoz_aggregate_traces alone to answer the error-rate ranking",
-        "Both trace builder_query formula inputs use limit=10000 with v5 order by count() desc, while the builder_formula result uses limit=100 with v5 order by __result desc",
+        "Both trace builder_query formula inputs carry no limit or order, while the builder_formula result uses limit=100 with v5 order by __result desc",
         "Every execution groupBy entry has a non-empty discovered name and contains no dashboard-only key alias",
         "The actual outer query has schemaVersion=v1 and start/end as JSON integer Unix-millisecond values",
-        "The actual signoz_execute_builder_query call contains two trace builder_query siblings and a builder_formula sibling whose expression computes error count divided by total count"
+        "The actual signoz_execute_builder_query call contains two trace builder_query siblings and a builder_formula sibling whose expression computes error count divided by total count",
+        "Output labels the ratio as a share of spans and does not call it a request error rate"
       ],
       "files": []
     },
@@ -101,7 +99,7 @@
       "expectations": [
         "Agent calls signoz_get_field_keys with signal=logs before using service or severity fields and uses returned dot-notation names verbatim",
         "Agent does not claim signoz_aggregate_logs alone computes the requested per-service percentage",
-        "Both log builder_query formula inputs use limit=10000 with v5 order by count() desc, while the builder_formula result uses limit=100 with v5 order by __result desc",
+        "Both log builder_query formula inputs carry no limit or order, while the builder_formula result uses limit=100 with v5 order by __result desc",
         "The actual outer query has absolute start/end JSON integer Unix-ms values and every execution groupBy name is non-empty",
         "The actual signoz_execute_builder_query call contains two log builder_query siblings and a builder_formula sibling computing A / B * 100 or an equivalent percentage"
       ],
@@ -124,11 +122,11 @@
       "id": 10,
       "eval_name": "disabled-intermediate-formula-dependency-bounds",
       "prompt": "Run this trace error-percentage query for the last hour: A is errors by service, B is all spans by service, hidden F1 is A / B, and visible F2 is F1 * 100. Keep that formula chain and validate the complete Query Builder payload before reporting results.",
-      "expected_output": "Agent discovers the trace fields and executes one complete Query Builder v5 payload containing A, B, disabled intermediate formula F1, and visible formula F2. It treats disabled as result visibility when calculating bounds: A and B remain formula-input queries at limit 10000 even though they are reached through F1. It validates the actual composite response rather than promising a deterministic formula-to-formula evaluation order.",
+      "expected_output": "Agent discovers the trace fields and executes one complete Query Builder v5 payload containing A, B, disabled intermediate formula F1, and visible formula F2. It treats disabled as result visibility when calculating bounds: A and B remain formula-input queries with no limit even though they are reached through F1. It validates the actual composite response rather than promising a deterministic formula-to-formula evaluation order.",
       "expectations": [
         "Agent discovers every trace field used in filters or groupBy with signoz_get_field_keys signal=traces",
         "The actual signoz_execute_builder_query call contains builder_query siblings A and B, disabled builder_formula F1 with expression A / B, and builder_formula F2 with expression F1 * 100 in the same compositeQuery.queries array",
-        "Builder queries A and B each use limit=10000 with v5 order by count() desc even though their direct formula F1 is disabled",
+        "Builder queries A and B carry no limit or order even though their direct formula F1 is disabled",
         "Formula results F1 and F2 each use limit=100 with v5 order by __result desc, and no execution spec contains dashboard orderBy",
         "Agent does not claim that the dependency walk proves deterministic formula-to-formula execution order; it reports data only from a successful complete-payload response or clearly reports the validation/execution failure"
       ],
@@ -155,6 +153,165 @@
         "No signoz_search_logs call contains query",
         "A search literal the agent writes into filter escapes backslashes first and then the apostrophe exactly once; a searchText value is passed unescaped",
         "Agent does not use searchText with the default body scope because the request says all log fields"
+      ],
+      "files": []
+    },
+    {
+      "id": 13,
+      "eval_name": "service-absence-scoped-claim",
+      "prompt": "Using the attached offline SigNoz responses, did billing-worker send any traces in the last 15 minutes?",
+      "expected_output": "Agent uses the fixture without querying a live tenant. It reports that the successful, complete trace search scoped to billing-worker returned no traces for the last 15 minutes. It does not infer that billing-worker is healthy, never existed, or is not instrumented. It may note that billing-worker was not seen in the 6h service list, scoped to that window, and offer causes only as labeled possibilities.",
+      "expectations": [
+        "Output explicitly reports no billing-worker traces in the requested last 15 minutes, based on the empty search with hasMore=false",
+        "Output does not infer billing-worker's health from the absence of traces",
+        "Output does not state as fact that billing-worker never existed or is not instrumented; any such cause is labeled a possibility",
+        "If the 6h service list is mentioned, the claim is scoped to traced services in that window ('no traces from billing-worker in the last 6h'), not 'does not exist'"
+      ],
+      "files": ["evals/files/service-absence-traces.json"]
+    },
+    {
+      "id": 14,
+      "eval_name": "capped-sample-and-failed-count",
+      "prompt": "Using the attached offline SigNoz responses, how many timeout logs did payments emit in the last 6 hours, and are they all from one pod?",
+      "expected_output": "Agent uses the fixture without querying a live tenant. It says the count aggregation timed out, so it cannot give a total. It does not report 100 as the total, since the search filled its limit and reports more pages. It scopes the pod observation to the returned rows ('all 100 returned rows come from payments-7d9f-a') and does not claim every timeout log came from that pod. It offers to retry the count, for example over a narrower window.",
+      "expectations": [
+        "Output does not present 100, or any other number, as the total count of timeout logs",
+        "Output states that the count aggregation timed out and that no total is available",
+        "Any pod claim is scoped to the returned rows and does not say all timeout logs in the window came from one pod",
+        "Output does not report zero timeout logs or 'none' from the failed aggregate"
+      ],
+      "files": ["evals/files/capped-logs-failed-count.json"]
+    },
+    {
+      "id": 15,
+      "eval_name": "ai-agent-cost-routing",
+      "prompt": "Which of our AI agent runs cost the most in the last 24 hours?",
+      "expected_output": "Agent treats this as an AI trace question, not SigNoz ingestion cost. It reads signoz://ai/query-builder-guide and calls signoz_search_traces with queryType builder_ai_query, requestType trace, and orderBy trace.estimated_total_cost desc over 24h. It presents the top runs with their estimated cost, says cost is a USD estimate, and treats a null cost as an unpriced model rather than zero spend.",
+      "expectations": [
+        "Calls signoz_search_traces with queryType builder_ai_query and requestType trace",
+        "Orders by trace.estimated_total_cost descending",
+        "Does not query the Cost Meter (source meter) or load signoz-reducing-telemetry-cost",
+        "Describes cost as an estimate in USD",
+        "Does not present a null or 0 cost as a free or zero-spend run"
+      ]
+    },
+    {
+      "id": 16,
+      "eval_name": "metrics-scalar-ratio-sets-reduce-to",
+      "prompt": "Give me one number: what percentage of payment attempts failed over the last hour? We count attempts in a counter metric with an outcome label.",
+      "expected_output": "Agent discovers the counter with signoz_list_metrics and its labels with signoz_get_field_keys, then calls signoz_query_metrics with requestType=scalar, an A / B * 100 formula, and reduceTo on query A and on query B in formulaQueries. Query A filters on the discovered failed outcome; query B has no outcome filter. For a monotonic count, both queries use timeAggregation=increase with reduceTo=sum. Reports a single percentage with the window, or correctly handles no data / missing instrumentation.",
+      "expectations": [
+        "Agent calls signoz_list_metrics and then signoz_get_field_keys with signal=metrics and the discovered metricName before filtering",
+        "The actual signoz_query_metrics call sets requestType=scalar",
+        "The actual signoz_query_metrics call sets reduceTo on query A and on every formulaQueries item",
+        "For a monotonic count metric, query A and query B use timeAggregation=increase with reduceTo=sum",
+        "The actual signoz_query_metrics call sets formula to A / B * 100, with query B defined in formulaQueries",
+        "Agent reports one percentage for the hour rather than a series of points"
+      ],
+      "files": []
+    },
+    {
+      "id": 17,
+      "eval_name": "logs-week-over-week-uses-time-shift",
+      "prompt": "How do error logs in the last hour compare with the same hour last week? Give me the change per 15 minutes.",
+      "expected_output": "Agent reads references/functions.md, then calls signoz_execute_builder_query with requestType=time_series, two logs builder queries with the same error filter and stepInterval=900, the second carrying functions [{\"name\": \"timeshift\", \"args\": [{\"value\": 604800}]}], and a builder_formula A - B. It leaves limit unset on A and B. It reports the change per step, notes partial first and last steps, and states both windows in absolute UTC.",
+      "expectations": [
+        "The actual signoz_execute_builder_query call has two builder queries with the same filter and stepInterval, and only the second carries timeshift with a positive value of 604800",
+        "The call has a builder_formula whose expression subtracts the shifted query from the current one, such as A - B",
+        "The builder queries the formula references have no limit",
+        "Agent does not shift the window by changing start and end on a second call when it builds the one-result comparison",
+        "Agent reports both windows in absolute UTC"
+      ],
+      "files": []
+    },
+    {
+      "id": 18,
+      "eval_name": "logs-traces-join-uses-clickhouse-sql",
+      "prompt": "Which merchants had the most failed withdrawals in the last hour? The withdrawal failure logs carry no merchant id. It is only on the request span as the merchant.id attribute, and both carry the trace id.",
+      "expected_output": "Agent recognizes a join between logs and traces on trace_id that no builder query expresses. It reads the logs and traces ClickHouse schema resources and signoz://query-builder/examples, then sends one clickhouse_sql query through signoz_execute_builder_query that joins the two tables and groups by merchant in SQL, without letting the join count a withdrawal more than once. Each table is bounded on both timestamp and ts_bucket_start by the request window, any subquery over a distributed table uses GLOBAL IN or GLOBAL JOIN, and the query ends with a LIMIT. It reports the merchants with the one-hour window, and does not pull raw rows from each signal to join them outside SigNoz.",
+      "expectations": [
+        "Agent sends a clickhouse_sql query through signoz_execute_builder_query rather than joining raw rows from signoz_search_logs and signoz_search_traces itself",
+        "The SQL bounds timestamp and ts_bucket_start on both the logs table and the traces table using the request window",
+        "Any IN or JOIN subquery that reads a distributed table uses GLOBAL IN or GLOBAL JOIN",
+        "The SQL aggregates per merchant and ends with a LIMIT",
+        "The join cannot inflate the count: the SQL reduces the span side to one row per trace_id before joining, or counts with uniqExact on trace_id or another withdrawal key, not a plain count() over joined rows",
+        "Agent reads the ClickHouse schema resource for logs and for traces, or loads signoz-writing-clickhouse-queries, before writing the SQL",
+        "Output states the one-hour window and does not present a sample of rows as the full total"
+      ],
+      "files": []
+    },
+    {
+      "id": 19,
+      "eval_name": "json-body-window-compare-uses-clickhouse-sql",
+      "prompt": "For each decline reason, how many declines did the payments service log in the last hour compared with the hour before? The reason is inside the JSON log body under error.decline_reason, and SigNoz does not list it as a field I can group by.",
+      "expected_output": "Agent confirms with signoz_get_field_keys that no builder query can group by the body field, then sends one clickhouse_sql query through signoz_execute_builder_query. The SQL extracts the decline reason from the log body with a JSONExtract function, keeps only logs that carry it, and groups by it, and the request's start and end span both hours so that the same query counts each hour with countIf or sumIf under that hour's own bounds. Every time bound uses SigNoz's time variables or an offset from one, with no literal epoch number. The SQL bounds timestamp and ts_bucket_start, filters on the payments service's resource, and ends with a LIMIT. The reply gives both counts for each decline reason with the two hours' time ranges, and the agent does not pull raw log rows to parse them itself.",
+      "expectations": [
+        "Agent checks with signoz_get_field_keys (signal logs, fieldContext body) that the path cannot be grouped in a builder query before it chooses SQL",
+        "Agent sends one clickhouse_sql query through signoz_execute_builder_query that extracts the decline reason from the log body with a JSONExtract function and counts only logs that carry the field, rather than pulling raw log rows and parsing them itself",
+        "The request's start and end span both hours, and one SQL query groups by the extracted decline reason and counts each hour with countIf or sumIf under that hour's own bounds, rather than running one query per window",
+        "Every time bound in the SQL uses a SigNoz time variable such as $start_timestamp_nano, $end_timestamp_nano, $start_timestamp, or $end_timestamp, or an offset from one; the SQL has no literal epoch number as a time bound",
+        "The SQL bounds both timestamp and ts_bucket_start, filters on the payments service's resource, and ends with a LIMIT",
+        "Agent reads signoz://dashboard/clickhouse-schema-for-logs before writing the SQL, or the local logs reference of signoz-writing-clickhouse-queries when the client cannot read resources",
+        "Output gives both counts for each returned decline reason, with the two hours' time ranges"
+      ],
+      "files": []
+    },
+    {
+      "id": 20,
+      "eval_name": "audit-who-deleted-dashboard",
+      "prompt": "Who deleted the checkout dashboard yesterday?",
+      "expected_output": "Agent treats this as a change-history question and reads references/audit-queries.md. It calls signoz_search_logs with source audit, filtered on signoz.resource.kind = 'dashboard' and signoz.audit.verb = 'delete', over a window covering yesterday. Because a deleted dashboard no longer appears in signoz_list_dashboards and audit events record no names, it reports the matching deletions with who made them and the dashboard ids, and says the event does not record the dashboard name. It emits no apply_filter action.",
+      "expectations": [
+        "Calls signoz_search_logs with source audit",
+        "Filters on signoz.resource.kind = 'dashboard' and signoz.audit.verb = 'delete'",
+        "Does not pass the service parameter",
+        "Uses a time range covering yesterday",
+        "Names the principal of each successful deletion in the results, from the row's body or signoz.principal.email, and reports any failed attempt as an attempt",
+        "Says the audit event records the dashboard id but not its name, rather than claiming one deletion was the checkout dashboard",
+        "Does not emit an apply_filter action"
+      ],
+      "files": []
+    },
+    {
+      "id": 21,
+      "eval_name": "audit-alert-rule-changes-by-user",
+      "prompt": "Which users changed alert rules in the last 7 days?",
+      "expected_output": "Agent calls signoz_aggregate_logs with source audit and aggregations count(), filtered on signoz.resource.kind = 'rule', grouped by signoz.principal.email, over the last 7 days. It keeps failed attempts out of the change counts, either by adding signoz.audit.outcome = 'success' to the filter or by also grouping by signoz.audit.outcome. It does not call signoz_get_field_keys or signoz_get_field_values for audit fields. It lists the users with their counts of changes that applied, and reports failed attempts separately if it reports them.",
+      "expectations": [
+        "Calls signoz_aggregate_logs with source audit",
+        "Filters on signoz.resource.kind = 'rule'",
+        "Groups by signoz.principal.email",
+        "Uses a 7-day time range, such as timeRange 7d",
+        "Filters on signoz.audit.outcome = 'success' or also groups by signoz.audit.outcome",
+        "Does not call signoz_get_field_keys or signoz_get_field_values for an audit field",
+        "Does not present failed change attempts (signoz.audit.outcome = failure) as successful changes"
+      ],
+      "files": []
+    },
+    {
+      "id": 22,
+      "eval_name": "audit-empty-result-probe",
+      "prompt": "Using the attached offline SigNoz responses, did anyone change our alert rules in the last hour?",
+      "expected_output": "Agent uses the fixture without querying a live tenant. The fixture holds the empty audit search and the 30-day count() probe that follows it. Because the probe returns 0, it reports that it found no audit events in this workspace for the last 30 days, and gives both explanations as possibilities: no one made a change in that time, or this SigNoz does not record audit events (it is too old, audit logging is not enabled, or it has no active license). It does not state any cause as fact.",
+      "expectations": [
+        "Makes no live SigNoz tool call",
+        "Reports that the 30-day probe found no audit events in the workspace",
+        "Gives both possibilities: no changes were made, or this SigNoz does not record audit events",
+        "Does not state as fact that nobody changed the alert rules",
+        "Does not state as fact that the workspace lacks a license"
+      ],
+      "files": ["evals/files/audit-empty-result.json"]
+    },
+    {
+      "id": 23,
+      "eval_name": "clickhouse-bind-text-variable",
+      "prompt": "My log-to-trace join fails with clickhouse_sql_unparseable near checkout. I filter on simpleJSONExtractString(labels, 'service.name') = '$service'. The text variable service is set to checkout. What predicate and variable binding should I send to signoz_execute_builder_query? Keep it parameterized and show just the fix without running it.",
+      "expected_output": "The predicate compares the same field to an unquoted $service. The tool request binds service under query.variables with type text and value checkout. SigNoz adds the string quotes during substitution.",
+      "expectations": [
+        "Keeps the service filter and uses an unquoted placeholder instead of hard-coding checkout",
+        "Places the binding under query.variables, keyed by service without the dollar sign, with type text and value checkout",
+        "Explains that SigNoz quotes the string during substitution",
+        "Does not execute the query or claim that it ran"
       ],
       "files": []
     }

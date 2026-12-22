@@ -9,7 +9,7 @@ description: >
   Explorer saved views, even if they don't say "view" explicitly. Also use
   when someone wants to share a recurring Explorer query with their team and
   asks how to "save" or "bookmark" it.
-argument-hint: <view name, source (traces/logs/metrics/meter), and filter intent>
+argument-hint: <view name, source (for example traces/logs/metrics/meter), and filter intent>
 ---
 
 # Managing Saved Views
@@ -27,8 +27,8 @@ parameter was renamed to `source`.
 This skill covers the full CRUD surface in one place because the operations
 share the same schema, the same identity model (UUID per view), and the same
 prerequisite resources. The only operation with real blast radius is delete,
-and update has a sharp edge (full-body replace); both get explicit guards
-below.
+and update has two sharp edges (full-body replace, and a `source` change
+moves the view to another Explorer); both get explicit guards below.
 
 ## Prerequisites
 
@@ -78,67 +78,67 @@ Read both MCP resources by URI using your client's resource-read mechanism:
 
 ### Create a view
 
-1. **Resolve `source`**: must be exactly one of `traces`, `logs`,
-   `metrics`, `meter`. If the user's intent is ambiguous ("save this query"),
-   ask which Explorer they mean. It cannot be inferred from filter strings
-   alone. Use `meter` for **Cost Meter** (usage / billing) views; it is a
-   distinct Explorer page from `metrics`, even though the query runs on the
-   metrics signal (see Step 4).
+1. **Resolve `source`**: the Explorer the view belongs to. The Explorers
+   with a saved-views page today are `traces`, `logs`, `metrics`, and
+   `meter`. Newer sources (for example `ai_observability`) are accepted but
+   have no Explorer page yet; use one only when the user names it, and say
+   so. If the user's intent is ambiguous ("save this query"), ask which Explorer they
+   mean. It cannot be inferred from filter strings alone. Use `meter` for
+   **Cost Meter** (usage / billing) views; it is a distinct Explorer page
+   from `metrics`, even though the query runs on the metrics signal (see
+   Step 4).
 2. **Read the schema resources.** Read both `signoz://view/instructions`
    and `signoz://view/examples` using your client's resource-read mechanism
    before composing any payload. Do not skip this step even if you think
    you know the schema.
-3. **Build the query using `signoz-generating-queries`, mandatory.** Use
-   the `Skill` tool to invoke `signoz-generating-queries`. The sub-skill
-   handles field discovery, type checking, and live-data validation in one
-   pass; adapting an example payload from `signoz://view/examples` or
-   running a bare `signoz_search_traces` call skips the field-type
-   checks and service-name resolution that catch silent 400s before they
-   become permanent bad views. Skipping it means a malformed filter becomes
-   a saved view that must be deleted and recreated.
-   For a `meter` view, tell `signoz-generating-queries` it's a **Cost Meter**
-   query (`source=meter`) so discovery hits the meter store, not the default one.
-   Retain the exact `queries` array from its successful
-   `signoz_execute_builder_query` validation call, then translate it explicitly:
+3. **Build and validate the query.** Load `signoz-generating-queries` through
+   your client's skill interface and follow its instructions. If you cannot
+   load it, stop before saving and tell the user which skill is unavailable.
+   Use the workflow to discover fields, check types and validate against
+   live data. For a `meter` view, use `source=meter` during discovery and
+   validation and set `signal:"metrics"` and `source:"meter"` in the builder spec.
 
-   ```text
-   execution query.compositeQuery.queries
-     -> saved spec.queries
-   ```
+   Before saving a builder query, run `signoz_execute_builder_query` with
+   the final query, including its intended limits and ordering, unless that
+   exact query already succeeded in this turn. A simplified search cannot
+   validate the full query. Stop if validation fails. Copy the successful
+   call's `query.compositeQuery.queries` unchanged into `spec.queries`. Leave the
+   rest of the execution envelope out of the saved spec (`schemaVersion`,
+   `start`, `end`, its `requestType`, `formatOptions`, `variables`), and do
+   not nest a `query` or `compositeQuery` object in it.
 
-   Build the `spec` argument to `signoz_create_view` as
-   `{ "displayName": "<human label>", "panelType": "<list|graph|table|value|trace>",
-   "requestType": "<raw|time_series|scalar|trace>", "queries": <copied queries> }`,
-   adding `selectedFields` / `display` when the Explorer layout calls for them.
-   Copy the `queries` array losslessly, but do not copy the execution-only
-   envelope fields `schemaVersion`, `start`, `end`, `requestType` (the
-   execution envelope's), `formatOptions`, or `variables`; do not put a
-   `query` key or a `compositeQuery` object inside the saved spec. Choose
-   `panelType` and `requestType` from the saved-view intent rather than
-   inventing them from the execution envelope.
-   Set the top-level `name` (a DNS-1123 label: lowercase letters, digits,
-   hyphens) or pass `generateName: true` to derive it from
-   `spec.displayName`. `schemaVersion` is always `"v2"`; the server fills it
-   in when omitted.
-   The copied queries must retain every positive `spec.limit` and v5
-   `spec.order` entry losslessly. Never translate them to dashboard `orderBy`.
-   Raw/list views use 100 rows (logs: timestamp/id desc; traces: timestamp
-   desc); standalone aggregate views and formula results use 100 groups.
-   Builder queries referenced by a formula use 10000 because their limits are
-   applied before evaluation. Order by the primary aggregation or `__result`
-   desc as appropriate. Time-series top-N ranks groups over the whole selected
-   window and can omit a short-lived local spike.
+   Take the remaining view and `spec` fields from the `signoz_create_view`
+   input schema and `signoz://view/instructions`. Choose `panelType` and
+   `requestType` for the Explorer the view opens in, not from the execution
+   envelope; this skill saves Metrics and Cost Meter views as
+   `panelType: "graph"` with `requestType: "time_series"`. For a list view,
+   send the columns in `selectedFields`: an empty array shows no trace
+   columns. Set the top-level `name` (a DNS-1123 label: lowercase letters,
+   digits, hyphens) or pass `generateName: true` to derive it from
+   `spec.displayName`.
+   Preserve the validated v5 `spec.limit` and `spec.order` on standalone
+   queries and formula results. Use the defaults in `signoz://view/instructions`
+   for missing bounds. Only rank and limit formula inputs when the user
+   wants the top groups selected before the calculation. If a copied input
+   has an unintended limit, remove it and rerun the query before saving.
+   Time-series top-N ranks groups over the whole selected window and can omit
+   a short-lived local spike.
    Preserve raw query entries exactly where the v2 resource permits them,
    including disabled flags and PromQL or SQL envelopes. On create, a PromQL
    or SQL envelope must come verbatim from the user or an existing view;
-   `signoz-generating-queries` does not author it, so validate it in Step 5.
-4. **Enforce the signal rule** in every `builder_query` spec.
+   do not compose one for a view, and validate it in Step 5.
+4. **Enforce the signal rule** in every `builder_query` spec. A mismatch
+   saves without error, and the Explorer renders only views whose queries
+   match its signal, so the view is unusable.
    - For `traces` / `logs` / `metrics`: `signal == source`. A
-     `source:"traces"` view with `signal:"logs"` is a server-side error.
+     `source:"traces"` view with `signal:"logs"` never renders in the
+     Traces Explorer.
    - For `meter` (Cost Meter): `signal:"metrics"` **and** `source:"meter"`:
      a Cost Meter view is queried on the metrics signal against the meter
      store. Omitting `source:"meter"` silently queries the default metrics
-     store; setting `source:"meter"` on a non-`meter` source view is rejected.
+     store; setting `source:"meter"` inside a view whose top-level `source`
+     is `metrics` files it under the Metrics Explorer, where the Cost Meter
+     page never lists it.
 5. **Mandatory pre-save sample fetch.** Probe with the **exact** filter
    from `spec.queries[0].spec` against the destination
    signal:
@@ -146,19 +146,19 @@ Read both MCP resources by URI using your client's resource-read mechanism:
    - `source=logs` → `signoz_search_logs` with `limit=1`
    - `source=metrics` → `signoz_query_metrics` with the
      `metricName` from `spec.aggregations[0].metricName` plus the same
-     filter, `timeRange=1h`, `requestType=scalar`. Repeat per metric
+     filter, `timeRange=1h`, `requestType=time_series`. Repeat per metric
      query if the view has multiple. The tool requires `metricName`;
      a filter-only probe is not supported.
    - `source=meter` → `signoz_query_metrics` with the `metricName`
      from `spec.aggregations[0].metricName`, **`source=meter`**, the same
      filter, `timeRange=24h` (Cost Meter rolls up hourly, so a 1h window
-     can be a single partial bucket), `requestType=scalar`.
+     can be a single partial bucket), `requestType=time_series`.
    - PromQL or SQL envelope → `signoz_execute_builder_query` with that exact
      envelope over a short recent window. The builder probes above do not
      apply to it.
 
-   Required even if Step 3 ran cleanly: the sub-skill validates the
-   query *it* authored, not whatever you persist after edits or lifts.
+   If you edited a builder query after Step 3, validate it again before
+   this sample fetch. Always probe the exact filter you will save.
    Empty → save anyway / revise / abort. Autonomous mode without
    authorization to persist empty views: abort and escalate.
 6. **Preview before writing; this step is not optional.** Before calling
@@ -182,18 +182,21 @@ preserving an authored `search()` filter.
 
 ### List or find views
 
-`signoz_list_views` requires a `source`. If the user did not
-specify one and is searching by name, call it once per source (traces,
-logs, metrics, meter) and merge; do not guess. Use the `name`
-parameter for server-side partial-match filtering when the user gives a
-substring; do not fetch everything and grep client-side. There is no
+`source` is optional on `signoz_list_views`. Pass it when the user names
+an Explorer. When the user did not specify one and is searching by name,
+run one listing with `source` omitted, following every page: that listing
+covers every Explorer's views, so do not guess a source and do not fan out
+one listing per source. Use
+the `name` parameter for server-side partial-match filtering when the user
+gives a substring; do not fetch everything and grep client-side. There is no
 `category` filter; it was removed with the v2 API.
 
 The response paginates. **Always check `pagination.hasMore`** before
 concluding a view does not exist. Default page size is 50; pass `offset =
 pagination.nextOffset` to continue. A view is only confirmed missing for a
-given `source` once you have walked pages until `hasMore = false`. As
-long as `hasMore = true`, keep paginating; there is no page-count cap.
+given listing (one `source`, or all Explorers when `source` is omitted)
+once you have walked pages until `hasMore = false`. As long as `hasMore =
+true`, keep paginating; there is no page-count cap.
 
 ### Get a single view
 
@@ -209,27 +212,34 @@ whatever the user described from memory.
 wipes the unspecified fields. The machine `name` is immutable server-side;
 renaming a view means changing `spec.displayName`. The flow:
 
-1. `signoz_get_view` with the view's `id` → returns
+1. Read `signoz://view/instructions` and `signoz://view/examples` if this
+   conversation has not read them yet. Then `signoz_get_view` with the
+   view's `id` → returns
    `{ "status": "success", "data": { ...SavedView... } }`.
 2. Take the `data` object. Strip server-populated fields (`id`,
    `createdAt`, `createdBy`, `updatedAt`, `updatedBy`) and drop `name`; the
    MCP server strips them for you, but omitting them up front makes the
    diff readable.
 3. **If the update changes `spec.queries`** (new filter, different panel
-   type, different aggregation), invoke `signoz-generating-queries` to
-   build and validate the new query before proceeding. Do not hand-edit
+   type, different aggregation), follow Step 3 of Create to load
+   `signoz-generating-queries` and validate the new query. Do not hand-edit
    `spec.queries` from the user's description; the same Step 4 signal
    rule applies (including the `meter` case: `signal:"metrics"` +
    `source:"meter"`), and `panelType` changes often imply a `stepInterval`
-   change too. For a `meter` view, tell `signoz-generating-queries` it is a
-   **Cost Meter** query (`source=meter`) so it discovers and validates against
-   the meter store. Derive the replacement `spec.queries` from the
+   change too. For a `meter` view, use `source=meter` during discovery and
+   validation. Derive the replacement `spec.queries` from the
    successful execution query using the same explicit translation as Create:
    copy only `query.compositeQuery.queries`. Exclude the execution-only
    envelope fields. For pure metadata tweaks (display-label rename), skip
    this step and do not touch `spec.queries`.
 4. Modify only the field(s) the user asked to change. Keep `source`
-   unchanged; a cross-source move is rejected.
+   unchanged unless the user asked to move the view: changing `source` on
+   update moves the view to that Explorer's list. Treat a
+   move as a deliberate change with two consequences to state in the
+   preview: the view disappears from the old Explorer, and its queries must
+   satisfy the Step 4 signal rule for the new `source` or the moved view
+   never renders. For a `meter` or `metrics` move, also flip the
+   per-query `source:"meter"` field to match.
 5. **Mandatory pre-save sample fetch, when `spec.queries` changed.**
    Run the 1-row probe from the Create flow's Step 5 against the new
    filter. Empty → save anyway / revise / abort. Skip only for pure
@@ -256,8 +266,8 @@ affordance, not a substitute for getting the delete right. Treat this like
 dropping a row from a shared table:
 
 1. **List to locate.** Call `signoz_list_views` to find the view
-   by name. If `source` is unknown, search all four sources (traces,
-   logs, metrics, meter).
+   by name. If `source` is unknown, omit it so one call covers every
+   Explorer.
 2. **Get to confirm, mandatory.** Call `signoz_get_view` with the
    UUID from step 1. Do NOT skip this step even when you got the UUID from
    a list result that looks correct. List results are paginated and a name
@@ -282,10 +292,8 @@ call.
 - **Mandatory pre-save sample fetch on create and on `spec.queries`
   updates.** Step 5 of each flow runs a 1-row probe against the
   destination signal using the exact filter from the about-to-save
-  payload. Skipping is equivalent to skipping get-before-delete. The
-  Step 3 `signoz-generating-queries` delegation is necessary but not
-  sufficient; it validates the query *it* authored, not the filter
-  you persist after edits.
+  payload. Step 3 validates the initial query. Step 5 checks the filter
+  you will save, including any edits since Step 3.
 
   *Cross-signal-lift footgun:* field keys are signal-scoped. An
   attribute observed on **metrics** (e.g. `oauth.error_code` on a
@@ -316,24 +324,26 @@ call.
 | Operation | Tools called | Key guard |
 |-----------|-------------|-----------|
 | Create | read `signoz://view/instructions` + `signoz://view/examples` → `signoz-generating-queries` → **sample fetch on exact filter** → preview → `signoz_create_view` | Mandatory pre-save sample fetch; preview before write; no v1 fields |
-| List | `signoz_list_views` (× 4 if no source given: traces/logs/metrics/meter) | Check `pagination.hasMore` |
+| List | `signoz_list_views` (omit `source` to list every Explorer in one call) | Check `pagination.hasMore` |
 | Get | `signoz_get_view(id)` | Returns canonical body for update |
-| Update | `signoz_get_view` → modify → **sample fetch if `spec.queries` changed** → diff preview → `signoz_update_view` | Full replacement; name immutable (rename = `spec.displayName`); diff preview required |
+| Update | `signoz_get_view` → modify → **sample fetch if `spec.queries` changed** → diff preview → `signoz_update_view` | Full replacement; name immutable (rename = `spec.displayName`); a `source` change moves the view; diff preview required |
 | Delete | `signoz_list_views` → `signoz_get_view` → confirm → `signoz_delete_view` | Get-before-delete mandatory; fresh confirmation |
 
 ## Common mistakes
 
 | Mistake | Fix |
 |---------|-----|
-| Hand-composing `spec.queries` from examples or memory (even after reading `signoz://view/examples`) | Use the `Skill` tool to invoke `signoz-generating-queries`; reading examples and validating with `signoz_search_traces` is not a substitute |
+| Hand-composing `spec.queries` from examples or memory (even after reading `signoz://view/examples`) | Follow Step 3 of Create to load `signoz-generating-queries` and validate the query before saving |
 | Sending the retired v1 shape: `compositeQuery`, `category`, `tags`, `extraData`, or the `sourcePage` parameter | The v2 API takes `source` + `spec`; read both schema resources first |
 | Copying the full executable query envelope into the saved `spec` | Copy only `query.compositeQuery.queries`, then construct the spec `{displayName, panelType, requestType, queries}`; exclude the execution-only `schemaVersion`, `start`, `end`, `requestType`, `formatOptions`, and `variables` |
 | Lifting an attribute name from a metric, alert rule, or sibling view and using it in a `source=traces` / `=logs` view filter without re-verifying on the destination signal | Field keys are signal-scoped; an attribute on metrics may not exist on traces or logs. Always re-check via `signoz_get_field_keys signal=<destination signal>` (for a `meter` view, `signal=metrics source=meter`, never `signal=meter`) **and** run the mandatory pre-save sample fetch; the key check is necessary but not sufficient |
-| Skipping the pre-save sample fetch because `signoz-generating-queries` already validated the query | The sub-skill validates the query *it* authored; the filter you persist may have been edited or lifted since then. The Step 5 sample fetch is mandatory regardless |
+| Skipping the pre-save sample fetch because `signoz-generating-queries` already validated the query | Run the Step 5 sample fetch with the exact filter you will save, even if Step 3 passed |
 | Skipping `signoz_get_view` before delete (relying on list UUID alone) | Always call `signoz_get_view` to confirm name+source before `signoz_delete_view` |
 | Trying to rename the machine `name` on update | `name` is immutable server-side; change `spec.displayName` for the visible label |
-| `signal` ≠ `source` in builder query | For traces/logs/metrics, every `builder_query.signal` must equal the view's `source`. For a `meter` view, use `signal:"metrics"` + `source:"meter"` (not `signal:"meter"`) |
-| Filing a Cost Meter view under `source:"metrics"` (with `source:"meter"`) | Cost Meter views go under `source:"meter"`; otherwise they're invisible in the Meter Explorer and mis-filed under Metrics. The server rejects `source:"meter"` on a non-`meter` source |
+| `signal` ≠ `source` in builder query | For traces/logs/metrics, every `builder_query.signal` must equal the view's `source`. For a `meter` view, use `signal:"metrics"` + `source:"meter"` (not `signal:"meter"`). SigNoz saves the mismatch; the Explorer never renders it |
+| Filing a Cost Meter view under `source:"metrics"` (with `source:"meter"`) | Cost Meter views go under `source:"meter"`; otherwise they're invisible in the Meter Explorer and mis-filed under Metrics. The write succeeds either way, so check it before saving |
+| Changing `source` on update without the user asking | A `source` change moves the view to another Explorer; keep the fetched `source` unless a move is the intent, and preview the move explicitly |
+| Calling `signoz_list_views` once per source when no source was given | Omit `source`; one unscoped call lists every Explorer's views |
 | Partial update body (omitting unchanged fields) | GET full body first → modify only changed fields → replace with `source` + full `spec` |
 | Declaring "no such view" after only page 1 | Check `pagination.hasMore`; continue with `offset = pagination.nextOffset` |
 | Normalizing away PromQL, SQL, disabled flags, selected fields, or unknown authored content | Preserve every field allowed by the current typed resource across read-modify-write; strip only known server-populated fields |
@@ -352,19 +362,12 @@ After any write (create / update / delete), include in your reply:
 
 ## Follow-up suggestions
 
-After a view operation, you may surface up to 3 follow-up intents that
-match what just happened. The host application renders them; follow
-the host's UI rendering rules for the exact mechanism. Use your
-judgment about what's natural for the user's context; do not pad to 3.
+After a view operation, suggest up to 3 useful next steps. Use the host's
+follow-up format when supported. Otherwise use plain text. Do not pad to 3.
 
-Two anti-rules that override your judgment:
-
-- **Read-only stays read-only at the chip surface.** After list / get /
-  find, do not offer chips that propose a write (e.g. "Update this
-  view", "Delete this view"). That contradicts the read-only stop rule
-  in *Reporting back* below. Chips that re-run the view's underlying
-  query are fine; those stay on the read path. If the user's next
-  message names an update or delete, route from there.
+- **Keep read-only operations read-only.** After list, get or find, do
+  not suggest a write such as updating or deleting a view. You can offer
+  to run the view's query. Wait for the user to request any changes.
 - **Do not duplicate host-injected actions.** If the host offers a
   restore action after a delete (the SigNoz Assistant does), do not
   also surface restore as a follow-up; it would render twice.
@@ -373,8 +376,7 @@ When the user is purely exploring ("just listing my views", "what's
 in here?") and signals no further intent, skip follow-ups entirely.
 Offering no follow-ups is better than offering wrong ones.
 
-Describe follow-ups by *user intent*, not by tool or skill name. The
-label the user clicks should read like the user's next prompt.
+Write each follow-up as the user's next prompt. Omit tool and skill names.
 
 Read-only operations (list, get) should report concisely (name, id,
 source, filter expression, panel type) and stop. Don't narrate
