@@ -7,9 +7,9 @@ description: >
   knows whether the alert has been active. Make sure to use this skill
   whenever the user asks "what does this alert do", "explain alert X",
   "walk me through this rule", "how does my [Y] alert work", "is this
-  alert configured correctly", or otherwise asks for an interpretation
-  of an existing alert's configuration. Static explanation only; for
-  diagnosing a specific firing incident, use `signoz-investigating-alerts`.
+  alert configured correctly", "who would this alert page", or asks for
+  an interpretation of an existing rule. Use `signoz-investigating-alerts`
+  to diagnose a specific firing incident.
 argument-hint: <alert name or rule id>
 ---
 
@@ -130,8 +130,8 @@ Report these as separate facts, each from its own source:
 - **Firing history**: transitions returned by `signoz_get_alert_history`.
 - **Current state**: the rule's `state` from `signoz_get_alert`, or current
   instances from `signoz_list_alerts`.
-- **Configuration**: `disabled`, thresholds, and routing from
-  `signoz_get_alert`.
+- **Configuration**: `disabled`, thresholds, and routing mode from
+  `signoz_get_alert`. Resolve the destinations in Step 4.
 - **Notification delivery**: no SigNoz alert tool returns it. A firing
   transition, a configured channel, or a passed channel test does not show
   that a notification was sent or received.
@@ -148,8 +148,8 @@ not a generic alert summary. Some users read nothing else.
 Match the TL;DR shape to the user's question:
 
 - **"What does this alert do?" / "Explain X"**: describe what fires:
-  > **TL;DR**: Fires when `<condition>` for `<scope>`, notifies
-  > `<channel>`. `<fire-frequency line>`.
+  > The alert fires when `<condition>` for `<scope>`. It would route to
+  > `<destinations or unresolved conditions>`. `<fire-frequency line>`.
 
 - **"Is it configured correctly?" / "Audit this" / "Anything I should
   change?"**: lead with the **verdict and the top 1–3 changes**, not
@@ -225,16 +225,27 @@ rule totals from the schedule's reset point (for example daily at 00:00 in
 its `timezone`) and checks every `<frequency>`. With `at_least_once` a
 single-point breach triggers, while `all_the_times` requires the full window.
 
-**3. Where it notifies**: decode effective routing, not just fields in
-isolation. If `notificationSettings.usePolicy` is true, say that org policy
-matches the rule/static/dynamic labels and that threshold channels are ignored.
-Otherwise a rule of any type, `anomaly_rule` included, routes only through
-each threshold tier's `channels`. If a tier has no channels, call it unrouted
-or misconfigured.
-Resolve names from the fully paginated `signoz_list_notification_channels`
-result if needed. Also explain `notificationSettings.groupBy` (bundling) and
-`renotify` (interval + states). Skip this section only when routing is already
-unambiguous in the TL;DR.
+**3. Where it notifies.** For policy routing or a question about destinations,
+call `signoz_get_alert_route` when available for a rule UUID. Use group
+labels from the user or the matching history row. Report each tier and
+no-data separately. An `unknown` route can include partial destinations.
+Name the missing labels or unresolved policies and keep delivery separate.
+
+For a rule without a route result, including a legacy numeric ID, check
+`notificationSettings.usePolicy`.
+
+- If true, ignore threshold channels. Use `signoz_list_notification_policies`
+  when available. Every matching expression adds destinations, including a
+  catch-all `true`. Compare the firing tier, rule labels and observed group
+  labels. A query filter alone does not establish a group label. Identify
+  any conditions you cannot verify. If policies are unavailable, leave
+  destinations unknown.
+- If false, each tier routes through its own `channels`, including for
+  `anomaly_rule`. Flag an empty tier as unrouted. Resolve names from the fully
+  paginated `signoz_list_notification_channels` result if needed.
+
+Explain `notificationSettings.groupBy` (bundling) and `renotify` (interval
+and states). Never send a test or change routing to explain a rule.
 
 **4. Notable concerns**: flag *only* what's non-default and worth the
 user's attention. Don't list every absent field; focus on the

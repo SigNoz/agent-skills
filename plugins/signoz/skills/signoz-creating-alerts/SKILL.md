@@ -50,7 +50,7 @@ guesses create noisy alerts on the wrong service:
 | Resource attribute filter (e.g. `service.name`, `k8s.namespace.name`, `host.name`) | yes | discover via `signoz_get_field_keys` + `signoz_get_field_values` |
 | Threshold value(s) | threshold / PromQL rules | derive a sensible default and surface in the preview; never substitute one for an absent-only request |
 | Severity | inferred from intent | resolve with *Severity defaults* in Step 5 |
-| Notification routing | yes | direct: verified channel display name(s); policy: confirmation that an existing org policy matches this rule |
+| Notification routing | yes | Verified channel display names, or an explicit request for policy routing with a confirmed match (Step 7) |
 
 If a required input is missing and undiscoverable, **stop before any write**
 and ask through the host's supported clarification UI. Include:
@@ -76,8 +76,8 @@ Extract from the user's request:
 3. **Threshold**: numeric value and comparison ("above 80%", "below 100/s").
 4. **Severity**: note any severity the user names and any urgency cue
    ("page me", "just FYI"). Step 5 resolves the final value.
-5. **Routing**: direct channel name(s), or an explicit request to use a
-   confirmed existing org notification policy.
+5. **Routing**: direct channel names or a request to use an existing org
+   notification policy. Check the match in Step 7.
 
 Pick `alertType` from the signal the query reads; the `signoz_create_alert`
 input schema lists the accepted values. CPU, memory, latency histograms, and
@@ -382,15 +382,17 @@ and only when `alertOnAbsent` is set.
 
 ### Step 7: Resolve notification routing
 
-Choose direct or org-policy routing after dry-run and final severity. A missing
-channel does not authorize policy routing.
+Only use policies on request. Call `signoz_list_notification_policies` when
+available. Check each tier's firing severity (Step 5), confirmed rule labels
+and known group labels against every expression. A query filter alone does
+not establish a group label. All matches apply, including `true`.
 
-For a confirmed existing org policy, set
-`notificationSettings.usePolicy: true`, preserve the confirmed matcher labels
-and threshold tier, and omit threshold channels. This skill does not create
-policies. If the policy or match criteria are not confirmed, stop and ask. A
-policy that matches `severity` needs no static label: each alert carries the
-`severity` of the tier that fired (Step 5), so name the tier to match.
+If lookup is unavailable, ask for any missing confirmation of the existing
+policy and match criteria. Stop and ask if the requested policy misses a
+tier, a match is uncertain or extra destinations conflict with the request.
+Never invent labels or change a shared policy to make an alert fit.
+For confirmed routes set `notificationSettings.usePolicy: true`, preserve the
+labels and tiers, and preview all matching policies and destinations.
 
 For direct routing, reuse a fully paginated same-operation channel result or
 page `signoz_list_notification_channels` to the end. Match and route by
@@ -408,10 +410,9 @@ Before composing `config` for `signoz_create_notification_channel` or
 read it, start from the minimal example in the tool description and correct
 from the error SigNoz returns.
 
-Put exact returned display names in each threshold's `channels`, anomaly
-rules included: with direct routing SigNoz rejects a tier with no channels
-and a channel name that does not exist. With `usePolicy: true`, omit tier
-`channels`; a name supplied there can still fail validation.
+Direct routing requires exact display names in every tier's `channels`,
+including anomaly rules. For policy routing omit `channels`. SigNoz can
+reject an unknown channel name even when routing ignores it.
 
 #### Updating or handling secret-bearing channel config
 
@@ -450,7 +451,7 @@ routes. Step 6's dry-run catches query-shape errors; reading JSON does not.
 > **Summary**: This alert fires when [condition] for [resource scope],
 > evaluated every [frequency] over the last [window]. Severity: [tier],
 > because [table row or user cue]. Thresholds:
-> warning at X, critical at Y. Notifications route through [direct channels / confirmed org policy]. Dry-run on
+> warning at X, critical at Y. Notifications route through [channels / matching policies]. Dry-run on
 > the last hour: N of M returned points breached.
 
 ### Step 9: Save and report
@@ -463,7 +464,7 @@ routes. Step 6's dry-run catches query-shape errors; reading JSON does not.
 3. On success, report:
    - The alert ID and name.
    - What it watches, at what threshold, and at what severity.
-   - How notifications route (direct channels or the confirmed org policy).
+   - How notifications route (direct channels or the matching org policies).
    - The dry-run summary ("N of M returned points breached in last 1h").
 
 ## Guardrails

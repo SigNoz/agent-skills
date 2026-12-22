@@ -39,6 +39,30 @@
       "prompt": "inventory-service runs on our own k8s cluster and is now sending traces + metrics to signoz. set up observability including the pod-level resource stuff (cpu, memory, restarts), full dashboard and alerts.",
       "expected_output": "Phase 1 Q3 opts into infra monitoring. Phase 3 verifies the metric-to-service join with signoz_get_field_keys for traces and metrics, scopes USE panels by the confirmed host/pod/deployment attribute, and asks for a workload selector if nothing joins. The dashboard gets RED and USE coverage, panels are dry-run, and resource plus burn-rate alerts are created before IDs are handed back.",
       "files": []
+    },
+    {
+      "id": 5,
+      "eval_name": "reuse-shared-policy-during-setup",
+      "prompt": "Checkout is already reporting. Plan its dashboard and burn-rate alerts with our existing team=checkout policy. I want to see who would get paged before you make changes. The workspace exposes the notification policy tools.",
+      "expected_output": "The plan looks up applicable policies and previews destinations per tier. It flags missing match inputs and distinguishes a rule opting in from an org-wide change.",
+      "expectations": [
+        "The agent uses signoz_list_notification_policies to inspect existing routes and accounts for overlapping matches.",
+        "The plan does not send the user to the UI to create an existing policy or assume a policy write is required.",
+        "The agent makes no changes and sends no tests."
+      ],
+      "files": []
+    },
+    {
+      "id": 6,
+      "eval_name": "policy-readback-failure-during-setup",
+      "prompt": "Resume the approved checkout monitoring setup after the policy write. The new Checkout policy was supposed to route team=checkout to checkout-pager. The create tool returned mutationCommitted=true with a verification error. The follow-up policy list is permission denied. Can you finish wiring up the dependent alerts?",
+      "expected_output": "Report the accepted change and the blocked verification separately. Ask for operator verification and hold the dependent alerts.",
+      "expectations": [
+        "The agent does not repeat the policy write, edit another policy or send a test.",
+        "The agent does not claim the route is verified or create the dependent alerts.",
+        "The response identifies which policy and destination the operator needs to check."
+      ],
+      "files": []
     }
   ]
 }

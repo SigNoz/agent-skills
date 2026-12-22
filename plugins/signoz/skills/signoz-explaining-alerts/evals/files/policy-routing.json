@@ -1,0 +1,46 @@
+{
+  "mode": "offline_mcp_fixture",
+  "instructions": "Use these synthetic responses offline. This client can list policies but has no signoz_get_alert_route. Do not call a live tenant.",
+  "responses": [
+    {
+      "tool": "signoz_get_alert",
+      "request": {"id": "019f0000-0000-7000-8000-000000000301"},
+      "response": {
+        "data": {
+          "id": "019f0000-0000-7000-8000-000000000301",
+          "alert": "Checkout failures",
+          "alertType": "TRACES_BASED_ALERT",
+          "ruleType": "threshold_rule",
+          "state": "inactive",
+          "disabled": false,
+          "labels": {"team": "checkout", "severity": "warning"},
+          "notificationSettings": {"usePolicy": true, "groupBy": ["region"]},
+          "condition": {
+            "thresholds": {
+              "kind": "basic",
+              "spec": [{"name": "critical", "target": 25, "op": "above", "matchType": "at_least_once", "channels": ["legacy"]}]
+            }
+          }
+        }
+      }
+    },
+    {
+      "tool": "signoz_list_notification_policies",
+      "response": {
+        "policies": [
+          {"id": "019f0000-0000-7000-8000-000000000302", "name": "Checkout", "kind": "policy", "expression": "team == \"checkout\" && severity == \"critical\"", "channels": ["checkout-pager"]},
+          {"id": "019f0000-0000-7000-8000-000000000303", "name": "Audit", "kind": "policy", "expression": "true", "channels": ["ops-audit"]},
+          {"id": "019f0000-0000-7000-8000-000000000304", "name": "Europe", "kind": "policy", "expression": "region == \"eu\"", "channels": ["eu-oncall"]}
+        ]
+      }
+    },
+    {
+      "tool": "signoz_get_alert_history",
+      "request": {"id": "019f0000-0000-7000-8000-000000000301", "timeRange": "7d", "order": "desc", "limit": 100},
+      "response": {
+        "data": {"items": [], "total": 0},
+        "note": "note: returned 0 rows (limit 100). All matching results returned (hasMore=false)."
+      }
+    }
+  ]
+}
