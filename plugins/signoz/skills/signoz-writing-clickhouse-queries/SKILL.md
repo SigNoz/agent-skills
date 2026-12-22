@@ -17,8 +17,8 @@ description: >-
 
 Use this skill when the user asks for SigNoz queries involving:
 
-- Logs: severity, body text, log volume, structured fields, containers,
-  services, or environments.
+- Logs: severity, body text, keys inside a JSON log body, log volume,
+  structured fields, containers, services, or environments.
 - Traces: spans, latency, duration, p95 or p99, HTTP operations, DB
   operations, or error spans.
 - Metrics: counter rates, gauge values, or histogram quantiles that the
@@ -123,6 +123,10 @@ metrics schema could not be read; do not guess table or column names.
 - Display conversion: `fromUnixTimestamp64Nano(timestamp)`.
 - Main table: `signoz_logs.distributed_logs_v2`.
 - Resource table: `signoz_logs.distributed_logs_v2_resource`.
+- Body column: `body` (String) on legacy and dual-ingestion tenants;
+  `body_v2` (JSON, with a typed `body_v2.message` String sub-column) on JSON
+  body tenants, where `body` is written empty. The logs reference has the
+  detection queries and every `body_v2` access pattern.
 
 ### Traces
 
@@ -170,6 +174,13 @@ SigNoz supplies the time variables from `start` and `end`.
   always use `signoz_logs.distributed_logs_v2`.
 - Traces query with `resources_string['service.name']` instead of
   `resource_string_service$$name`.
+- Logs query with `JSONExtractString(body, ...)` or `lower(body) LIKE` on a
+  JSON body tenant: `body` is empty there, so the panel shows no data. Read
+  keys with ``dynamicElement(body_v2.`key`, '<type>')`` and message
+  text with `body_v2.message`.
+- Bare `` body_v2.`key` `` compared to a literal.
+- Positive `body_v2` key filter without `has(JSONAllPaths(body_v2), '<key>')`,
+  or that `has(...)` on a filter that must match rows without the key.
 
 ## Query Attribution
 
@@ -185,6 +196,35 @@ SETTINGS log_comment = 'signoz-writing-clickhouse-queries skill | YYYY-MM-DD'
 Replace `YYYY-MM-DD` with today's date (e.g., `2026-04-03`). If the query
 already has a `SETTINGS` clause, append `log_comment` to it with a comma.
 
+## Running the SQL
+
+Dashboards fill the `$start_*` and `$end_*` variables when a panel renders. To
+run or dry-run the same SQL outside a dashboard, wrap it in a `clickhouse_sql`
+envelope; the backend fills the same variables from `start` and `end` (epoch
+milliseconds):
+
+```json
+{
+  "schemaVersion": "v1",
+  "start": 1759300000000,
+  "end": 1759300900000,
+  "requestType": "time_series",
+  "compositeQuery": {
+    "queries": [
+      {"type": "clickhouse_sql", "spec": {"name": "A", "query": "<SQL>", "disabled": false}}
+    ]
+  }
+}
+```
+
+- Direct HTTP: `POST /api/v5/query_range` with the `SIGNOZ-API-KEY` header.
+- MCP: pass the same object as `query` to `signoz_execute_builder_query`.
+- `requestType`: `time_series` for `(ts, value)` rows, `scalar` for value and
+  table panels, `raw` for row listings.
+- Dashboard variables go in a top-level `variables` map.
+- SigNoz validates the SQL before running it: one `SELECT` statement, with no
+  reads from `system` or `information_schema`.
+
 ## Workflow
 
 For a parameterized panel, follow Dashboard variables above. If SigNoz
@@ -196,7 +236,13 @@ aggregation before retrying.
 1. Detect the signal (logs, traces, or metrics), then read its schema and
    examples resources, reads 1 and 2 in Reference Routing.
 2. Read the matching reference file before writing the query.
-3. Pick the panel type: timeseries, value, or table.
-4. Build the query using the required patterns from the reference.
-5. Append the `SETTINGS log_comment` attribution clause.
-6. Validate the result with the checklist in the reference.
+3. For logs, decide which body column the tenant uses (legacy `body` or
+   JSON `body_v2`) before writing any body predicate: read the resolved
+   `use_json_body` flag from `signoz_get_org_overview` on the SigNoz MCP
+   server, or from `GET /api/v2/features` when calling SigNoz over HTTP. Run
+   the SQL probe from the reference only when the flag is unknown or the
+   window crosses the move to JSON bodies.
+4. Pick the panel type: timeseries, value, or table.
+5. Build the query using the required patterns from the reference.
+6. Append the `SETTINGS log_comment` attribution clause.
+7. Validate the result with the checklist in the reference.
