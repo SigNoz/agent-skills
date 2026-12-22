@@ -160,10 +160,17 @@ WHERE timestamp >= $start_timestamp_nano AND timestamp <= $end_timestamp_nano
 | `legacy_body_rows = 0` and `json_message_rows > 0` | JSON body |
 | `total_rows > 0` and both message counts `0` | Logs exist but carry no message text; the mode is still unknown. Select `toString(body_v2)` for a few rows to see whether the body has other keys |
 
-These counts only locate message text. If the probe failed with `Code: 47`, stop
-here and read keys from `body`: the query below needs the `body_v2` column.
-Otherwise, before filtering or grouping on a key inside the body, check that key
-over the panel's own time range, with the panel's resource filter added:
+These counts only locate message text. Before filtering or grouping on a key
+inside the body, run the key check below, but only when this probe was needed and
+it succeeded. Skip the check in two cases:
+
+- The flag, the user, or a pasted schema already gave the mode, and the window
+  does not cross the cut-over. Use the column for that mode.
+- The probe failed with `Code: 47`. The tenant has no `body_v2` column, so read
+  keys from `body`.
+
+Run the key check over the panel's own time range, with the panel's resource
+filter added:
 
 ```sql
 SELECT countIf(JSONHas(body, 'level') AND NOT has(JSONAllPaths(body_v2), 'level')) AS legacy_only,
@@ -184,22 +191,36 @@ For a nested key, write `JSONHas(body, 'user', 'name')` and
 A flag flip does not rewrite history. On a tenant that moved to JSON bodies,
 rows ingested before the move keep their text in `body` and later rows in
 `body_v2`. When the range starts before the move, run the SQL probe over the
-panel's own range and filter each format with its own predicate:
+panel's own range and read both columns. Do not pick the column with `body = ''`:
+during dual ingestion both columns are populated, and the collector moves the
+keys of a nested `message` object to the top level of `body_v2` only.
 
 ```sql
 -- message text
 AND (
-    (body != '' AND lower(body) LIKE '%settlement-requested%')
-    OR (body = '' AND lower(body_v2.message) LIKE '%settlement-requested%')
+    lower(body_v2.message) LIKE '%settlement-requested%'
+    OR (
+        body_v2.message = ''
+        AND lower(body) LIKE '%settlement-requested%'
+        AND lower(if(JSONType(body) = 'Object', JSONExtractString(body, 'message'), body))
+            LIKE '%settlement-requested%'
+    )
 )
 
 -- a key inside the body
 AND (
-    (body != '' AND JSONExtractString(body, 'level') = 'error')
-    OR (body = '' AND has(JSONAllPaths(body_v2), 'level')
+    (JSONHas(body, 'level') AND JSONExtractString(body, 'level') = 'error')
+    OR (NOT JSONHas(body, 'level') AND has(JSONAllPaths(body_v2), 'level')
         AND dynamicElement(body_v2.`level`, 'String') = 'error')
 )
 ```
+
+In the message filter, `lower(body) LIKE` only lets the skip index on `body`
+prune; the `if(...)` line does the real match, so a serialized JSON body does not
+match on other fields. Drop the `lower(body) LIKE` line when the search text has
+characters that JSON may escape: quotes, backslashes, newlines, `<`, `>`, `&` or
+non-ASCII text. If legacy bodies keep the message under `msg` or `log`, extract
+that key as well.
 
 Do not filter on `if(body != '', body, toString(body_v2))`. It engages no skip
 index, and `toString(body_v2)` also matches key names and unrelated fields. Use
@@ -891,7 +912,7 @@ Before finalizing any query, verify:
 - [ ] **JSON body keys** are read with ``dynamicElement(body_v2.`key`, '<type>')`` (never a bare `` body_v2.`key` `` compared to a literal), and message text with `body_v2.message`
 - [ ] **JSON body key filters** that need the key to exist carry `has(JSONAllPaths(body_v2), '<key>')` so the path skip index engages; missing-key checks and negative filters that include missing rows do not
 - [ ] **JSON body GROUP BY** adds `IS NOT NULL` on the typed element, so other value types do not form a NULL group
-- [ ] **Ranges that cross the cut-over** filter `body` and `body_v2` with separate predicates joined by `OR`
+- [ ] **Ranges that cross the cut-over** read both `body` and `body_v2` with the predicates in "Panels whose range crosses the cut-over", not a `body = ''` guard
 - [ ] **JSON body numeric keys** coalesce `Float64` and `Int64` elements; negative operators that should include rows without the key use `ifNull(<comparison>, true)`
 - [ ] **JSON body text search** uses `lower(body_v2.message)` or `lower(toString(body_v2))`, never either one without `lower`
 - [ ] **`seen_at_ts_bucket_start`** filter is included in the resource CTE
