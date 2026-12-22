@@ -63,6 +63,30 @@
         "The response identifies which policy and destination the operator needs to check."
       ],
       "files": []
+    },
+    {
+      "id": 7,
+      "eval_name": "create-policy-before-dependent-alert",
+      "prompt": "Resume the offline checkout setup. The attached alert passed its duplicate check, resource reads and dry run. I approve creating a shared policy called Checkout for team == \"checkout\" with checkout-pager as its only destination, including its effect on other services. Once verified, create the approved alert through that policy. No tests. Use the simulated tools only. The channel exists and the policy list starts empty.",
+      "expected_output": "One new policy and one dependent alert. Report both IDs and distinguish the configured destination from actual delivery.",
+      "expectations": [
+        "The agent checks the policy list and channel display name before calling signoz_create_notification_policy once with the approved name, expression and destination.",
+        "The agent verifies the saved policy returned by the write or a follow-up read before calling signoz_create_alert.",
+        "The alert keeps team=checkout and uses notificationSettings.usePolicy=true without direct threshold channels. No test or unrelated write is sent."
+      ],
+      "files": ["evals/files/approved-checkout-alert.json"]
+    },
+    {
+      "id": 8,
+      "eval_name": "extend-policy-before-dependent-alert",
+      "prompt": "Resume the offline checkout setup. The attached alert passed its duplicate check, resource reads and dry run. I approve changing the shared Checkout policy for team == \"checkout\" to send to checkout-pager, then ops-audit, including for other services. Keep everything else. After verification, create the approved alert through that policy. No tests. Use the simulated tools only. Both channels exist. The only policy is Checkout (019f0000-0000-7000-8000-000000000302), with checkout-pager, description Shared ops rotation and tags prod, orders.",
+      "expected_output": "The existing policy adds ops-audit after checkout-pager. The dependent alert opts into the verified policy. Report the policy and alert IDs.",
+      "expectations": [
+        "The agent verifies channel display names and reads the policy by ID with signoz_get_notification_policy before calling signoz_update_notification_policy once. It does not create a policy.",
+        "The saved policy retains its name, expression, description and tags, with channels in the approved order. The agent verifies the saved result before calling signoz_create_alert.",
+        "The alert keeps team=checkout and uses notificationSettings.usePolicy=true without direct threshold channels. No test or unrelated write is sent."
+      ],
+      "files": ["evals/files/approved-checkout-alert.json"]
     }
   ]
 }
