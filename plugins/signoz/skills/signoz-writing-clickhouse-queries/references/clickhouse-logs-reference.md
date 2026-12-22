@@ -47,7 +47,7 @@ All tables live in the `signoz_logs` database.
     `severity_number` UInt8,
     `body` String CODEC(ZSTD(2)),                         -- legacy text body; written empty on JSON-body orgs
     `body_v2` JSON(max_dynamic_paths = 0, message String) CODEC(ZSTD(1)),  -- JSON body; `message` is a typed String sub-column
-    `body_promoted` JSON CODEC(ZSTD(1)),                   -- reserved; the query path does not read it
+    `body_promoted` JSON CODEC(ZSTD(1)),                   -- copy of promoted paths only; query `body_v2` instead
     `attributes_string` Map(LowCardinality(String), String) CODEC(ZSTD(1)),
     `attributes_number` Map(LowCardinality(String), Float64) CODEC(ZSTD(1)),
     `attributes_bool` Map(LowCardinality(String), Bool) CODEC(ZSTD(1)),
@@ -125,7 +125,10 @@ curl -s -H "SIGNOZ-API-KEY: $SIGNOZ_API_KEY" "$SIGNOZ_URL/api/v2/features" \
 |---|---|
 | `true` | `body_v2`; message text is `body_v2.message` |
 | `false` | `body` (legacy or dual ingestion) |
-| Flag missing, or `featureFlags.available` is `false` | Unknown; run the SQL probe |
+| Flag missing, `data.featureFlags` missing (older MCP server), or `data.featureFlags.available` is `false` | Unknown; run the SQL probe |
+
+If the call fails with 401 or 403, report the access error to the user before
+running any other query.
 
 A missing flag is not the same as `false`. `use_json_body` is the switch the
 SigNoz query builder consults. With it on, `body.*` filters resolve to `body_v2`
@@ -152,20 +155,55 @@ WHERE timestamp >= $start_timestamp_nano AND timestamp <= $end_timestamp_nano
 |---|---|
 | Error `Code: 47` (unknown identifier `body_v2`) | Legacy; the column does not exist |
 | `total_rows = 0` | No logs in the window; widen it or ask the user |
-| `legacy_body_rows > 0` and `json_message_rows = 0` | Text is in `body` |
+| `legacy_body_rows > 0` and `json_message_rows = 0` | Message text is in `body`. JSON rows without a message are not counted here |
 | `legacy_body_rows > 0` and `json_message_rows > 0` | Dual ingestion, or the window crosses the cut-over |
 | `legacy_body_rows = 0` and `json_message_rows > 0` | JSON body |
 | `total_rows > 0` and both message counts `0` | Logs exist but carry no message text; the mode is still unknown. Select `toString(body_v2)` for a few rows to see whether the body has other keys |
+
+These counts only locate message text. Before filtering or grouping on a key
+inside the body, check that key over the panel's own time range, with the
+panel's resource filter added:
+
+```sql
+SELECT countIf(JSONHas(body, 'level') AND NOT has(JSONAllPaths(body_v2), 'level')) AS legacy_only,
+       countIf(NOT JSONHas(body, 'level') AND has(JSONAllPaths(body_v2), 'level')) AS json_only,
+       countIf(JSONHas(body, 'level') AND has(JSONAllPaths(body_v2), 'level')) AS both_columns
+FROM signoz_logs.distributed_logs_v2
+WHERE timestamp >= $start_timestamp_nano AND timestamp <= $end_timestamp_nano
+  AND ts_bucket_start BETWEEN $start_timestamp - 1800 AND $end_timestamp
+```
+
+For a nested key, write `JSONHas(body, 'user', 'name')` and
+`has(JSONAllPaths(body_v2), 'user.name')`. Use `body_v2` alone when
+`legacy_only` is 0, and `body` alone when `json_only` is 0. When both are above
+0, the query must read both columns.
 
 ### Panels whose range crosses the cut-over
 
 A flag flip does not rewrite history. On a tenant that moved to JSON bodies,
 rows ingested before the move keep their text in `body` and later rows in
-`body_v2`. Run the SQL probe over the panel's own range when the range
-starts before the move, and read text across both columns with
-`if(body != '', body, toString(body_v2))`. That expression engages no skip
-index, so reserve it for the crossing range and use the single-column
-patterns otherwise.
+`body_v2`. When the range starts before the move, run the SQL probe over the
+panel's own range and filter each format with its own predicate:
+
+```sql
+-- message text
+AND (
+    (body != '' AND lower(body) LIKE '%settlement-requested%')
+    OR (body = '' AND lower(body_v2.message) LIKE '%settlement-requested%')
+)
+
+-- a key inside the body
+AND (
+    (body != '' AND JSONExtractString(body, 'level') = 'error')
+    OR (body = '' AND has(JSONAllPaths(body_v2), 'level')
+        AND dynamicElement(body_v2.`level`, 'String') = 'error')
+)
+```
+
+Do not filter on `if(body != '', body, toString(body_v2))`. It engages no skip
+index, and `toString(body_v2)` also matches key names and unrelated fields. Use
+that expression only to display the body or for an explicit whole-document
+search.
 
 When the mode is JSON body, every body pattern in this file that mentions
 `body` must be written against `body_v2` as described in "JSON Body
@@ -381,9 +419,14 @@ Rules:
 - The type string must match the stored type exactly. `dynamicElement` returns
   `NULL` (or an empty array) on a mismatch instead of erroring. Discover types
   with ``SELECT dynamicType(body_v2.`key`) AS t, count() FROM ... GROUP BY t``
-  over a short window, or read `signoz_metadata.distributed_field_keys` where
+  over a short window, filtered to rows that contain the path.
+- To find candidate paths, read `signoz_metadata.distributed_field_keys` where
   `signal = 'logs' AND field_context = 'body'` (columns `field_name`,
-  `field_data_type`, `last_seen`).
+  `field_data_type`, `last_seen`). Its `field_data_type` values are SigNoz
+  labels such as `string`, `int64`, and `[]string`, not ClickHouse types:
+  `dynamicElement(..., 'string')` fails with `Code: 36`. Confirm the type with
+  `dynamicType`. For a path inside an array of objects, such as `items[].sku`,
+  check `items` in `JSONAllPaths` and read `sku` inside each item.
 - Arrays of objects carry the JSON parameters in their type string. At the top
   level it is `Array(JSON(max_dynamic_types=16, max_dynamic_paths=0))`; one
   level deeper it is `Array(JSON(max_dynamic_types=8, max_dynamic_paths=0))`.
@@ -430,10 +473,15 @@ Do the same for string keys that sometimes arrive as numbers (`status` as
 
 ### Absent keys: NULL semantics and negative operators
 
-- Exists, whatever the value type: `has(JSONAllPaths(body_v2), '<key>')`.
+- Exists, for a key that holds a value or an array:
+  `has(JSONAllPaths(body_v2), '<key>')`, whatever the value type.
   ``dynamicElement(body_v2.`key`, 'String') IS NOT NULL`` is true only when the
   value is a string, so it misses a numeric `user.id`.
-- Not exists: `` body_v2.`key` IS NULL ``.
+- Not exists, for the same kind of key: `` body_v2.`key` IS NULL ``.
+- For a key that can hold an object, neither check works: `JSONAllPaths` lists
+  `user.name` and omits `user`. Match the key or anything under it, and negate
+  the whole expression for "not exists":
+  `arrayExists(p -> p = 'user' OR startsWith(p, 'user.'), JSONAllPaths(body_v2))`.
 - For `message`, existence is `body_v2.message != ''`; the sub-column is never
   NULL.
 - Negative operators drop absent rows. `dynamicElement(..., 'String') != 'x'`
@@ -460,6 +508,24 @@ arrayExists(
 )
 ```
 
+  This form only matches arrays where every element is an object. Other mixes
+  are stored under other types, and one key can hold several of them across
+  rows. Check with `dynamicType`, then join the forms you find with `OR`:
+
+  - `Array(Nullable(JSON(...)))` (objects and nulls): same query, with the exact
+    type string that `dynamicType` returns.
+  - `Array(Dynamic)` (objects mixed with other values): keep the JSON elements
+    first.
+
+```sql
+arrayExists(
+    item -> dynamicElement(item.`sku`, 'String') = 'ABC-1',
+    arrayMap(x -> assumeNotNull(dynamicElement(x, 'JSON')),
+        arrayFilter(x -> dynamicType(x) = 'JSON',
+            dynamicElement(body_v2.`items`, 'Array(Dynamic)')))
+)
+```
+
   Index lookups (`items[0]`) are not a supported query pattern; SigNoz matches
   any element.
 
@@ -476,9 +542,9 @@ and an ngram index, so the legacy predicate table applies to both:
 | `lower(toString(body_v2)) LIKE '%substr%'` | no | yes |
 | `body_v2.message LIKE '%x%'` or `toString(body_v2) LIKE '%x%'` (no `lower`) | no | no |
 
-`toString(body_v2)` rebuilds the document for every row in a kept granule.
-SigNoz budgets such a search at one tenth of the rows it allows for a `body`
-scan (6M versus 60M rows per shard by default). Apply it in this order:
+`toString(body_v2)` rebuilds the document for every row in a kept granule, and
+SigNoz sets no search row budget on `clickhouse_sql` queries, so always bound the
+time range. Apply the predicates in this order:
 
 1. When the text lives in the message, filter on `lower(body_v2.message)` with
    `LIKE`. Add `hasToken(lower(body_v2.message), '<rare token>')` only when that
@@ -492,13 +558,15 @@ scan (6M versus 60M rows per shard by default). Apply it in this order:
 
 ### GROUP BY on a body key
 
-Project the typed element and filter on key presence so the NULL group
-disappears and the path index engages:
+Project the typed element. The `has(...)` check engages the path index, and the
+`IS NOT NULL` check drops rows where the key holds another type, which would
+otherwise form a NULL group:
 
 ```sql
 SELECT dynamicElement(body_v2.`level`, 'String') AS level, toFloat64(count()) AS value
 FROM signoz_logs.distributed_logs_v2
 WHERE ... AND has(JSONAllPaths(body_v2), 'level')
+  AND dynamicElement(body_v2.`level`, 'String') IS NOT NULL
 GROUP BY level
 ORDER BY value DESC
 ```
@@ -525,9 +593,10 @@ Use it only for a one-off check.
 
 ### `body_promoted`
 
-The column exists next to `body_v2` and the collector may write promoted paths
-into it, but the SigNoz query path does not read it. Do not query
-`body_promoted`; reach every key through `body_v2`.
+The collector copies selected (promoted) paths into this column, and SigNoz's own
+filters read it together with `body_v2` for those paths. In custom SQL, query
+`body_v2`: it holds every key, while `body_promoted` holds only promoted paths
+and can miss rows written before a path was promoted.
 
 ---
 
@@ -734,7 +803,8 @@ FROM signoz_logs.distributed_logs_v2
 WHERE
     timestamp >= $start_timestamp_nano AND timestamp <= $end_timestamp_nano AND
     ts_bucket_start BETWEEN $start_timestamp - 1800 AND $end_timestamp AND
-    has(JSONAllPaths(body_v2), 'user.name')
+    has(JSONAllPaths(body_v2), 'user.name') AND
+    dynamicElement(body_v2.`user.name`, 'String') IS NOT NULL
 GROUP BY user_name
 ORDER BY value DESC
 LIMIT 10
@@ -784,6 +854,9 @@ SETTINGS log_comment = 'signoz-writing-clickhouse-queries skill | YYYY-MM-DD';
 
 ### Value: logs where any item in a body array matches
 
+Assumes every element of `items` is an object. For arrays that mix in nulls or
+other values, add the forms from "Arrays".
+
 ```sql
 SELECT toFloat64(count()) AS value
 FROM signoz_logs.distributed_logs_v2
@@ -816,6 +889,8 @@ Before finalizing any query, verify:
 - [ ] **Body searches** use `lower(body)` (not raw `body`) and `LIKE` (not `position` / `positionCaseInsensitive`); for OR'd patterns, a shared `hasToken` or `LIKE` is ANDed before the OR block
 - [ ] **JSON body keys** are read with ``dynamicElement(body_v2.`key`, '<type>')`` (never a bare `` body_v2.`key` `` compared to a literal), and message text with `body_v2.message`
 - [ ] **JSON body key filters** that need the key to exist carry `has(JSONAllPaths(body_v2), '<key>')` so the path skip index engages; missing-key checks and negative filters that include missing rows do not
+- [ ] **JSON body GROUP BY** adds `IS NOT NULL` on the typed element, so other value types do not form a NULL group
+- [ ] **Ranges that cross the cut-over** filter `body` and `body_v2` with separate predicates joined by `OR`
 - [ ] **JSON body numeric keys** coalesce `Float64` and `Int64` elements; negative operators that should include rows without the key use `ifNull(<comparison>, true)`
 - [ ] **JSON body text search** uses `lower(body_v2.message)` or `lower(toString(body_v2))`, never either one without `lower`
 - [ ] **`seen_at_ts_bucket_start`** filter is included in the resource CTE
