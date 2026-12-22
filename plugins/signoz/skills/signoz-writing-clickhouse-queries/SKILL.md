@@ -141,18 +141,20 @@ milliseconds):
 - MCP: pass the same object as `query` to `signoz_execute_builder_query`.
 - `requestType`: `time_series` for `(ts, value)` rows, `scalar` for value and
   table panels, `raw` for row listings.
-- Dashboard variables go in a top-level `variables` map; SigNoz runs the SQL
-  as written, so the tenant's ClickHouse grants are the only limit.
+- Dashboard variables go in a top-level `variables` map.
+- SigNoz validates the SQL before running it: one `SELECT` statement, with no
+  reads from `system` or `information_schema`.
 
 ## Workflow
 
 1. Detect the signal: logs or traces.
 2. Read the matching reference file before writing the query.
 3. For logs, decide which body column the tenant uses (legacy `body` or
-   JSON `body_v2`) before writing any body predicate: read `use_json_body`
-   from `GET /api/v2/features` when calling SigNoz over HTTP; on the SigNoz
-   MCP server (from Claude, another coding agent, or an agent inside SigNoz)
-   run the SQL probe from the reference through `signoz_execute_builder_query`.
+   JSON `body_v2`) before writing any body predicate: read the resolved
+   `use_json_body` flag from `signoz_get_org_overview` on the SigNoz MCP
+   server, or from `GET /api/v2/features` when calling SigNoz over HTTP. Run
+   the SQL probe from the reference only when the flag is unknown or the
+   window crosses the move to JSON bodies.
 4. Pick the panel type: timeseries, value, or table.
 5. Build the query using the required patterns from the reference.
 6. Append the `SETTINGS log_comment` attribution clause.

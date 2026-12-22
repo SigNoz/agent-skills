@@ -3,8 +3,8 @@
 ## Contents
 
 - Table Schemas (`distributed_logs_v2`, `distributed_logs_v2_resource`)
-- Which Body Column Holds the Text (legacy `body` vs JSON `body_v2`: feature
-  flags over direct HTTP, SQL probe over MCP, ranges that cross the cut-over)
+- Which Body Column Holds the Text (legacy `body` vs JSON `body_v2`: the
+  `use_json_body` flag, SQL probe, ranges that cross the cut-over)
 - Mandatory Optimization Patterns
   - Resource Filter CTE
   - Timestamp Bucketing
@@ -64,14 +64,19 @@ Skip indexes on the body columns (all `GRANULARITY 1`):
 ```sql
 INDEX body_index_v2_token       lower(body)              TYPE tokenbf_v1(10000, 2, 0)
 INDEX body_index_v2_ngram       lower(body)              TYPE ngrambf_v1(4, 15000, 3, 0)
+INDEX body_v2_message_token_idx lower(body_v2.message)   TYPE tokenbf_v1(10000, 2, 0)
+INDEX body_v2_message_ngram_idx lower(body_v2.message)   TYPE ngrambf_v1(4, 15000, 3, 0)
 INDEX body_v2_string_token_idx  lower(toString(body_v2)) TYPE tokenbf_v1(10000, 2, 0)
 INDEX body_v2_string_ngram_idx  lower(toString(body_v2)) TYPE ngrambf_v1(4, 15000, 3, 0)
 INDEX body_v2_paths_token_idx   JSONAllPaths(body_v2)    TYPE tokenbf_v1(10000, 2, 0)
 INDEX body_v2_paths_ngram_idx   JSONAllPaths(body_v2)    TYPE ngrambf_v1(4, 15000, 3, 0)
 ```
 
-`body_v2.message` has no skip index of its own. Legacy tenants that predate the
-JSON body migration have no `body_v2` column at all.
+The two `body_v2.message` indexes come from a later migration, so a tenant on an
+older schema can lack them, and data written before the migration may not be
+indexed. The same predicates still return correct rows there; they scan more.
+Legacy tenants that predate the JSON body migration have no `body_v2` column at
+all.
 
 ### distributed_logs_v2_resource (Resource Lookup Table)
 
@@ -97,76 +102,66 @@ rows or fails.
 |---|---|---|---|
 | Legacy (predates the JSON body migration) | populated | column absent | `body` |
 | Dual ingestion | populated | populated | `body`; `body_v2` is available |
-| JSON body (SigNoz Cloud accounts created from May 2026 on `in2`, `eu2`, `us2`) | written empty | populated | `body_v2` |
+| JSON body (`use_json_body` is on) | written empty | populated | `body_v2` |
 
-Two detection paths exist, chosen by what the agent can reach:
+If the user names the tenant mode or pastes a schema, use that. Otherwise read
+the `use_json_body` flag, and run the SQL probe only when the flag is unknown or
+the window crosses the cut-over.
 
-- Feature flags (Path 1) when the agent calls the SigNoz HTTP API directly
-  with an API key or a session, for example to build dashboard JSON or to
-  send `query_range` requests itself.
-- The SQL probe (Path 2) for any agent on the SigNoz MCP server: Claude Code,
-  another coding agent, or an agent running inside SigNoz. The MCP server has
-  no feature-flag tool, so the probe runs through `signoz_execute_builder_query`.
-  An in-product agent whose host already supplies the resolved flags should
-  use those and skip the probe.
+### Read the `use_json_body` flag
 
-If the user names the tenant mode or pastes a schema, use that instead.
-
-### Path 1: feature flags (direct HTTP access)
-
-`GET /api/v2/features` returns every feature flag with its value resolved for
-the caller's org. Authenticate with the `SIGNOZ-API-KEY` header or a logged-in
-session. Two flags decide the body column:
+- MCP: call `signoz_get_org_overview` first. In `data.featureFlags.flags[]`,
+  find the entry whose `name` is `use_json_body` and read its `resolvedValue`.
+- Direct HTTP: `GET /api/v2/features` returns the same flags, resolved for the
+  caller's org. Authenticate with the `SIGNOZ-API-KEY` header or a logged-in
+  session.
 
 ```sh
 curl -s -H "SIGNOZ-API-KEY: $SIGNOZ_API_KEY" "$SIGNOZ_URL/api/v2/features" \
-  | jq '.data[] | select(.name == "use_json_body" or .name == "json_body_dual_ingestion")
-        | {name, resolvedValue}'
+  | jq '.data[] | select(.name == "use_json_body") | {name, resolvedValue}'
 ```
 
-| `use_json_body` | `json_body_dual_ingestion` | Mode |
-|---|---|---|
-| `true` | any | JSON body |
-| `false` | `true` | Dual ingestion |
-| `false` | `false` | Legacy |
+| `use_json_body` | Query the body through |
+|---|---|
+| `true` | `body_v2`; message text is `body_v2.message` |
+| `false` | `body` (legacy or dual ingestion) |
+| Flag missing, or `featureFlags.available` is `false` | Unknown; run the SQL probe |
 
-`use_json_body` is the switch the SigNoz query builder consults. With it on,
-`body.*` filters resolve to `body_v2` and a bare `body` search targets
-`body_v2.message`, so a custom SQL panel that follows the flag stays consistent
-with the Logs Explorer on the same tenant.
+A missing flag is not the same as `false`. `use_json_body` is the switch the
+SigNoz query builder consults. With it on, `body.*` filters resolve to `body_v2`
+and a bare `body` search targets `body_v2.message`, so a custom SQL panel that
+follows the flag stays consistent with the Logs Explorer on the same tenant.
 
-### Path 2: SQL probe (any agent on the MCP server, or no API access)
+### SQL probe (unknown mode, or a window that crosses the cut-over)
 
 Run this through `signoz_execute_builder_query` or `POST /api/v5/query_range`
-as a `clickhouse_sql` envelope with `requestType: "scalar"` and a `start`/`end`
-window covering the last 15 minutes (see "Running the SQL" in SKILL.md). The
-backend fills the `$` variables from `start` and `end`.
+as a `clickhouse_sql` envelope with `requestType: "scalar"` (see "Running the
+SQL" in SKILL.md). For an unknown mode, set `start` and `end` to the last 15
+minutes. The backend fills the `$` variables from `start` and `end`.
 
 ```sql
-SELECT countIf(body != '') AS legacy_body_rows,
+SELECT count() AS total_rows,
+       countIf(body != '') AS legacy_body_rows,
        countIf(body_v2.message != '') AS json_message_rows
 FROM signoz_logs.distributed_logs_v2
 WHERE timestamp >= $start_timestamp_nano AND timestamp <= $end_timestamp_nano
   AND ts_bucket_start BETWEEN $start_timestamp - 1800 AND $end_timestamp
 ```
 
-| Result | Mode |
+| Result | Meaning |
 |---|---|
 | Error `Code: 47` (unknown identifier `body_v2`) | Legacy; the column does not exist |
-| `legacy_body_rows > 0` and `json_message_rows > 0` | Dual ingestion |
+| `total_rows = 0` | No logs in the window; widen it or ask the user |
+| `legacy_body_rows > 0` and `json_message_rows = 0` | Text is in `body` |
+| `legacy_body_rows > 0` and `json_message_rows > 0` | Dual ingestion, or the window crosses the cut-over |
 | `legacy_body_rows = 0` and `json_message_rows > 0` | JSON body |
-| Both `0` | No logs in the window; widen it or ask the user |
-
-`SELECT name, type FROM system.columns WHERE database = 'signoz_logs' AND
-table = 'distributed_logs_v2' AND name LIKE 'body%'` answers the column
-question directly, but the ClickHouse user behind a managed tenant may lack
-access to `system.columns`. The count probe works on every tenant.
+| `total_rows > 0` and both message counts `0` | Logs exist but carry no message text; the mode is still unknown. Select `toString(body_v2)` for a few rows to see whether the body has other keys |
 
 ### Panels whose range crosses the cut-over
 
 A flag flip does not rewrite history. On a tenant that moved to JSON bodies,
 rows ingested before the move keep their text in `body` and later rows in
-`body_v2`. Run the count probe over the panel's own range when the range
+`body_v2`. Run the SQL probe over the panel's own range when the range
 starts before the move, and read text across both columns with
 `if(body != '', body, toString(body_v2))`. That expression engages no skip
 index, so reserve it for the crossing range and use the single-column
@@ -457,29 +452,26 @@ arrayExists(
 
 ### Whole-document text search
 
-Two skip indexes cover `lower(toString(body_v2))`, so the legacy predicate table
-applies once `body` is replaced with `toString(body_v2)`:
+`lower(body_v2.message)` and `lower(toString(body_v2))` each have a token index
+and an ngram index, so the legacy predicate table applies to both:
 
 | Predicate | tokenbf | ngrambf |
 |---|:-:|:-:|
+| `hasToken(lower(body_v2.message), 'tok')` | yes | no |
+| `lower(body_v2.message) LIKE '%substr%'` | no | yes |
 | `hasToken(lower(toString(body_v2)), 'tok')` | yes | no |
 | `lower(toString(body_v2)) LIKE '%substr%'` | no | yes |
-| `toString(body_v2) LIKE '%x%'` (no `lower`) | no | no |
-| `lower(body_v2.message) LIKE '%x%'` | no | no |
-| `hasToken(lower(body_v2.message), 'tok')` | no | no |
+| `body_v2.message LIKE '%x%'` or `toString(body_v2) LIKE '%x%'` (no `lower`) | no | no |
 
 `toString(body_v2)` rebuilds the document for every row in a kept granule.
 SigNoz budgets such a search at one tenth of the rows it allows for a `body`
 scan (6M versus 60M rows per shard by default). Apply it in this order:
 
-1. When the text lives in the message, filter on `lower(body_v2.message)`.
-   It has no skip index but reads one cheap column, and ClickHouse evaluates
-   it in PREWHERE.
-2. Add `hasToken(lower(toString(body_v2)), '<rare token>')` beside it only when
-   a distinctive token exists; the token index prunes granules and the message
-   predicate validates rows.
-3. Use `lower(toString(body_v2)) LIKE '%...%'` alone only when the text may sit
-   under any key. Keep the window short.
+1. When the text lives in the message, filter on `lower(body_v2.message)` with
+   `LIKE`, and add `hasToken(lower(body_v2.message), '<rare token>')` when the
+   text contains a distinctive whole token.
+2. Use `lower(toString(body_v2))` only when the text may sit under any key.
+   Keep the window short.
 
 `hasToken` rejects needles with separators (`-`, `.`, `@`, `/`, space) with
 `Code: 36`. Split the needle into alphanumeric tokens or use `LIKE`.
@@ -509,7 +501,7 @@ section, not on the raw `Dynamic` value.
 | `JSONExtractFloat(body, 'latency')` | the `coalesce` form from the numeric section |
 | `JSON_EXISTS(body, '$.user.id')` | `has(JSONAllPaths(body_v2), 'user.id')` |
 | `lower(body) LIKE '%x%'` | `lower(body_v2.message) LIKE '%x%'` or `lower(toString(body_v2)) LIKE '%x%'` |
-| `hasToken(lower(body), 'x')` | `hasToken(lower(toString(body_v2)), 'x')` |
+| `hasToken(lower(body), 'x')` | `hasToken(lower(body_v2.message), 'x')` or `hasToken(lower(toString(body_v2)), 'x')` |
 | `body` in SELECT | `toString(body_v2) AS body` |
 | `OCTET_LENGTH(body)` | `OCTET_LENGTH(toString(body_v2))` |
 
@@ -755,8 +747,8 @@ SETTINGS log_comment = 'signoz-writing-clickhouse-queries skill | YYYY-MM-DD';
 
 ### Value: count of messages containing a phrase, for one service
 
-The token predicate prunes granules through `body_v2_string_token_idx`; the
-message predicate validates rows cheaply.
+The token predicate prunes granules through `body_v2_message_token_idx`; the
+`LIKE` predicate checks the full phrase.
 
 ```sql
 WITH __resource_filter AS (
@@ -771,7 +763,7 @@ WHERE
     resource_fingerprint GLOBAL IN __resource_filter AND
     timestamp >= $start_timestamp_nano AND timestamp <= $end_timestamp_nano AND
     ts_bucket_start BETWEEN $start_timestamp - 1800 AND $end_timestamp AND
-    hasToken(lower(toString(body_v2)), 'settlement') AND
+    hasToken(lower(body_v2.message), 'settlement') AND
     lower(body_v2.message) LIKE '%settlement-requested%'
 SETTINGS log_comment = 'signoz-writing-clickhouse-queries skill | YYYY-MM-DD';
 ```
@@ -806,12 +798,12 @@ Before finalizing any query, verify:
 - [ ] **`GLOBAL IN`** is used (not plain `IN`) for the resource fingerprint subquery
 - [ ] Every non-aggregated projection, including computed expressions, appears in `GROUP BY`
 - [ ] **Indexed columns** used over map access where the attribute is a selected field
-- [ ] **Body column** matches the tenant mode found through the feature flags (direct HTTP) or the SQL probe (MCP): `body` on legacy and dual-ingestion tenants, `body_v2` on JSON body tenants (where `body` is empty)
+- [ ] **Body column** matches the tenant mode found through the `use_json_body` flag, or the SQL probe when the flag is unknown: `body` on legacy and dual-ingestion tenants, `body_v2` on JSON body tenants (where `body` is empty)
 - [ ] **Body searches** use `lower(body)` (not raw `body`) and `LIKE` (not `position` / `positionCaseInsensitive`); for OR'd patterns, a shared `hasToken` or `LIKE` is ANDed before the OR block
 - [ ] **JSON body keys** are read with ``dynamicElement(body_v2.`key`, '<type>')`` (never a bare `` body_v2.`key` `` compared to a literal), and message text with `body_v2.message`
 - [ ] **JSON body key filters** carry `has(JSONAllPaths(body_v2), '<key>')` so the path skip index engages
 - [ ] **JSON body numeric keys** coalesce `Float64` and `Int64` elements; negative operators wrap the element in `assumeNotNull`
-- [ ] **JSON body text search** uses `lower(body_v2.message)` or `lower(toString(body_v2))`, never `toString(body_v2)` without `lower`
+- [ ] **JSON body text search** uses `lower(body_v2.message)` or `lower(toString(body_v2))`, never either one without `lower`
 - [ ] **`seen_at_ts_bucket_start`** filter is included in the resource CTE
 - [ ] For timeseries: results are ordered by `ts ASC`
 - [ ] **Table Name**: use `signoz_logs.distributed_logs_v2`, never `signoz_logs.logs`, bare `logs`, or `distributed_logs`
