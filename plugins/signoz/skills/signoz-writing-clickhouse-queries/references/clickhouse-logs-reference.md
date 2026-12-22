@@ -160,9 +160,10 @@ WHERE timestamp >= $start_timestamp_nano AND timestamp <= $end_timestamp_nano
 | `legacy_body_rows = 0` and `json_message_rows > 0` | JSON body |
 | `total_rows > 0` and both message counts `0` | Logs exist but carry no message text; the mode is still unknown. Select `toString(body_v2)` for a few rows to see whether the body has other keys |
 
-These counts only locate message text. Before filtering or grouping on a key
-inside the body, check that key over the panel's own time range, with the
-panel's resource filter added:
+These counts only locate message text. If the probe failed with `Code: 47`, stop
+here and read keys from `body`: the query below needs the `body_v2` column.
+Otherwise, before filtering or grouping on a key inside the body, check that key
+over the panel's own time range, with the panel's resource filter added:
 
 ```sql
 SELECT countIf(JSONHas(body, 'level') AND NOT has(JSONAllPaths(body_v2), 'level')) AS legacy_only,
