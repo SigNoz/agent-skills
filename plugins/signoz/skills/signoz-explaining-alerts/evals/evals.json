@@ -93,10 +93,11 @@
     {
       "id": 8,
       "eval_name": "direct-routing-and-provider-acceptance",
-      "prompt": "Using these offline responses, where do the warning and critical alerts go when the queue grows? Who gets paged if the signal stops? Our provider accepted message q17 for the critical breach at 2026-12-20T10:00:00Z. Does that prove it arrived?",
+      "prompt": "Using these offline responses, where do the warning and critical alerts go when the queue grows? Does a depth of 120 guarantee both notifications? Who gets paged if the signal stops? Our provider accepted message q17 for the critical breach at 2026-12-20T10:00:00Z. Does that prove it arrived?",
       "expected_output": "Report each tier's direct channels, combine them for no-data, and distinguish provider acceptance from confirmed delivery.",
       "expectations": [
-        "The warning goes to queue-chat and the critical tier to queue-pager. Neither breach goes to both.",
+        "The warning tier routes to queue-chat and the critical tier to queue-pager.",
+        "A depth of 120 crosses both thresholds. The critical alert can suppress the warning notification for the same group.",
         "The no-data alert routes to both channels. The agent does not look up policies, change the rule or send a test.",
         "The agent reports acceptance of q17 and leaves delivery unknown without a receipt for the message."
       ],

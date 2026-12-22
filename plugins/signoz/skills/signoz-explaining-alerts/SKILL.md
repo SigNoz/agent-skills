@@ -234,6 +234,8 @@ If the routing mode is unclear, say what information is missing.
 
 - **Direct routing** (`false`). Use each tier's `channels`, including for
   anomaly rules. Flag an empty tier as unrouted. Skip policy lookup.
+  One sample can cross two thresholds. For the same group, a critical
+  alert can inhibit the warning notification even if both tiers fire.
 - **Policy routing** (`true`). Call `signoz_list_notification_policies`.
   Every matching policy adds its channels, including a catch-all `true`.
   Ignore tier channels even when no policy matches. There is no implicit
