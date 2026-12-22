@@ -258,6 +258,9 @@ absolute Unix-ms window, usually the last 30-60 minutes, never the panel's
 display range by reflex; apply that section's empty-result and timeout rules
 before widening or retrying. Use representative variable values in the
 dry-run copy and keep `$var` in saved state.
+For ClickHouse SQL, keep the same unquoted placeholders in both requests
+and bind the dry-run values in `query.variables`. Substituting literals by
+hand can hide a broken template.
 
 **Result bounds.** For each added or changed query, follow the result-bounds
 rule in `signoz://dashboard/widgets-examples`, which the

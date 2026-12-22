@@ -305,8 +305,10 @@ with absolute Unix-ms `start` and `end` over the last 30–60 minutes. Use
 an available recent timestamp or run `date +%s` once alongside discovery.
 Multiply the returned seconds by 1000 and subtract the window in
 milliseconds when filling the arguments. Use the request type the result
-needs, such as `time_series` or `scalar` with `reduceTo`. Replace each
-`$variable` with one discovered value in the dry-run copy only.
+needs, such as `time_series` or `scalar` with `reduceTo`. For ClickHouse SQL,
+keep the unquoted placeholders and bind discovered values in `query.variables`.
+For builder queries, replace each `$variable` with one discovered value in
+the dry-run copy only.
 
 Use a positive `limit` and an `order` accepted by the signal and request
 type on standalone builder outputs and formulas. For aggregate builder

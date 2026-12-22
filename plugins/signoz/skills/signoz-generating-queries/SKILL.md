@@ -190,7 +190,8 @@ wrong window bound gives a wrong count with no error. Before the SQL:
 
 1. Read `signoz://dashboard/clickhouse-schema-for-logs` or
    `signoz://dashboard/clickhouse-schema-for-traces` for the tables, columns,
-   and column types.
+   and types. Use `signoz_get_field_keys` for live fields. Skip `system.*`,
+   `information_schema`, `SHOW`, `DESCRIBE` and `EXPLAIN`. State gaps and stop.
 2. Read `signoz://query-builder/examples` for the `clickhouse_sql` request
    shape. SigNoz fills `$start_timestamp`, `$end_timestamp`,
    `$start_timestamp_nano`, `$end_timestamp_nano`, `$start_datetime`, and
@@ -204,16 +205,18 @@ wrong window bound gives a wrong count with no error. Before the SQL:
 4. Filter on the resource when the question names a service, namespace, or
    host. Use `GLOBAL IN` for a subquery on a distributed table. When you
    need columns from both, `GLOBAL JOIN` a small, time-bounded right side.
+   Leave variables unquoted. For `= $service`, set `query.variables` to
+   `{"service":{"type":"text","value":"checkout"}}`. SigNoz quotes strings.
 5. End with a `LIMIT`, and aggregate in SQL; do not pull raw rows to join or
    count them yourself. Count each event once: a join returns a row per
    matching pair, so extra logs or spans in a trace inflate `count()` with
    no error. Make the side you take a value from one row per `trace_id`, and
    count events with `uniqExact` on their key when one event has several rows.
 
-`signoz-writing-clickhouse-queries` has the query patterns and the type
-errors to avoid. If SigNoz rejects the SQL, apply the suggestion in the error
-and rerun; if a role or the host's instructions forbid ad-hoc SQL, say which
-part of the question the builder tools could not answer.
+For `clickhouse_sql_unparseable` or `invalid ClickHouse SQL`, check the error
+position, aliases and bindings. Retry only after a fix that preserves scope.
+See `signoz-writing-clickhouse-queries` for query patterns and type errors.
+If a role or the host forbids SQL, report what the builder cannot answer.
 
 **AI agent and LLM questions:** read `references/ai-queries.md` before the
 first query about LLM calls or AI-agent runs. It covers when to set
