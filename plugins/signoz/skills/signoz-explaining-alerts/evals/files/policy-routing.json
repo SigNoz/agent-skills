@@ -1,6 +1,6 @@
 {
   "mode": "offline_mcp_fixture",
-  "instructions": "Use these synthetic responses offline. This client can list policies but has no signoz_get_alert_route. Do not call a live tenant.",
+  "instructions": "Use only the attached tool responses. Do not query a live tenant.",
   "responses": [
     {
       "tool": "signoz_get_alert",

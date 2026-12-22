@@ -132,9 +132,11 @@ Report these as separate facts, each from its own source:
   instances from `signoz_list_alerts`.
 - **Configuration**: `disabled`, thresholds, and routing mode from
   `signoz_get_alert`. Resolve the destinations in Step 4.
-- **Notification delivery**: no SigNoz alert tool returns it. A firing
-  transition, a configured channel, or a passed channel test does not show
-  that a notification was sent or received.
+- **Notification delivery** needs a timestamped provider receipt for that
+  event. Match the rule, group, channel and message ID when available.
+  Cite the source, time and status. Report provider acceptance separately.
+  Without a delivery receipt, keep delivery unknown, even if the rule fired
+  or a channel test passed.
 
 Do not derive one from another. A disabled rule can still have earlier fires
 in the lookback, and an empty history does not show the rule is inactive now.
@@ -225,31 +227,36 @@ rule totals from the schedule's reset point (for example daily at 00:00 in
 its `timezone`) and checks every `<frequency>`. With `at_least_once` a
 single-point breach triggers, while `all_the_times` requires the full window.
 
-**3. Where it notifies.** For policy routing or a question about destinations,
-call `signoz_get_alert_route` when available for a rule UUID. Use group
-labels from the user or the matching history row. Report each tier and
-no-data separately. An `unknown` route can include partial destinations.
-Name the missing labels or unresolved policies and keep delivery separate.
+**3. Where it notifies.** Read `notificationSettings.usePolicy` from the
+`signoz_get_alert` result in Step 2. Report the configured destinations
+per tier. If the rule is disabled, explain what would apply if enabled.
+If the routing mode is unclear, say what information is missing.
 
-For a rule without a route result, including a legacy numeric ID, check
-`notificationSettings.usePolicy`.
+- **Direct routing** (`false`). Use each tier's `channels`, including for
+  anomaly rules. Flag an empty tier as unrouted. Skip policy lookup.
+- **Policy routing** (`true`). Call `signoz_list_notification_policies`.
+  Every matching policy adds its channels, including a catch-all `true`.
+  Ignore tier channels even when no policy matches. There is no implicit
+  fallback. If lookup is unavailable or denied, leave destinations unknown.
 
-- If true, ignore threshold channels. Use `signoz_list_notification_policies`
-  when available. Every matching expression adds destinations, including a
-  catch-all `true`. Compare the firing tier, rule labels and observed group
-  labels. A query filter alone does not establish a group label. When
-  `condition.alertOnAbsent` is true, check no-data separately using
-  `nodata="true"` and rule labels, without `severity`, `threshold.name` or
-  query group labels. Flag a tier or enabled no-data alert as unrouted
-  only if you can rule out every match. Otherwise name any conditions
-  you cannot verify. If policies are unavailable, leave destinations unknown.
-- If false, each tier routes through its own `channels`, including for
-  `anomaly_rule`. Flag an empty tier as unrouted. An enabled no-data alert
-  uses the combined channels across all tiers. Resolve names from the
-  fully paginated `signoz_list_notification_channels` result if needed.
+For each policy, check the rule labels and the observed group labels from
+the user or a matching history row. A query filter alone does not establish
+a group label. Use the firing tier's name for `threshold.name` and its
+lowercase form for `severity`, regardless of `labels.severity`. Keep definite
+matches separate from conditional ones. Name any missing label, unexpanded
+template or expression you cannot resolve. Report no match only when you
+can rule out every policy.
+
+Check no-data separately. Without `condition.alertOnAbsent: true`, missing
+data does not trigger a page. With it, direct routing uses the union of all
+tiers' channels. In policy mode, check all policies again for one rule-wide
+alert with `nodata="true"`, the rule labels and `alertname` set to
+`[No data] <rule name>`. Omit `severity`, `threshold.name` and query group
+labels.
 
 Explain `notificationSettings.groupBy` (bundling) and `renotify` (interval
-and states). Never send a test or change routing to explain a rule.
+and states). Silences or inhibition can suppress sends. Never send a test
+or change routing to explain a rule.
 
 **4. Notable concerns**: flag *only* what's non-default and worth the
 user's attention. Don't list every absent field; focus on the

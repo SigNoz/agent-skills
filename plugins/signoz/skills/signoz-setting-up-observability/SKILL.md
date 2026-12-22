@@ -251,9 +251,11 @@ Lock in before creating alerts:
 
 1. **Notification routing.** Agree on destinations per severity tier.
    For direct routing, reuse channels from `signoz_list_notification_channels`.
-   For requested policy routing, use `signoz_list_notification_policies` when
-   available. Show all matches, including catch-alls. Flag unknown group
-   labels. A shared policy can affect other services. Get separate approval
+   For an existing alert, check `notificationSettings.usePolicy` with
+   `signoz_get_alert`. For policy routing, check all matches with
+   `signoz_list_notification_policies`, including catch-alls. Preview each tier
+   and any no-data route separately. Flag unknown group labels or unavailable
+   policies. A shared policy can affect other services. Get separate approval
    for the exact policy, expression and ordered destinations before a write.
 2. **Burn-rate windows.** Common starting points for a 99.9% SLO over a
    30-day budget:
