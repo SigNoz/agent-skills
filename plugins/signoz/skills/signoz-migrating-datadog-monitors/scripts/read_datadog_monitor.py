@@ -61,7 +61,7 @@ def window_go(w):
 
 
 def split_comparison(q):
-    m = re.search(r"\s*(>=|<=|==|!=|>|<)\s*(-?[\d.]+(?:e-?\d+)?)\s*$", q)
+    m = re.search(r"\s*(>=|<=|==|!=|>|<)\s*(-?[\d.]+(?:[eE][+-]?\d+)?)\s*$", q)
     if not m:
         return q, None, None
     return q[:m.start()], m.group(1), float(m.group(2))
@@ -152,6 +152,7 @@ def parse_query(t, q):
     out.update(aggregator=aggr if not pct else f"percentile({pct})", window=window,
                evalWindow=window_go(window), query=inner)
     out["cumulative"] = window.startswith("current_")
+    out["group_by"] = sorted(set(k.strip() for g in re.findall(r"\}\s*by\s*\{([^}]*)\}", inner) for k in g.split(",")))
     out["matchType"] = match_type(aggr, op) if op and not pct else None
     if op in ("==", "!=") and aggr in ("max", "min"):
         out["note"] = NO_MATCH_TYPE.format(aggr=aggr, op=op)
@@ -167,7 +168,6 @@ def parse_query(t, q):
             return out
     out["class"] = "trace_metric" if re.search(r"(^|:)trace\.", inner) else "metric"
     out["formula"] = bool(re.search(r"\}\s*[-+*/]|\)\s*[-+*/]", inner))
-    out["group_by"] = sorted(set(k.strip() for g in re.findall(r"\}\s*by\s*\{([^}]*)\}", inner) for k in g.split(",")))
     out["as_count"] = ".as_count()" in inner
     if out["formula"] and aggr == "sum":
         out["matchType"] = None
@@ -216,7 +216,8 @@ def seconds(w):
 
 def read_message(msg):
     msg = msg or ""
-    handles = sorted(set(re.findall(r"(?<![\w{])@([\w.+-]+(?:@[\w.-]+)?)", msg)))
+    # A handle can end a sentence, so a trailing full stop is not part of it.
+    handles = sorted(set(h.rstrip(".") for h in re.findall(r"(?<![\w{])@([\w.+-]+(?:@[\w.-]+)?)", msg)))
     blocks = sorted(set(re.findall(r"\{\{[#^](\w+)", msg)))
     variables = sorted(set(v.strip() for v in re.findall(r"\{\{\s*([\w.@-]+)\s*\}\}", msg)))
     return {"handles": handles, "conditional_blocks": blocks, "variables": variables}
