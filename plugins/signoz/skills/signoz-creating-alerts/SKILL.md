@@ -282,8 +282,11 @@ The conventions that don't live in the schema:
   spans. For a request count, rate, error rate, or latency, add
   `AND (isEntryPoint = true OR isRoot = true)` to every trace query in the
   rule; without it the query covers every span the service records and a
-  request with nested spans counts more than once. When the user wants every
-  span, leave the filter out and call the result span-level in the preview.
+  request with nested spans counts more than once. Because `isRoot = true`
+  matches trace roots of any `kind_string` (including `Internal` and
+  `Consumer`), also add `kind_string = 'Server'` when scoping to incoming
+  server or HTTP requests. When the user wants every span, leave the filter
+  out and call the result span-level in the preview.
   The span metrics `signoz_calls_total` and `signoz_latency` count every
   span too; say so when a rule uses them for a request rate.
 - **Error-rate formula:** set `disabled: true` on the component queries A

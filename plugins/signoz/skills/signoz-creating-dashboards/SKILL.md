@@ -366,9 +366,11 @@ otherwise.
 - **Request panels** A panel that reports requests (request rate, request
   count, request latency, or error rate), for one service or grouped by
   service, counts entry spans. Add `isEntryPoint = true OR isRoot = true` to
-  the filter, in parentheses when you AND it with other conditions. Without
-  it the query counts every span, and so do the span metrics
-  `signoz_calls_total` and `signoz_latency`.
+  the filter, in parentheses when you AND it with other conditions; also add
+  `kind_string = 'Server'` when scoping to incoming server or HTTP requests,
+  because `isRoot = true` matches roots of any `kind_string` (including
+  `Internal` and `Consumer`). Without it the query counts every span, and so
+  do the span metrics `signoz_calls_total` and `signoz_latency`.
 
 **Defaults the skill applies (and surfaces in the preview):**
 
