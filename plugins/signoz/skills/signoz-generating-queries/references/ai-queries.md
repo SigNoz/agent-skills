@@ -67,3 +67,19 @@ USD estimate.
    Attribute Mapping tab of AI Observability; mappings apply only to spans
    ingested afterwards. Spans already stored stay queryable with the default
    `queryType` on their own keys.
+
+## Example
+
+**User:** "Which agent runs cost the most in the last day?"
+
+**Agent:**
+1. Reads `signoz://ai/query-builder-guide`.
+2. Calls `signoz_search_traces(queryType: "builder_ai_query",
+   requestType: "trace", orderBy: "trace.estimated_total_cost desc",
+   limit: 10, timeRange: "24h")`.
+3. Presents the runs with `estimated_total_cost`, `total_tokens`,
+   `llm_call_count`, and `root_span_name`, and says cost is a USD estimate.
+   If some runs show a null cost, says their models are unpriced rather than
+   free.
+4. Offers: "Want me to open the most expensive run with
+   `signoz_get_trace_details`?"

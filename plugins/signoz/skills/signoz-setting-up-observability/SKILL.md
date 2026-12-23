@@ -106,8 +106,11 @@ value is a single up-front sweep so you *sequence around* what exists
 instead of hitting collisions mid-build:
 
 - **Is the service reporting, and under what exact name?**
-  (`signoz_list_services`.) This name is the resource filter every
-  later phase reuses; pin it before anything else.
+  Call `signoz_list_services` for traced services (entry/root spans). If the
+  service is absent, check metrics-only and log-only traffic over the same
+  window (`signoz_list_metrics` then `signoz_query_metrics` grouped by its
+  discovered service label, or `signoz_aggregate_logs` grouped by
+  `service.name`). Pin this exact resource name before anything else.
 - **Does a dashboard / alert / saved view already exist for it?** If so,
   plan to **extend** it (route to `signoz-modifying-dashboards`,
   `signoz-managing-views`, or `signoz_update_alert`) rather than
@@ -344,12 +347,14 @@ Pass the columns each view should show as intent. The orchestration value is
 surfaces to reach for mid-incident:
 
 - ERROR/FATAL logs for the service.
-- API request list: the Traces *list* view over the service's entry spans
-  (`isEntryPoint = true OR isRoot = true`), one row per request, surfacing
+- API request list: the Traces *list* view over the service's incoming server
+  entry spans (`(isEntryPoint = true OR isRoot = true) AND kind_string = 'Server'`),
+  one row per incoming request, surfacing
   service / operation (or `http.route`) / `http.response.status_code` /
-  duration / `trace_id`. A view over `kind_string = 'Server'` spans lists a
-  request twice when one server span nests inside another. The fastest "what
-  are my endpoints doing right now" surface, sortable by latency or
+  duration / `trace_id`. A view over `kind_string = 'Server'` spans alone lists a
+  request twice when one server span nests inside another, and omitting
+  `kind_string = 'Server'` includes `Internal` or `Consumer` roots as endpoints.
+  The fastest "what are my endpoints doing right now" surface, sortable by latency or
   status, one click to the full trace, and the broad view that the
   failing/slow-span views below are just filtered subsets of.
 - Failing spans for the canonical operation (`has_error = true`).

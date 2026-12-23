@@ -46,7 +46,7 @@ Map the user's intent to the right signal:
 
 | User intent | Signal | Why |
 |---|---|---|
-| A service's request rate, error rate, or latency | **traces** (`signoz_list_services`) and **metrics** (`signoz_list_metrics`) | `signoz_list_services` counts traced services' requests at their entry spans. For breakdowns it does not return (by operation, over time), aggregate traces with the entry-span filter in Step 3 (add `kind_string = 'Server'` for incoming server or HTTP requests). Because `signoz_list_services` sees traces only, also check request and duration metrics with `signoz_list_metrics` before ranking all services by request rate or reporting that a workspace has no active services or request traffic. The span metrics `signoz_calls_total` and `signoz_latency` count every span, so they do not measure requests. |
+| A service's request rate, error rate, or latency | **traces** (`signoz_list_services` / `signoz_aggregate_traces`) and **metrics** (`signoz_list_metrics` + `signoz_query_metrics`) | `signoz_list_services` counts traced services' entry spans (all span kinds). For incoming server or HTTP counts, rates, error shares, or latency, or breakdowns over time or by operation, use `signoz_aggregate_traces` with the Step 3 entry-span filter (plus `kind_string = 'Server'` for incoming server/HTTP requests). For workspace-wide rankings or empty trace results, also check metrics and logs over the same window (Step 2). The span metrics `signoz_calls_total` and `signoz_latency` count every span, so they do not measure requests. |
 | Other rate, count, or throughput questions | **metrics** (preferred) or **traces** | Metrics are pre-aggregated and fastest. Use traces if the user needs per-span detail or no matching metric exists. |
 | p50/p75/p90/p95/p99 of a metric or of span duration | **metrics** (histogram) or **traces** (aggregate on `duration_nano`) | Use a histogram metric that discovery returns; fall back to trace aggregation. For a service's request latency, use the first row. |
 | Find specific log entries, error messages, stack traces | **logs** | Text search, pattern matching, severity filtering. |
@@ -99,14 +99,16 @@ Run discovery calls in parallel where possible:
   For a cost question, query the volume metric (bytes for logs/traces, count
   for metric datapoints) and multiply by the per-unit price from Settings →
   Billing; ask the user for the price if you don't have it.
-- **For traces**: Call `signoz_list_services` to discover traced services,
-  following `pagination.nextOffset` while `pagination.hasMore` is true. If a
-  service is absent or the list is empty, check `signoz_list_metrics` (for
-  example `searchText: "request"` or `"http"`) and log `service.name` values
-  before concluding the service or workspace has no traffic.
-  Optionally call `signoz_get_service_top_operations` for the service to find
-  operation names. Before any attribute filter or grouping, call
-  `signoz_get_field_keys(signal: "traces")`.
+- **For traces**: Call `signoz_list_services`, following `pagination.nextOffset`
+  while `pagination.hasMore` is true. Because it covers trace entry/root spans
+  only, when a service is absent, the list is empty, or you rank all services,
+  check candidate request metrics over the same window (`signoz_list_metrics`,
+  discover the service label via `signoz_get_field_keys`, then group with
+  `signoz_query_metrics`) and log traffic (`signoz_aggregate_logs` grouped by
+  `service.name`). State which signal each figure covers and avoid
+  double-counting services present in both traces and metrics. Call
+  `signoz_get_service_top_operations` for operations and
+  `signoz_get_field_keys(signal: "traces")` before attribute filters or grouping.
 - **For logs**: Before any attribute filter or grouping, call
   `signoz_get_field_keys(signal: "logs")`; use `signoz_get_field_values` only
   after discovery to validate values. Filter on a body field (`body.<path>`)
@@ -163,18 +165,16 @@ A call that uses only shortcut parameters and `searchText` does not need it.
 **Two rules change the number without raising an error.** They apply even
 when you skip the guides:
 
-- A service's requests are its entry spans. For a traced service's request
-  count, rate, error rate, or latency, call `signoz_list_services`, or filter
-  the trace aggregation on `isEntryPoint = true OR isRoot = true`. Keep the
-  `service` argument and set `filter` to that expression; with other
-  conditions, AND them with it in parentheses. Without it, `count()`,
-  `rate()`, and duration percentiles cover every span the service records,
-  and a request with a server span nested inside another counts twice.
-  Because `isRoot = true` matches trace roots of any `kind_string` (including
-  `Internal`, `Consumer`, and `Client`), add `AND kind_string = 'Server'`
-  when counting incoming server or HTTP endpoint requests. `isEntryPoint` and
-  `isRoot` are filter-only (`= true` only); keep them out of `groupBy` and
-  `selectFields`.
+- A service's requests are its entry spans. For a traced service's overall
+  request count, rate, error rate, or latency, call `signoz_list_services`, or
+  filter `signoz_aggregate_traces` on `isEntryPoint = true OR isRoot = true`
+  (in parentheses when ANDed with other conditions; without it, every span
+  counts and nested server spans double-count). Because `isRoot = true`
+  matches roots of any `kind_string` (`Internal`, `Consumer`, `Client`), route
+  incoming server or HTTP request counts, rates, error shares, and latency to
+  `signoz_aggregate_traces` with `(isEntryPoint = true OR isRoot = true) AND
+  kind_string = 'Server'`. Keep `isEntryPoint` and `isRoot` out of `groupBy`
+  and `selectFields` (`= true` filters only).
 - A scalar metric value reduces one value per step: `reduceTo: "avg"` of a
   percentile is not the window's percentile, and `reduceTo: "sum"` of a rate
   is not a count. For a count, use `timeAggregation: "increase"` with
@@ -378,11 +378,10 @@ beyond it:
 3. **Not found in discovery**: the metric, field, or service is absent from
    discovery results. Discovery is scoped and capped, and a miss in a
    truncated list shows nothing:
-   - `signoz_list_services` lists only services with traces (6h by default).
-     Follow `pagination.nextOffset` until `hasMore=false`. A service missing
-     here may still send metrics or logs; check `signoz_list_metrics` before
-     claiming the workspace has no active services or request traffic, and
-     never present a trace-only ranking as covering metrics-only services.
+   - `signoz_list_services` lists only services with trace entry/root spans (6h
+     default; follow `pagination.nextOffset` until `hasMore=false`). Missing
+     services may send metrics or logs; run the Step 2 metrics/logs checks over
+     the same window before claiming no traffic or presenting a workspace ranking.
    - `signoz_list_metrics` lists metrics active in the window (1h by default)
      and has no paging. If its note reports `hasMore=true`, narrow with
      `searchText`.
@@ -493,22 +492,6 @@ change; report it as `references/audit-queries.md` describes.
 
 ---
 
-**User:** "Which agent runs cost the most in the last day?"
-
-**Agent:**
-1. Reads `signoz://ai/query-builder-guide`.
-2. Calls `signoz_search_traces(queryType: "builder_ai_query",
-   requestType: "trace", orderBy: "trace.estimated_total_cost desc",
-   limit: 10, timeRange: "24h")`.
-3. Presents the runs with `estimated_total_cost`, `total_tokens`,
-   `llm_call_count`, and `root_span_name`, and says cost is a USD estimate.
-   If some runs show a null cost, says their models are unpriced rather than
-   free.
-4. Offers: "Want me to open the most expensive run with
-   `signoz_get_trace_details`?"
-
----
-
 **User:** "How much log data is each service ingesting?"
 
 **Agent:**
@@ -521,3 +504,5 @@ change; report it as `references/audit-queries.md` describes.
    and presents per-service ingestion in the discovered unit. (If the meter
    lacks a requested attribute, fall back to a direct count and note that
    bytes remain meter-only.)
+
+For a worked AI-agent cost example, see `references/ai-queries.md`.
