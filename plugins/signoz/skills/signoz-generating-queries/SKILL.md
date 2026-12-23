@@ -46,7 +46,7 @@ Map the user's intent to the right signal:
 
 | User intent | Signal | Why |
 |---|---|---|
-| A service's request rate, error rate, or latency | **traces** (`signoz_list_services` / `signoz_aggregate_traces`) and **metrics** (`signoz_list_metrics` + `signoz_query_metrics`) | `signoz_list_services` counts traced services' entry spans (all span kinds). For incoming server or HTTP counts, rates, error shares, or latency, or breakdowns over time or by operation, use `signoz_aggregate_traces` with the Step 3 entry-span filter (plus `kind_string = 'Server'` for incoming server/HTTP requests). For workspace-wide rankings or empty trace results, also check metrics and logs over the same window (Step 2). The span metrics `signoz_calls_total` and `signoz_latency` count every span, so they do not measure requests. |
+| A service's request rate, error rate, or latency | **traces** (`signoz_list_services` / `signoz_aggregate_traces`) and **metrics** (`signoz_list_metrics` + `signoz_query_metrics`) | `signoz_list_services` counts traced services' entry spans of any kind. For incoming server calls, HTTP requests or breakdowns by time or operation, use `signoz_aggregate_traces` with the matching Step 3 filter. Server calls include gRPC. For workspace-wide rankings or empty trace results, also check metrics and logs over the same window (Step 2). The span metrics `signoz_calls_total` and `signoz_latency` count every span, so they do not measure requests. |
 | Other rate, count, or throughput questions | **metrics** (preferred) or **traces** | Metrics are pre-aggregated and fastest. Use traces if the user needs per-span detail or no matching metric exists. |
 | p50/p75/p90/p95/p99 of a metric or of span duration | **metrics** (histogram) or **traces** (aggregate on `duration_nano`) | Use a histogram metric that discovery returns; fall back to trace aggregation. For a service's request latency, use the first row. |
 | Find specific log entries, error messages, stack traces | **logs** | Text search, pattern matching, severity filtering. |
@@ -165,16 +165,18 @@ A call that uses only shortcut parameters and `searchText` does not need it.
 **Two rules change the number without raising an error.** They apply even
 when you skip the guides:
 
-- A service's requests are its entry spans. For a traced service's overall
-  request count, rate, error rate, or latency, call `signoz_list_services`, or
-  filter `signoz_aggregate_traces` on `isEntryPoint = true OR isRoot = true`
-  (in parentheses when ANDed with other conditions; without it, every span
-  counts and nested server spans double-count). Because `isRoot = true`
-  matches roots of any `kind_string` (`Internal`, `Consumer`, `Client`), route
-  incoming server or HTTP request counts, rates, error shares, and latency to
-  `signoz_aggregate_traces` with `(isEntryPoint = true OR isRoot = true) AND
-  kind_string = 'Server'`. Keep `isEntryPoint` and `isRoot` out of `groupBy`
-  and `selectFields` (`= true` filters only).
+- For service requests, use `signoz_list_services` or `signoz_aggregate_traces`.
+  For one service, keep the `service` argument on the aggregation. Filter on
+  `(isEntryPoint = true OR isRoot = true)` to avoid counting nested spans
+  twice. Roots can be `Internal`, `Consumer` or `Client`.
+  For incoming server calls, add `AND kind_string = 'Server'`.
+  This includes gRPC. For HTTP only, group server entries by `name` and
+  `http_method` with `signoz_aggregate_traces` over the same window. Check
+  for truncated groups and inspect unclear operations with `signoz_search_traces`.
+  Add `AND http_method != ''` if it separates HTTP from RPC. If methods are
+  missing or overlap, verify another HTTP filter or report the limitation.
+  Keep the same scope on both sides of an error rate. Keep `isEntryPoint`
+  and `isRoot` out of `groupBy` and `selectFields` (`= true` filters only).
 - A scalar metric value reduces one value per step: `reduceTo: "avg"` of a
   percentile is not the window's percentile, and `reduceTo: "sum"` of a rate
   is not a count. For a count, use `timeAggregation: "increase"` with

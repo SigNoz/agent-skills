@@ -168,10 +168,14 @@ spot the gaps, and make the judgment calls generating-queries doesn't:
 A missing signal (e.g. no error count) is an **instrumentation gap**;
 flag it before building around what's there.
 
-**Count requests, not spans, for a request SLI.** A service's requests are
-its entry spans: for a request count, rate, error rate, or latency, filter
-the trace query on `isEntryPoint = true OR isRoot = true`. SigNoz's span
-metrics (`signoz_calls_total`, `signoz_latency`, DB/external-call span
+**Choose the request SLI's scope.** For service requests, filter traces on
+`(isEntryPoint = true OR isRoot = true)`. For incoming server calls, add
+`AND kind_string = 'Server'`. This includes gRPC. For HTTP only, also add
+`AND http_method != ''` if the service's spans show it separates HTTP from
+RPC. Flag an instrumentation gap if you cannot isolate HTTP. Use the same
+scope for errors and total requests.
+
+SigNoz's span metrics (`signoz_calls_total`, `signoz_latency`, DB/external-call span
 metrics) are pre-aggregated and cheap over a long alert window, but they
 count every span, so a request with nested spans counts several times. A
 panel or alert built on them is span-level: label it so, and do not present
@@ -347,16 +351,12 @@ Pass the columns each view should show as intent. The orchestration value is
 surfaces to reach for mid-incident:
 
 - ERROR/FATAL logs for the service.
-- API request list: the Traces *list* view over the service's incoming server
-  entry spans (`(isEntryPoint = true OR isRoot = true) AND kind_string = 'Server'`),
-  one row per incoming request, surfacing
-  service / operation (or `http.route`) / `http.response.status_code` /
-  duration / `trace_id`. A view over `kind_string = 'Server'` spans alone lists a
-  request twice when one server span nests inside another, and omitting
-  `kind_string = 'Server'` includes `Internal` or `Consumer` roots as endpoints.
-  The fastest "what are my endpoints doing right now" surface, sortable by latency or
-  status, one click to the full trace, and the broad view that the
-  failing/slow-span views below are just filtered subsets of.
+- For an API request list, use the Traces *list* view with
+  `(isEntryPoint = true OR isRoot = true) AND kind_string = 'Server'`.
+  This excludes nested server spans and non-server roots but includes gRPC.
+  For an HTTP view, apply the verified HTTP filter from Phase 3 as well.
+  Show service, operation, duration and `trace_id`. Include `http.route` and
+  `http.response.status_code` when present.
 - Failing spans for the canonical operation (`has_error = true`).
 - Slow spans (`duration_nano > <threshold>`).
 - Failed sub-flows (e.g. OAuth requests with errors).

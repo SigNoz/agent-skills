@@ -278,15 +278,14 @@ not the config:
 `signoz://alert/examples` has the JSON for each builder and PromQL pattern.
 The conventions that don't live in the schema:
 
-- **Service requests from traces:** a service's requests are its entry
-  spans. For a request count, rate, error rate, or latency, add
-  `AND (isEntryPoint = true OR isRoot = true)` to every trace query in the
-  rule; without it the query covers every span the service records and a
-  request with nested spans counts more than once. Because `isRoot = true`
-  matches trace roots of any `kind_string` (including `Internal` and
-  `Consumer`), also add `kind_string = 'Server'` when scoping to incoming
-  server or HTTP requests. When the user wants every span, leave the filter
-  out and call the result span-level in the preview.
+- For **service requests from traces**, use `(isEntryPoint = true OR isRoot = true)`
+  to avoid counting nested spans twice. Roots can be of any kind. For
+  incoming server calls, add `AND kind_string = 'Server'`. This includes
+  gRPC. For HTTP only, also add `AND http_method != ''` if it separates
+  HTTP from RPC in this service. If you cannot isolate HTTP, explain
+  the gap and stop before creating an HTTP rule. Apply the same scope to both
+  sides of an error rate. When the user wants every span, omit these
+  filters and call the result span-level in the preview.
   The span metrics `signoz_calls_total` and `signoz_latency` count every
   span too; say so when a rule uses them for a request rate.
 - **Error-rate formula:** set `disabled: true` on the component queries A

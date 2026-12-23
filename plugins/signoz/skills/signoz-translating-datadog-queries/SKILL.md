@@ -80,7 +80,7 @@ them as variables and record which tag key each one stands for.
 | Datadog source | SigNoz signal | Notes |
 |---|---|---|
 | Metric (not `trace.*`) | metrics | |
-| `trace.<op>.hits` / `.errors` / `.duration` / `trace.<op>` | **traces**, scoped to entry spans | Datadog trace metrics count service entry spans. Aggregate spans with `isEntryPoint = true OR isRoot = true`, plus `kind_string = 'Server'` for HTTP server operations. Database and outbound client operations are the exception: see "APM trace metrics" in `references/datadog-query-syntax.md`. The span metrics `signoz_calls_total` / `signoz_latency.bucket` count every span, so use them only when the user accepts that difference or needs longer retention. |
+| `trace.<op>.hits` / `.errors` / `.duration` / `trace.<op>` | **traces**, scoped to entry spans | Use `(isEntryPoint = true OR isRoot = true)` for service requests. Add `AND kind_string = 'Server'` for incoming server calls, including gRPC. HTTP operations need a verified HTTP filter too. For HTTP, database and outbound client operations, see "APM trace metrics" in `references/datadog-query-syntax.md`. The span metrics `signoz_calls_total` / `signoz_latency.bucket` count every span, so use them only when the user accepts that difference or needs longer retention. |
 | `trace.<op>.apdex` | none in Query Builder | `unsupported`; a ClickHouse SQL panel can compute it (`signoz-writing-clickhouse-queries`). |
 | Metric that Datadog generated from logs or spans (log-based or span-based custom metric) | **logs** or **traces** | Not stored in SigNoz. Read its definition from Datadog (filter, compute, group-by) and translate that query. See "Metrics Datadog generates from logs and spans" in `references/datadog-query-syntax.md`. |
 | Logs | logs | |
@@ -340,14 +340,15 @@ Grade:     approximate: answered from spans, so it follows span sampling.
 Dry run:   returns data, last 30 minutes.
 Datadog:   sum:trace.http.request.errors{env:prod,service:checkout}.as_count()
            / sum:trace.http.request.hits{env:prod,service:checkout}.as_count()
-Signal:    traces (entry spans)
+Signal:    traces (HTTP server entries)
 SigNoz:    A = count() where has_error = true AND <scope>
            B = count() where <scope>
            F = A / B
            <scope> = service.name = 'checkout' AND deployment.environment = 'prod'
                      AND (isEntryPoint = true OR isRoot = true)
-                     AND kind_string = 'Server'
+                     AND kind_string = 'Server' AND http_method != ''
 Names:     trace.http.request.* → spans (metric not stored in the workspace)
+           http_method → populated on checkout HTTP requests only in the checked window
            service → service.name (resource, traces)
            env → deployment.environment (resource, traces; value 'prod' present)
 Query:     <the exact query object passed to signoz_execute_builder_query>

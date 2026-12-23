@@ -363,15 +363,14 @@ otherwise.
   rejects a grid item whose `$ref` names a missing panel, so when rebuilding
   from another dashboard drop the grid items of panels you did not carry
   over.
-- **Request panels** A panel that reports requests (request rate, request
-  count, request latency, or error rate), for one service or grouped by
-  service, counts entry spans. Add `isEntryPoint = true OR isRoot = true` to
-  the filter, in parentheses when you AND it with other conditions. Without
-  the entry-span filter the query counts every span, and so do the span
-  metrics `signoz_calls_total` and `signoz_latency`. Because `isRoot = true`
-  matches roots of any `kind_string` (including `Internal`, `Consumer`, and
-  `Client`), also add `kind_string = 'Server'` when scoping to incoming
-  server or HTTP requests.
+- **Request panels** For request counts, rates, latency and error rates,
+  filter on `(isEntryPoint = true OR isRoot = true)`. Unfiltered queries
+  and the span metrics `signoz_calls_total` and `signoz_latency` count
+  every span. Roots can be of any kind. For incoming server calls, add
+  `AND kind_string = 'Server'`. This includes gRPC. For HTTP only, also add
+  `AND http_method != ''` if it separates HTTP from RPC for the services
+  shown. Keep both sides of a ratio in the same request scope. If you
+  cannot isolate HTTP, label the panel with the traffic it measures.
 
 **Defaults the skill applies (and surfaces in the preview):**
 

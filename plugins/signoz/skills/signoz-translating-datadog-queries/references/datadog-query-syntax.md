@@ -224,7 +224,7 @@ Legacy widgets use `apm_query`. The search grammar is the log grammar.
 | `service:web` | `service.name = 'web'` | resource |
 | `env:prod` | discovered environment key | `deployment.environment` or `deployment.environment.name` |
 | `resource_name:"GET /cart"` | `name = 'GET /cart'` | Candidate only. The Datadog resource is close to the OTel span name; confirm with `signoz_get_field_values(name)`. |
-| `operation_name:http.request` | none direct | Datadog's operation name is the instrumentation's span type. Approximate with `kind_string` plus the entry-span scope, and say so. |
+| `operation_name:http.request` | none direct | For incoming HTTP requests, use server entries with a verified HTTP filter as described under "APM trace metrics". Report the approximation. |
 | `status:error` | `has_error = true` | |
 | `status:ok` | `has_error = false` | |
 | `@http.status_code:500` | `http.response.status_code = 500` | or `http.status_code` on older instrumentation; discover |
@@ -267,6 +267,12 @@ SigNoz field. Narrow by `service.name` and the entry-span scope; add
 `kind_string` when the operation implies one (`*.request` on the serving side
 → `Server`; database and outbound client operations → `Client`, and then drop
 the entry-span scope because client spans are not entry spans).
+
+Server entries include gRPC. For an HTTP operation, inspect server spans for
+the same service and window. Add `AND http_method != ''` if it separates HTTP
+from RPC. Keep the same filter on errors and hits. If methods are missing
+or overlap, use another verified HTTP filter or grade the translation
+`blocked` and explain which evidence is missing.
 
 The alternative is the span metrics `signoz_calls_total`,
 `signoz_latency.bucket`, `signoz_db_latency_*`,
