@@ -216,9 +216,9 @@ specific failing operations.
      `service.name = <scope>` AND `has_error = true`. Cap at top 20.
    - Group by `name` and `status_message`. Surface the sample's top 3 with one
      trace ID each; do not call a 20-row sample count full-window frequency.
-   - Optionally call `signoz_get_trace_details` for span attributes. Pass the
-     search row's `trace_id` as `traceId`; the tool takes no time window,
-     because SigNoz locates the trace by its ID.
+   - Optionally open a failing span with `signoz_get_trace_details`: pass the
+     row's `trace_id` as `traceId` and its `span_id` as `spanId`, which returns
+     the span's attributes. The tool takes no time window.
 2. **Logs** for the fire window:
    - Call `signoz_search_logs` with filter:
      `<scope_filter>` AND `severity_text IN ('ERROR', 'FATAL')`. Cap
@@ -304,9 +304,9 @@ handles so the user can act immediately:
 - "Open an incident" or "page the owning team" if the cause is
   cross-service.
 
-**Mirroring as navigation chips.** Mirror up to 3 of these "Suggested
-next steps" as host follow-up intents: the most actionable, alert-scoped
-ones. Keep the rest in the report prose.
+Keep all suggested next steps in the report. If the host supports follow-up
+actions, use its format to offer up to 3 of the most actionable steps for
+this alert. Otherwise use plain text alone.
 
 ## Out of scope (v1)
 
