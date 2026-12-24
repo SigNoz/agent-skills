@@ -8,11 +8,19 @@
 
 ## 1. Verify the destination
 
-Reuse the verified destination and secret reference in the owning deployment
-or [ingestion settings](https://signoz.io/docs/ingestion/cloud-vs-self-hosted/).
+Reuse a current `signoz_get_org_overview` for the target workspace or fetch
+one if available. Compare `data.ingestion.endpoint` and `tls` with the
+approved deployment, following any intermediate Collector to its exporter.
+If missing or unknown, check the operator's receiver configuration or
+[ingestion settings](https://signoz.io/docs/ingestion/cloud-vs-self-hosted/).
+Keep a required config reference in an offline patch. Resolve a mismatch
+before export. A configured URL alone says nothing about reachability.
 Confirm DNS, region, TLS trust, protocol, proxy, network policy and tenant
 before connecting. The UI, query API and MCP URLs serve different purposes.
 Never send a Datadog key to SigNoz or use a SigNoz API token for ingestion.
+Skip `signoz_list_ingestion_keys`, `signoz_get_ingestion_key` and
+`signoz_create_ingestion_key`. All three return secrets. Have the owner
+provision a missing secret through the deployment's secret store.
 
 - SigNoz Cloud uses TLS. Verify the actual `ingest.<region>.signoz.cloud:443`
   host and bind `signoz-ingestion-key` from a secret only on the SigNoz path.

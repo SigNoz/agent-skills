@@ -8,6 +8,9 @@ The UTC interval 11:05 to 11:10 is closed. The maximum indexing delay is
 five minutes. It is now 11:11. Only the reads below are available.
 
 * The workspace overview shows all three signals at 11:11.
+* The gateway lists a daily logs limit on the shared public key ID.
+  Its usage is missing. The deployed SigNoz exporter uses the TLS endpoint
+  configured in the workspace overview. No credential lookup is authorized.
 * The Collector says two log records sent to each destination and zero
   failed. The SigNoz export returned gRPC OK with OTLP partial success
   and rejected_log_records = 2 for the only log batch in this scope.

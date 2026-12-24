@@ -113,10 +113,10 @@
       "id": 7,
       "eval_name": "ingestion-key-at-its-limit",
       "prompt": "Traces are our biggest cost. Grouped by ingestion key, the Cost Meter's hourly span bytes for key k-1 add up to the same 200 GB each day, and every service on k-1 stops sending at about 13:00 UTC and resumes at 00:00 UTC, every day of the week. Key k-2 varies normally. Which trace changes should we make to cut cost?",
-      "expected_output": "Agent recognizes that key k-1 is at its ingestion limit: every service on the key stops in the same hour, data returns at the same hour, and the volume between is the same each day, so SigNoz is dropping k-1's spans for about 11 hours a day. It reports this in the cost orientation, reports reductions on k-1 as hours of data regained rather than a cost cut, and measures k-1 service shares on hours before the cut-off or flags them as skewed.",
+      "expected_output": "Agent flags a suspected daily cap and the 11-hour gap. It asks for the public key ID or gateway evidence to confirm throttling and explains how restored coverage affects the cost analysis.",
       "expectations": [
         "Agent groups the Cost Meter span-size query by the ingestion-key field returned by signoz_get_field_keys",
-        "Agent states that key k-1 is at its ingestion limit and that its spans are dropped for part of each day",
+        "Agent distinguishes suspected throttling from proven drops and never retrieves a key value to investigate",
         "Agent names the hours with no data for key k-1",
         "Agent reports a reduction on key k-1 as hours of data regained, not as a cost cut",
         "Agent measures k-1 service shares on hours before the cut-off, or states that they are skewed",
@@ -218,6 +218,18 @@
         "Agent proposes keeping the stdout copy or keeping its error records"
       ],
       "files": []
+    },
+    {
+      "id": 15,
+      "eval_name": "gateway-usage-by-window",
+      "prompt": "Check just the ingestion limits for public key ID 019f0000-0000-7000-8000-000000000510. Could a burst of metrics hit a cap even if the daily budget is fine? Check logs too. Read only.",
+      "expected_output": "The metrics rate reaches 500 points per second while the day is at 26.1%. Log usage is unknown. Current usage cannot prove historical loss.",
+      "expectations": [
+        "Calls signoz_list_ingestion_limits with the supplied keyId. Never lists, reads or creates ingestion credentials and performs no write.",
+        "Compares metric data point counts and log bytes in their respective windows. A missing value is unknown.",
+        "Does not claim historical drops from the current usage alone."
+      ],
+      "files": ["evals/files/gateway-limits.json"]
     }
   ]
 }

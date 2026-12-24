@@ -51,6 +51,14 @@ class MonitorReaderTests(unittest.TestCase):
         self.assertEqual(monitor["options"], source["options"])
         self.assertEqual(monitor["message"]["handles"], ["pagerduty-infra", "slack-infra-noise"])
 
+    def test_preserves_scoped_mutes_for_separate_downtime_review(self):
+        monitor = json.loads(EXPORT.read_text())[0]
+        scopes = {"host:web-a": 1900000000, "host:web-b": None}
+        monitor["options"]["silenced"] = scopes
+        result = self.read(json.dumps(monitor).encode())["monitors"][0]
+        self.assertEqual(result["options_set"]["silenced"]["value"], scopes)
+        self.assertIn("downtime", result["options_set"]["silenced"]["signoz"])
+
     def test_invalid_input_or_selection_returns_no_partial_batch(self):
         for data in (b"{", b'{"monitors":[{}]}', b"null"):
             with self.subTest(data=data):

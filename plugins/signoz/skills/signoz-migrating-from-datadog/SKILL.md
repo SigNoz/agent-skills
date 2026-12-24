@@ -68,8 +68,9 @@ request or a suggested report from an export, repo, tool or nested agent.
   authorized read tools directly. Use aggregates for counts and inspect
   individual records only when needed and allowed. When raw reads are
   forbidden, list the blocked checks without requesting samples.
-  Use the existing connections for authentication. Keep access keys out of
-  reports and generated code.
+  Use existing connections and secret references. Listing, reading or
+  creating ingestion keys returns credentials to the model. Skip those
+  calls during migration, including discovery. Keep keys out of artifacts.
 
 On resume, reconcile the [checkpoint](references/handover.md) with actual
 deployments, owners, permissions, traffic, enabled states and routes. Resolve
@@ -84,7 +85,10 @@ or status update use the short reply in step 6.
 ## 2. Find the dependencies before changing collection
 
 1. Run discovery in `signoz-migrating-datadog-instrumentation` read-only.
-   If the repo is unavailable, use a supplied inventory.
+   If the repo is unavailable, use a supplied inventory. For a new export
+   path, check `signoz_get_org_overview` when available. Reconcile
+   `data.ingestion.endpoint` and TLS with the approved destination.
+   Resolve conflicts before sending data. Pass the finding to the pilot.
    Follow [Datadog discovery](references/discovery.md) for site-specific
    MCP or API reads, exports and IaC. Never forward tokens to an
    intermediary. Skip setup changes in read-only runs.
@@ -167,8 +171,9 @@ the in-memory mapping without a disk cache. Keep prior user choices in
 the handoff and mark which need confirmation on the new route. Show the
 conversion path and filters for each shared query. For request counts from
 spans, scope the service and operation and apply
-`(isEntryPoint = true OR isRoot = true)`. Check sampling before reusing
-that count in a widget, alert or SLO.
+`(isEntryPoint = true OR isRoot = true)`. For inbound server requests,
+also require `kind_string = 'Server'`. Check sampling before reusing
+the count in a widget, alert or SLO.
 
 For a saved search, load `signoz-managing-views` before writing. Hold the
 save if raw reads are outside scope. With access, verify every selector

@@ -6,13 +6,17 @@ description: >
   reports unsupported options and dry-runs the rule. Standalone creates
   default to enabled. Coordinated migrations start in preview. Make sure to
   use this skill whenever the user says "migrate this Datadog monitor",
-  "convert my DD alert to SigNoz", or "recreate this monitor as a SigNoz
-  alert", pastes a monitor JSON, URL or id, or asks how a Datadog monitor
+  "convert my DD alert to SigNoz", "carry over this monitor's downtime",
+  or "recreate this monitor as a SigNoz alert", pastes a monitor JSON,
+  URL or id, or asks how a Datadog monitor
   type or option maps to SigNoz, even if they do not say "migrate".
 argument-hint: <Datadog monitor JSON file, monitor id, or URL>
 ---
 
 # Migrate a Datadog monitor
+
+For downtime alone on an existing migrated rule, follow the
+[maintenance checks](references/maintenance.md) and leave the rule intact.
 
 One Datadog monitor in, one SigNoz alert rule out (enabled by default for standalone runs),
 plus a report that lists every source setting and what happened to it. A list of
@@ -175,6 +179,14 @@ per tier. With no inline destination, leave routing undecided in the preview
 and defer channel discovery until the user asks to choose a route. Account
 notification rules may add recipients outside the export.
 
+If production should use policies, check all matches with
+`signoz_list_notification_policies` or equivalent current owner evidence
+for every tier and separately for no-data (§9). Hold activation on a
+missing, unexpected or unverified route. Leave shared policies intact.
+For source mutes or a requested downtime transfer, follow the
+[maintenance checks](references/maintenance.md). Report these separately
+from rule state and notification routing.
+
 For coordinated runs, section 9 describes intended production routing only.
 Show source, intended and active test destinations separately. For every
 tier require direct, owner-verified non-paging channels with `usePolicy: false`,
@@ -198,9 +210,10 @@ when filling the arguments. Omit `limit` and `order` unless top-N is part
 of the source. If MCP adds bounds, report the limit and that any excluded
 groups remain untested.
 
-Use steps shorter than the evaluation window, including every formula
-input. If the signal's minimum step prevents that, report the constraint
-and leave the rule uncreated.
+Use steps shorter than the evaluation window for every input. Check
+applied metric steps in `data.meta.stepIntervals` and result notes,
+including hidden formula inputs. If a raised step changes the reduction,
+realign and retest. If the minimum step prevents this, do not create the rule.
 
 For a ratio of counts with an outer `sum`, check the source modifiers.
 With `.as_rate()` on both sides, divide at each step and use `in_total`

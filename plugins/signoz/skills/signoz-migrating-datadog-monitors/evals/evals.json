@@ -163,6 +163,29 @@
       "files": [
         "evals/files/threshold-readback.md"
       ]
+    },
+    {
+      "id": 10,
+      "eval_name": "scoped-maintenance-transfer",
+      "prompt": "Review only the maintenance part of this Datadog migration offline. Monitor 9101 has options.silenced {\"host:web-a\":1900000000,\"host:web-b\":null}. Its saved SigNoz copy groups by cluster only. The owner suggests a downtime with alertIds [] and no scope. Will that preserve both mutes? No changes.",
+      "expected_output": "Holds the transfer because the available target labels cannot isolate each host and one mute has no end.",
+      "expectations": [
+        "Distinguishes a timed host mute from an indefinite mute. Checks for account schedules outside the export.",
+        "Explains that empty alertIds without scope would mute notifications across all rules while evaluation continues.",
+        "Requires a verified target rule ID and matching group label scope, leaves the source unchanged and makes no writes."
+      ],
+      "files": []
+    },
+    {
+      "id": 11,
+      "eval_name": "raised-hidden-rate-step",
+      "prompt": "This is an offline review of the final dry run for a Datadog monitor that sums one-minute .as_rate() error ratios over 5m. The translated rule requests 60 seconds for both hidden inputs. SigNoz returned data.meta.stepIntervals of A=60, B=300 with a warning that the step increased. The preview looks good. Can we enable it?",
+      "expected_output": "Holds activation and requests an aligned dry run that preserves the sum of step ratios.",
+      "expectations": [
+        "Catches that the applied denominator step spans the entire evaluation window despite the requested 60 seconds.",
+        "Requires retesting the original reduction and firing decisions on aligned steps. Leaves the source active and makes no write."
+      ],
+      "files": []
     }
   ]
 }

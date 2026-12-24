@@ -244,6 +244,10 @@ scalar, raw, heatmap, and SQL panels separate. Keep a time series panel
 separate if its dependency references cannot be renamed safely or its
 output is large. Send separate requests together when their inputs are ready.
 
+Check `data.meta.stepIntervals` and warnings for each metric query,
+including hidden inputs. If a raised step changes the source rollup,
+realign the comparison or report the approximation.
+
 When the contributor set changes, compare the panel with its components
 grouped by the added dimension in the same settled window. For a total,
 require the sum of those components. Do not publish a per-table mean as a
@@ -344,7 +348,11 @@ create. Never drop a filter or panel to get past validation.
 Verify the persisted definition in the create response against the planned
 title, panels and queries, layout, variable wiring, and source tags. If the
 response is incomplete or truncated, read the dashboard by id with
-`signoz_get_dashboard` before reporting.
+`signoz_get_dashboard` before reporting. For a requested check of a saved
+panel's values, use `signoz_query_dashboard_panel` when available with
+`dashboardId`, the panel ID, the agreed window and variable selection.
+Check the returned query for the intended filters. Keep the pre-save
+validation and source comparison even if the panel renders.
 
 If read-back proves a conversion defect, keep the evidence in the user's
 report. In coordinated runs leave feedback to the coordinator. Skip feedback

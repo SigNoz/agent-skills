@@ -1,5 +1,11 @@
 # Prove the path works
 
+## Contents
+
+- [Check the diff](#1-check-the-diff-before-rollout)
+- [Verify the rollout](#2-verify-the-rollout-with-real-authorized-reads)
+- [Decide whether to continue](#3-decide-whether-to-continue)
+
 ## 1. Check the diff before rollout
 
 - Inspect the effective change after environment, Helm, Operator or Terraform
@@ -37,8 +43,11 @@ Verify the active revision and routing including injected settings. Confirm
 normal workload health and retention of the Datadog control. Check receiver
 acceptance, drops, queues and OTLP partial-success responses. Any rejected
 spans, data points or log records in scope hold that signal even when sent
-counters rise and failures stay at zero. Verify actual records or scoped
-aggregates independently in both backends.
+counters rise and failures stay at zero. For suspected throttling, use
+`signoz_list_ingestion_limits` if available with the known public key UUID
+only. Compare usage and threshold for the same signal and window. Missing
+usage is unknown. Never fetch the credential or change limits to pass a test.
+Verify scoped records or aggregates independently in both backends.
 
 1. If available, use `signoz_get_org_overview` once for the workspace's
    latest observations per signal. Reuse a current result. Treat an absent

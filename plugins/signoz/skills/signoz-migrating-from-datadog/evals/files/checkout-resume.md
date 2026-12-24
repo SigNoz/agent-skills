@@ -16,7 +16,10 @@ in the target came from org B.
 
 Monitor 412 has a warning and a critical tier. The source includes a live
 pager handle and a different recovery recipient. The SigNoz copy is disabled.
-Its policy has an unknown no-data fallback. The only proposed test channel is
+The owner believes an unmatched no-data event falls back to the tier
+channels. The only confirmed production policy matches critical severity.
+The current SigNoz maintenance window has no rule IDs and is scoped to
+checkout in production. The only proposed test channel is
 named "staging" and nobody has checked forwarding. No firing, recovery or
 delivery records are available. No isolated replay is currently available.
 

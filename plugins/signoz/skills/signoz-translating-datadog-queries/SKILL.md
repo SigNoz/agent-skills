@@ -369,7 +369,10 @@ by a formula so they do not drop groups before it runs.
 - Empty result → check for renamed fields in the same scope, then widen
   the window once to suit the signal's cadence. If still empty, grade
   `blocked` and report both windows. Keep every source filter.
-- Data returned → record `returns data` with the window.
+- Data returned → record `returns data` with the window. For metrics check
+  `data.meta.stepIntervals` and warnings for each input, including hidden
+  ones. Compare like buckets. If SigNoz raised a required rollup and you
+  cannot align it, report the difference and withhold an exact grade.
 
 With Datadog connected, run the Datadog query and the SigNoz query over the
 same window and compare the values. Scope the Datadog query to the same hosts

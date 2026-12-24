@@ -73,6 +73,12 @@ retention or ask the user to run a query you can run.
    in scope holds that signal even on HTTP 200 or gRPC OK with zero failed
    sends. Investigate it immediately. Collector counters, a successful
    write and workspace freshness alone cannot verify delivery.
+   For suspected throttling use `signoz_list_ingestion_limits` if available
+   with the public `keyId` from deployment metadata or the owner. Compare
+   `metric` to `config` per signal and window (day or second). Logs and
+   traces use bytes, metrics use data points. Missing usage or unavailable
+   limits leave throttling unverified. A shared key's usage cannot identify
+   the rejected workload. Never fetch secrets or adjust caps for a comparison.
 3. Retry only reads still awaiting data. For a recent empty or short
    result check indexing and batch delay. Use the owner's delay budget.
    Otherwise read now, then at 30, 90, 210 and 300 seconds after the

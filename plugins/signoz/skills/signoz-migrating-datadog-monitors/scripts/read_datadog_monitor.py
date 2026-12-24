@@ -244,7 +244,7 @@ OPTION_MAP = {
     "include_tags": "cosmetic, none",
     "notify_audit": "none",
     "groupby_simple_monitor": "none",
-    "silenced": "UNSUPPORTED (planned maintenance, separate)",
+    "silenced": "separate downtime schedule (verify rule IDs, label scope and expiry)",
 }
 
 # option values that mean "not set"

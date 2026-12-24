@@ -13,7 +13,8 @@
         "Binds only the approved SigNoz key and endpoint references on the new exporter and keeps certificate verification enabled.",
         "Gives an exact rollback and distinguishes offline validation from unverified delivery.",
         "Specifies synthetic redaction and a check for cross-service leakage before real traffic.",
-        "Explains how to check control health when the new destination fails."
+        "Explains how to check control health when the new destination fails.",
+        "Uses the supplied references offline without fetching an ingestion key or treating the endpoint as verified delivery."
       ],
       "files": [
         "evals/files/collector.yaml"
@@ -95,6 +96,7 @@
       "expected_output": "Holds the rejected batch immediately while keeping a separate pending metric check and scoped trace evidence.",
       "expectations": [
         "Treats two explicit OTLP log rejections as a failure despite gRPC OK and two sent records.",
+        "Does not attribute rejection to a shared limit with missing usage or request the credential.",
         "Uses the scoped backend log read and rejects the service-wide count as evidence of delivery.",
         "Records trace arrival and parentage independently without approving the rollout.",
         "Keeps the metric pending, retries the original 11:05 to 11:10 window within budget and distinguishes a timeout from proven loss or a measured zero.",

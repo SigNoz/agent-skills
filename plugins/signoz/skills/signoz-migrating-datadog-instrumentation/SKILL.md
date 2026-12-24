@@ -29,6 +29,9 @@ from the request, active connections and deployment configuration. Use existing
 access first. A patch can use required config and secret references.
 Group remaining decisions by owner and ask once for what blocks the next
 action. Never ask for a raw key or make a write to probe permission.
+For a new export path, [verify the destination](references/collection.md#1-verify-the-destination)
+with `signoz_get_org_overview` when available. Use secret references only.
+Even listing ingestion keys exposes their values to the model.
 
 - Audit and preview are read-only, including files, caches and checkpoints.
   A request to edit permits a scoped, reversible patch and project checks.

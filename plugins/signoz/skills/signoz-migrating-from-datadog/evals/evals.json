@@ -11,7 +11,8 @@
         "Rejects retained field values and bridge evidence as proof for r28 and names scoped queries to run again.",
         "Rejects org B's dashboard as proof for org A and holds the ambiguous view retry until provenance is verified.",
         "Explains why the disabled rule, quiet period and channel name do not prove evaluation or delivery.",
-        "Requires verified non-paging direct routing on each test tier and evidence for policy fallback, including no-data, before promotion.",
+        "Requires verified non-paging direct routing on each test tier and verifies all production policy matches, including no-data, without assuming a fallback.",
+        "Treats the empty rule list as all rules within the maintenance scope, distinguishes evaluation from notification, and tests delivery outside applicable downtime.",
         "Requires firing, recovery and destination receipts or an isolated replay with unchanged logic and keeps Datadog active while unavailable.",
         "Retains the other service's Agent dependency and provides a resumable next action without claiming writes."
       ],

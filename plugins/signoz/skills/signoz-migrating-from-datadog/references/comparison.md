@@ -20,8 +20,7 @@
      SDK and Collector with a new exporter, also check the original route's
      health against its baseline.
 
-   If cohorts cannot be isolated or differ materially, use an approved
-   isolated replay or mark that comparison unverified. Never pool the cohorts.
+   Never pool cohorts. If they differ or cannot be isolated, use an approved replay or hold.
 
 2. Identify data in the intended SigNoz workspace.
 
@@ -52,19 +51,20 @@
    descriptions and tested simple aggregates. Hold unsupported expressions.
 
    - Traces. Use `signoz_aggregate_traces` with the scope and
-     `(isEntryPoint = true OR isRoot = true)` for service requests. Compare the
-     actual source operation, resource or route, errors by the same definition,
+     `(isEntryPoint = true OR isRoot = true)` for service entries. For
+     inbound server calls also filter `kind_string = 'Server'`. Compare
+     the same operation or route, errors by the same definition,
      error fraction and p95 in one unit. Verify a permitted trace across an
      upstream and downstream hop. Count requests separately from all spans.
      [Datadog trace metrics](https://docs.datadoghq.com/tracing/metrics/metrics_namespace/)
      can include traffic lost to downstream sampling. Check SDK, Agent and
      Collector sampling points before comparing. Do not scale percentiles.
    - Metrics. Use `signoz_list_metrics` for type, unit, temporality and
-     monotonicity, then `signoz_query_metrics`. Compare increments or rates
-     over equal steps with reset handling, gauges at matched times and
+     monotonicity, then `signoz_query_metrics`. Check applied steps in
+     `data.meta.stepIntervals` and warnings. Compare aligned increments
+     or rates with reset handling, gauges at matched times and
      histogram quantiles over matching buckets. Never average host p95s.
-     Validate a derived metric's producer and tags. A similar name with the
-     wrong unit, population or aggregation stays blocked.
+     Verify derived metrics by producer, tags, unit, population and aggregation.
    - Logs. Use `signoz_aggregate_logs` for rates by severity and source,
      parse failures and missing fields. Match index, exclusions, sampling and
      multiline behavior. Verify a permitted correlation with the trace from

@@ -88,10 +88,18 @@ uses a Collector on POSIX and synthetic traces, metrics and logs to
 check routing, attribute removal and rollback in isolation.
 
 Live comparison needs SigNoz MCP and Datadog read access or matching exports.
+The migration checks the workspace OTLP destination, ingestion limits,
+production routing and planned downtime when the relevant tools and IDs
+are available. Use a secret reference for export and the public ingestion
+key ID for limit checks. The agent does not need the key value.
 Keep the checkpoint to resume after deployment. The [migration guide](https://signoz.io/docs/migration/migrate-from-datadog-to-signoz/)
 explains what moves and what stays in Datadog.
 
 ## Installation
+
+Some clients also load a subset of skills directly from SigNoz MCP.
+Install the plugin for the full Datadog migration and its local scripts.
+If skills appear twice, see [MCP setup](plugins/signoz/skills/signoz-mcp-setup/SKILL.md#working-tools-but-duplicate-or-missing-skills).
 
 The Agent Plugins v1 `mcp.json` is used by Codex and portable clients. Claude
 Code and Cursor use their client-specific MCP registration files. Claude Code

@@ -262,6 +262,13 @@ rule IDs to the coordinator together. Send no per-rule prompts.
    Never create a channel unasked or guess a near name. Hold any tier
    that still lacks a valid route. A coordinated test always requires
    direct verified non-paging channels.
+6. For requested policy routing use actual rule and group labels. A filter
+   alone does not establish a group label. Check `threshold.name` and
+   lowercase `severity` for each tier. For absent data check `nodata="true"`
+   and `alertname="[No data] <rule name>"` without tier or group labels.
+   Include every matching policy, including `true`. Omit tier channels with
+   `usePolicy: true`. No policy match means no route. If policies cannot
+   be read, require equivalent current owner or IaC evidence before activation.
 
 ## 10. Labels, state, and identity
 
@@ -271,7 +278,7 @@ rule IDs to the coordinator together. Send no per-rule prompts.
 | always | label `migrated_from: "datadog"` |
 | `tags: ["k:v"]` | labels `k: "v"` (keys must match `[a-zA-Z_.][a-zA-Z0-9_.]*`; replace other characters with `_` and say so). Skip `severity` and `threshold.name` |
 | `priority: N` | label `priority: "P<N>"` |
-| `silenced` with scopes | none; report. Muting is a planned-maintenance window in SigNoz, created separately |
+| `silenced` with scopes | report separately and [check maintenance windows](maintenance.md) before proposing a transfer |
 | `restricted_roles` | none; report |
 | `name` | static `alert` title, with dynamic group values in `annotations.summary` |
 

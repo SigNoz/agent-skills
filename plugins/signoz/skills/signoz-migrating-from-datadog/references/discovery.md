@@ -55,6 +55,10 @@ denials, hidden fields, excluded indexes, missing pages and unexamined presets.
 
 ## 3. Build the work list
 
+Use `signoz_list_services` for traced entries. Check metrics and logs
+independently in the same window. A service without entry spans can still
+have request metrics, logs or infrastructure dependencies.
+
 Use a short in-memory table. Record the baseline query and units once per
 dependency. Keep the source, target, environment and route fixed.
 
