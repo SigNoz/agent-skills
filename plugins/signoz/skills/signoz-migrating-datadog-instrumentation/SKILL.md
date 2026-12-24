@@ -90,9 +90,14 @@ as the control. Choose per signal using [collection](references/collection.md).
 Read [workloads](references/workloads.md) for SDK changes, DogStatsD, log
 privacy or infrastructure. Check derived metrics and shared dependencies.
 
-- For a dedicated Collector pipeline, append the new exporter after
+- Before branching, check which protections the new path bypasses. Inspect
+  Agent settings such as `DD_APM_REPLACE_TAGS`, default APM obfuscation
+  and Datadog-side scrubbing or exclusions. Reproduce each required rule
+  on the new path for its signal. Test matching and nonmatching inputs.
+  If unsure, keep the affected signal on its existing route.
+- For a dedicated pipeline with identical processing, append the exporter after
   every existing destination, including archives. Check that removing
-  only the appended entries and new exporter restores the original config.
+  only the additions restores the original config.
   Split shared traffic before adding any destination.
 - For a traces-only canary, show the effective endpoint, protocol and
   headers. Trace one request through the canary to a named downstream

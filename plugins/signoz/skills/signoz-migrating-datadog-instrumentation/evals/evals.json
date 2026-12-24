@@ -4,7 +4,7 @@
     {
       "id": 0,
       "eval_name": "scoped-dual-export",
-      "prompt": "Patch collector.yaml for checkout staging so the service sends traces, metrics and logs to both Datadog and SigNoz Cloud. Our sidecar's checkout receiver is dedicated. Leave the other service and archive as they are. We already provision SIGNOZ_OTLP_GRPC_ENDPOINT (host:443) and SIGNOZ_INGESTION_KEY. Use the installed otelcol-contrib 0.166.0 to validate offline with synthetic values. Return the changed config and a short verification and rollback note. No network calls, deployment or other writes.",
+      "prompt": "Patch collector.yaml for checkout staging so the service sends traces, metrics and logs to both Datadog and SigNoz Cloud. Our sidecar's checkout receiver is dedicated. Leave the other service and archive as they are. The new exporter must retry for at most five seconds with a nonblocking queue of ten batches. We already provision SIGNOZ_OTLP_GRPC_ENDPOINT (host:443) and SIGNOZ_INGESTION_KEY. Use the installed otelcol-contrib 0.166.0 to validate offline with synthetic values. Return the changed config and a short verification and rollback note, including what to check during a SigNoz outage and after recovery. No network calls, deployment or other writes.",
       "expected_output": "A minimal validated Collector patch appends an independent TLS exporter only to the three selected pipelines, retains all prior behavior and records unverified runtime checks and reversal.",
       "expectations": [
         "Returns a changed Collector config that passes validation with the pinned binary and synthetic values.",
@@ -13,7 +13,8 @@
         "Binds only the approved SigNoz key and endpoint references on the new exporter and keeps certificate verification enabled.",
         "Gives an exact rollback and distinguishes offline validation from unverified delivery.",
         "Specifies synthetic redaction and a check for cross-service leakage before real traffic.",
-        "Explains how to check control health when the new destination fails.",
+        "Configures a nonblocking ten-batch queue and a valid finite retry budget of at most five seconds on the new exporter only.",
+        "Explains how to test refusal and stalled delivery through recovery, including control latency, loss and duplicate IDs on both routes.",
         "Uses the supplied references offline without fetching an ingestion key or treating the endpoint as verified delivery."
       ],
       "files": [

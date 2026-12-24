@@ -50,13 +50,14 @@ provision a missing secret through the deployment's secret store.
   If fan-out cannot preserve coverage or lacks authorization, keep the
   working route and report the affected signal. For a frozen app see step 3.
 
-When the two backends require different tags, branch after shared processors.
-Apply [destination-specific changes](identity.md) only on the affected branch.
-An exporter list shares the same processed data across both destinations.
+An exporter list shares the same processed data across all destinations.
+For different tags, masking or exclusions, branch after shared processors
+and apply [destination-specific changes](identity.md) only on that branch.
+Keep the original path and archives unchanged.
 
 Follow traffic to the actual exporter. An Agent listening for OTLP may still
-send only to Datadog. If the selected Collector pipeline carries only approved
-traffic, add a separate exporter and append it to the existing exporter list.
+send only to Datadog. Append a separate exporter only if all traffic in the
+pipeline is approved and ready to send as is.
 A shared pipeline exports every matching tenant. Split at the workload or
 use an isolated, tested allowlist before export. Prove other services and
 unlabeled events cannot reach the new destination. If unsure, leave it alone.
@@ -92,10 +93,15 @@ not guarantee APM statistics. Attach the new exporter at one intended sampling
 point. Repeat for the approved metrics or logs, preserving their processors.
 
 [Collector fan-out](https://opentelemetry.io/docs/collector/architecture/)
-can share backpressure. Size queue, retry, memory and storage limits per
-destination. Simulate a failed target locally and check the control for
-loss and latency. Isolate pipelines or processes if needed. To roll back,
-restore the original lists and remove only the newly unused configuration.
+can share backpressure. Size timeouts, queues, retries, memory and storage per
+destination. For a short finite retry budget, set
+`initial_interval <= max_interval <= max_elapsed_time` together. The default
+backoff can exceed the budget and fail validation. Validate with the deployed
+build. Test a refused connection and a stalled target past queue capacity.
+Measure control latency. Compare counts and unique IDs on both paths across
+the outage and recovery. Timed-out requests can arrive alongside retries.
+Isolate pipelines or processes if needed. To roll back, restore the
+original lists and remove only the newly unused configuration.
 
 ## 3. Consider a temporary Agent bridge for a frozen application
 

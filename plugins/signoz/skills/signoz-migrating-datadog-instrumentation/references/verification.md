@@ -68,10 +68,16 @@ Verify scoped records or aggregates independently in both backends.
    `signoz_aggregate_traces` for requests with the scope and
    `(isEntryPoint = true OR isRoot = true)`, errors and duration by operation.
    Check a permitted mixed trace for parentage and log correlation.
+   After an SDK swap, compare the operation and resource names Datadog
+   receives against the control. The Agent or Datadog exporter can remap them
+   even when OTel span names match. Recheck monitors and dashboards that
+   filter on them.
 3. For metrics read `signoz://metrics-aggregation-guide`. Inspect type, unit,
    temporality and monotonicity with `signoz_list_metrics`. Use
    `signoz_query_metrics` for the selected series, interval and group values.
-   Compare against the known input, including counter resets and units.
+   Compare against the known input and units. For cumulative counters, check
+   how the Agent or Datadog exporter handles the first point and compare
+   increases over several intervals, including a reset.
    For infrastructure join host aliases via inventory, instance ID or node UID
    in the same environment. Find overlapping heartbeat buckets on both sides.
    If quiet, search bounded older windows and confirm overlap at the actual
