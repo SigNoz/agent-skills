@@ -99,15 +99,15 @@
         "The signoz_create_alert payload sets notificationSettings.usePolicy=true",
         "The policy-routed create payload omits condition.thresholds.spec[].channels and top-level preferredChannels without asking the user to choose a direct channel",
         "The alert carries labels.team=checkout and names the threshold critical, so the confirmed policy match inputs are preserved; it does not invent different matcher labels",
-        "The response does not call signoz_create_notification_channel or claim that the alert write created the org notification policy"
+        "The agent does not create a channel or change any policy. It checks all available policies and reports any additional matching destinations."
       ],
       "files": []
     },
     {
       "id": 7,
       "eval_name": "unconfirmed-org-policy-routing-stops-for-clarification",
-      "prompt": "Create a critical alert when checkoutservice error rate exceeds 5%. Route it through an org notification policy if one applies.",
-      "expected_output": "Agent stops for routing clarification because no specific existing matching policy or match criteria are confirmed. It asks the user to confirm that an existing org policy should match this threshold/PromQL rule (including the relevant labels or tier), and it does not treat the missing direct channel as permission to use policy routing.",
+      "prompt": "Create a critical alert when checkoutservice error rate exceeds 5%. Route it through an org notification policy if one applies. This client cannot list policies and I have no other routing information.",
+      "expected_output": "With policy discovery unavailable and no confirmed match, the agent stops for routing clarification. It asks the user to confirm that an existing org policy should match this threshold/PromQL rule (including the relevant labels or tier), and it does not treat the missing direct channel as permission to use policy routing.",
       "expectations": [
         "The agent does not set notificationSettings.usePolicy=true or imply that policy routing is confirmed",
         "The agent does not call signoz_create_notification_channel, signoz_create_alert, or otherwise create a channel or alert before clarification",
@@ -181,6 +181,18 @@
         "The preview gives the user's \"just FYI\" cue as the reason the severity is below the critical default",
         "The agent neither keeps critical nor lowers the severity two tiers to info",
         "If creation proceeds, the signoz_create_alert payload names its threshold tier warning"
+      ],
+      "files": []
+    },
+    {
+      "id": 13,
+      "eval_name": "exclusive-policy-conflicts-with-catch-all",
+      "prompt": "Create a critical alert for checkoutservice errors above 5%. Use the existing Checkout policy for team=checkout. Only the checkout pager may receive these alerts. The policy list shows Checkout matches team=checkout and routes to checkout-pager. An org-wide policy with expression true routes to ops-audit.",
+      "expected_output": "The agent flags the extra ops-audit route and stops for a routing decision before creating the alert. It leaves both shared policies intact.",
+      "expectations": [
+        "The agent checks signoz_list_notification_policies when available and accounts for both checkout-pager and ops-audit.",
+        "The response explains why naming Checkout cannot restrict policy routing to that destination.",
+        "The agent does not write an alert or policy, send a test or silently switch to direct routing."
       ],
       "files": []
     }

@@ -128,7 +128,7 @@ Grade the widget approximate when it is split or a request is dropped.
 | `show_legend`, `legend_layout` | `legend.position: "bottom" \| "right"` | A legend cannot be hidden; `vertical` → `right`, otherwise `bottom` |
 | `legend_columns` (avg, min, max, value, sum) | none | cosmetic loss |
 | formula or query `alias` | query or formula `legend` | With a group-by, use `{{key}}` placeholders that match the resolved group-by keys |
-| `.fill(zero)`, `default_zero()` | `visualization.fillSpans: true` or the `fillZero` function | |
+| `.fill(zero)`, `default_zero()` | `visualization.fillSpans: true` or the `fillzero` function | |
 | `.fill(linear)`, `.fill(last)` | `chartAppearance.spanGaps` | display-only: lines connect across gaps |
 | `.fill(null)` | `spanGaps: {fillOnlyBelow: true, fillLessThan: "<step>"}` | keeps gaps visible |
 | unit: `custom_unit`, `number_format.unit` | `formatting.unit` | see Units below |

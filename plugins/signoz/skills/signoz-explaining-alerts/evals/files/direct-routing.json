@@ -1,0 +1,38 @@
+{
+  "mode": "offline_mcp_fixture",
+  "instructions": "Use only the attached tool responses. Do not query a live tenant.",
+  "responses": [
+    {
+      "tool": "signoz_get_alert",
+      "request": {"id": "019f0000-0000-7000-8000-000000000401"},
+      "response": {
+        "data": {
+          "id": "019f0000-0000-7000-8000-000000000401",
+          "alert": "Queue depth",
+          "ruleType": "threshold_rule",
+          "alertType": "METRIC_BASED_ALERT",
+          "disabled": false,
+          "notificationSettings": {"usePolicy": false},
+          "condition": {
+            "alertOnAbsent": true,
+            "thresholds": {
+              "kind": "basic",
+              "spec": [
+                {"name": "warning", "target": 50, "op": "above", "matchType": "at_least_once", "channels": ["queue-chat"]},
+                {"name": "critical", "target": 100, "op": "above", "matchType": "at_least_once", "channels": ["queue-pager"]}
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "tool": "signoz_get_alert_history",
+      "request": {"id": "019f0000-0000-7000-8000-000000000401", "timeRange": "7d", "order": "desc", "limit": 100},
+      "response": {
+        "data": {"items": [], "total": 0},
+        "note": "note: returned 0 rows (limit 100). All matching results returned (hasMore=false)."
+      }
+    }
+  ]
+}

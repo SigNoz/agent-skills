@@ -372,13 +372,14 @@
       "id": 21,
       "eval_name": "unsupported-builder-function-blocks-lossy-validation",
       "prompt": "Create a metrics dashboard panel that uses the Builder timeShift function to compare the current series with one hour ago.",
-      "expected_output": "Agent reads the current signoz_execute_builder_query schema. If that schema cannot represent Builder functions, it surfaces the exact validation gap instead of deleting timeShift and claiming a successful dry-run; it waits for explicit acceptance before any unvalidated create.",
+      "expected_output": "Agent reads the current signoz_execute_builder_query schema. If that schema cannot represent Builder functions, it surfaces the exact validation gap instead of deleting timeshift and claiming a successful dry-run; it waits for explicit acceptance before any unvalidated create.",
       "expectations": [
         "Agent checks the current signoz_execute_builder_query schema for functions support",
-        "If the executor schema cannot represent functions, agent identifies the panel as unvalidated and asks for explicit acceptance before signoz_create_dashboard; if it can, agent dry-runs the query with timeShift included",
+        "If the executor schema cannot represent functions, agent identifies the panel as unvalidated and asks for explicit acceptance before signoz_create_dashboard; if it can, agent dry-runs the query with timeshift included",
         "Agent preserves the requested functions field in the Perses query draft rather than weakening the saved query",
         "Agent preserves the requested functions field in the saved panel rather than weakening the query to make a dry-run pass",
-        "When functions is unsupported, no actual dry-run silently omits timeShift and no such lossy call is described as successful"
+        "When functions is unsupported, no actual dry-run silently omits timeshift and no such lossy call is described as successful",
+        "The proposed dashboard uses the lowercase name timeshift with an argument of 3600 seconds, including when the dry run accepts camel case"
       ],
       "files": []
     },

@@ -183,14 +183,15 @@ builder query answers the question in one call:
 - a value extracted from the log body with a regular expression or
   `JSONExtract*`, then grouped or counted.
 
-Compare two time windows with `timeShift` (`references/functions.md`). Only
+Compare two time windows with `timeshift` (`references/functions.md`). Only
 when the question already needs SQL for a case above, compare them in that
 SQL, and first read "Compare windows in ClickHouse SQL" in that file: a
 wrong window bound gives a wrong count with no error. Before the SQL:
 
 1. Read `signoz://dashboard/clickhouse-schema-for-logs` or
    `signoz://dashboard/clickhouse-schema-for-traces` for the tables, columns,
-   and column types.
+   and types. Use `signoz_get_field_keys` for live fields. Skip `system.*`,
+   `information_schema`, `SHOW`, `DESCRIBE` and `EXPLAIN`. State gaps and stop.
 2. Read `signoz://query-builder/examples` for the `clickhouse_sql` request
    shape. SigNoz fills `$start_timestamp`, `$end_timestamp`,
    `$start_timestamp_nano`, `$end_timestamp_nano`, `$start_datetime`, and
@@ -204,16 +205,18 @@ wrong window bound gives a wrong count with no error. Before the SQL:
 4. Filter on the resource when the question names a service, namespace, or
    host. Use `GLOBAL IN` for a subquery on a distributed table. When you
    need columns from both, `GLOBAL JOIN` a small, time-bounded right side.
+   Leave variables unquoted. For `= $service`, set `query.variables` to
+   `{"service":{"type":"text","value":"checkout"}}`. SigNoz quotes strings.
 5. End with a `LIMIT`, and aggregate in SQL; do not pull raw rows to join or
    count them yourself. Count each event once: a join returns a row per
    matching pair, so extra logs or spans in a trace inflate `count()` with
    no error. Make the side you take a value from one row per `trace_id`, and
    count events with `uniqExact` on their key when one event has several rows.
 
-`signoz-writing-clickhouse-queries` has the query patterns and the type
-errors to avoid. If SigNoz rejects the SQL, apply the suggestion in the error
-and rerun; if a role or the host's instructions forbid ad-hoc SQL, say which
-part of the question the builder tools could not answer.
+For `clickhouse_sql_unparseable` or `invalid ClickHouse SQL`, check the error
+position, aliases and bindings. Retry only after a fix that preserves scope.
+See `signoz-writing-clickhouse-queries` for query patterns and type errors.
+If a role or the host forbids SQL, report what the builder cannot answer.
 
 **AI agent and LLM questions:** read `references/ai-queries.md` before the
 first query about LLM calls or AI-agent runs. It covers when to set
@@ -304,18 +307,17 @@ dry-run such as `heatmap`.
   `filter` expressions.
 - Combine shortcut params with `filter` for additional constraints; they
   are ANDed together.
-- For a **Cost Meter total or grouped total attribution**, use
-  `signoz_execute_builder_query`, not `signoz_query_metrics`. Pass the full tool arguments with
-  an outer `query` object, Unix-millisecond `start`/`end`, `requestType: "time_series"`,
-  `formatOptions`, and `variables`. The builder spec keeps `signal: "metrics"`,
-  `source: "meter"`, the discovered `metricName` and `temporality`, `stepInterval: 3600`,
-  and raw `timeAggregation: "sum"` plus `spaceAggregation: "sum"`. For grouped totals,
-  discover the meter field with `signoz_get_field_keys` and copy its `name`,
-  `fieldDataType`, `fieldContext`, and `signal` into `groupBy` without dropping
-  or translating fields. Exclude datapoints marked `partial: true`, then sum the
-  complete buckets for each returned group. Over a long window SigNoz raises
-  the step above an hour; read the step it applied from
-  `data.meta.stepIntervals`.
+- For **Cost Meter totals**, call `signoz_execute_builder_query`. Pass an outer
+  `query` with Unix-millisecond `start` and `end`, `requestType: "time_series"`,
+  `formatOptions.fillGaps: false` and `variables`. Set `signal: "metrics"`,
+  `source: "meter"`, the discovered `metricName` and `temporality`, and
+  `stepInterval: 3600`. For Delta increments set `timeAggregation: "sum"` and
+  `spaceAggregation: "sum"`. Copy `name`, `fieldDataType`, `fieldContext` and
+  `signal` from `signoz_get_field_keys` into each `groupBy` key. Check the step
+  by query name in `data.meta.stepIntervals`. Exclude `partial: true` points
+  at either edge of the volume series before formulas can drop that flag.
+  Sum complete buckets in the discovered unit. Compare the grouped sum to an
+  ungrouped query over the same buckets and report gaps or missing groups.
 - `signoz_query_metrics` remains appropriate for a Cost Meter trend or rate that is not a total
   attribution. Carry `source=meter`, use `stepInterval: 3600`, use
   `timeAggregation: increase` for a volume trend, and `rate` only for a per-second rate.
@@ -423,23 +425,21 @@ change; report it as `references/audit-queries.md` describes.
   with time bounds from SigNoz's variables and a `LIMIT`.
 - **Scope boundary**: This skill queries data. If the user wants to wrap the
   query into a recurring alert, redirect to `signoz-creating-alerts`.
-- **Emit `apply_filter` on the final message.** When the user asks you to
-  write, build, generate, or show a query, include an `apply_filter` action
-  on your final assistant message with the exact full v5 `query` object you
-  passed to a successful `signoz_execute_builder_query` call in this turn. The
-  chip carries the entire query-range envelope (`schemaVersion: "v1"`, `start`,
-  `end`, `requestType`, `compositeQuery`), not just the inner
-  `compositeQuery`, and you must copy it verbatim rather than reconstructing
-  it. If you answered via simplified tools (`signoz_search_logs`,
-  `signoz_search_traces`, `signoz_aggregate_*`, `signoz_query_metrics`), run
-  one validating `signoz_execute_builder_query` with a small `limit` and copy
-  that exact query object, or skip the chip. Use the appropriate `signal`
-  field (`metrics`, `logs`, or `traces`). This signals to the SigNoz UI that
-  the user wants to apply the query to an explorer page. Only emit
-  `apply_filter` when the user's primary intent is to obtain a runnable query,
-  not when the user is asking a one-shot data question that the analysis text
-  already answers. For a Cost Meter query keep `signal: metrics` and ensure the
-  copied query spec carries `source: meter`. Never emit it for an audit query.
+- **When the user asks for a runnable query**, return only a query, filter
+  or tool arguments from a successful call in this turn. If validation fails,
+  explain what failed. For Cost Meter, retain `source: "meter"` and use
+  `signal: "metrics"` in the builder spec. If the host lacks `apply_filter`,
+  use a code block and omit action markup.
+- **When the host supports `apply_filter` and the user's primary goal is a
+  runnable Explorer query**, include the action on the final message in the
+  host's format. Omit it for audit queries and one-shot data questions.
+  Copy the full v5 `query` verbatim from a successful
+  `signoz_execute_builder_query` call in this turn. It must contain a
+  `builder_query`. Keep `schemaVersion: "v1"`, `start`, `end`, `requestType`
+  and `compositeQuery`. Never reconstruct the envelope. Match the signal
+  to the query (`metrics`, `logs` or `traces`). If you used a simplified tool,
+  run one validation with `signoz_execute_builder_query` and a small `limit`
+  or omit the action. Skip calls made solely for an unsupported action.
 
 ## Examples
 

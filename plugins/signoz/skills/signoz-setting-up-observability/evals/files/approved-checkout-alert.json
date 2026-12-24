@@ -1,0 +1,33 @@
+{
+  "alert": "Checkout panic logs",
+  "alertType": "LOGS_BASED_ALERT",
+  "annotations": {"summary": "Checkout emitted a panic log"},
+  "condition": {
+    "compositeQuery": {
+      "panelType": "graph",
+      "queries": [
+        {
+          "type": "builder_query",
+          "spec": {
+            "name": "A",
+            "signal": "logs",
+            "aggregations": [{"expression": "count()"}],
+            "filter": {"expression": "service.name = 'checkout' AND severity_text = 'ERROR' AND body CONTAINS 'panic'"},
+            "stepInterval": 60
+          }
+        }
+      ],
+      "queryType": "builder"
+    },
+    "selectedQueryName": "A",
+    "thresholds": {
+      "kind": "basic",
+      "spec": [{"name": "critical", "op": "above", "target": 0, "matchType": "at_least_once"}]
+    }
+  },
+  "evaluation": {"kind": "rolling", "spec": {"evalWindow": "5m", "frequency": "1m"}},
+  "labels": {"team": "checkout"},
+  "notificationSettings": {"usePolicy": true},
+  "ruleType": "threshold_rule",
+  "schemaVersion": "v2alpha1"
+}
