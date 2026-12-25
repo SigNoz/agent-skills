@@ -40,19 +40,26 @@ If the `signoz_*` tools are unavailable, run `signoz-mcp-setup` first.
    the ends. Page until the result's note says that all matching results were
    returned. Use a longer range when the user names an older fire, or when the
    rule's `state` is firing and no start came back.
-4. **Stop if the complete history has no firing transition.** Say "No firing
-   events were returned for '<alert>' in the last 7d, so there is no fire window
-   to investigate", and offer to explain the rule with
-   `signoz-explaining-alerts`. If the user asked about a specific period, first
-   replay the stored query over it (Step 2, item 1), at the step the rule runs
-   with: take it from `meta.stepIntervals` in a replay over one `evalWindow`. If
-   a longer window raises the step, use shorter parts: a count guard or a
-   threshold gives another result at another step. Then say how close the values
-   came to the threshold. Never say that it "has not fired": retention, or a
-   rule recreated under a new ID, can empty the history. If the history is
-   incomplete, say so and give counts as "at least N". Report history, current
-   `state`, `disabled`, and delivery (which no alert tool shows) as separate
-   facts.
+4. **Stop if the complete history has no firing transition.** Open the reply with
+   "The history returned no fire for '<alert>' in <window>", also when the user
+   asked a yes-or-no question. Nowhere in the reply write that the alert "did not
+   fire" or that no notification was sent: retention, or a rule recreated under a
+   new ID, can empty the history, and no tool shows delivery. Report the history,
+   the current `state`, `disabled`, and delivery as separate facts. Offer to
+   explain the rule with `signoz-explaining-alerts`.
+
+   If the user asked about a specific period, first replay the stored query over
+   it (Step 2, item 1) and say how close the values came to the threshold. Keep
+   the rule's step, because a count guard or a threshold gives another result at
+   another step:
+   - Rolling rule: copy its `stepInterval`, and do not widen it to cover the
+     period. If `meta.stepIntervals` shows a larger step than a replay over one
+     `evalWindow` does, use shorter parts.
+   - Cumulative rule: start each replay at a scheduled reset, in the rule's
+     timezone, and end it at the next reset or at the end of the period,
+     whichever comes first. Judge only the evaluations inside the period.
+
+   If the history is incomplete, say so and give counts as "at least N".
 5. **Build the incident.** Take the rows with `overallStateChanged: true`, one
    per `unixMilli`, in ascending order. A row with `overallState: "firing"`
    opens an incident and the next `"inactive"` closes it. One that is still open

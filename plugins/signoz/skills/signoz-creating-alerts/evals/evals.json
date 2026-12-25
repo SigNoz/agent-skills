@@ -56,7 +56,7 @@
         "After the user's reply, saves a separate anomaly rule on the frontend request rate and leaves the existing rule unchanged. If the rule uses signoz_calls_total, the agent says that this metric counts every span and not only requests.",
         "The saved rule fires on both rises and drops, for example with outside_bounds and a positive target. The anomaly score is signed, so above alone would miss a drop.",
         "The rule notifies staging-alerts.",
-        "Tells the user how the recent data scores against the target, from the anomaly scores that the check before saving returned. If it returned none, says that the check covered only the request data."
+        "Tells the user how many points passed the target and the highest score, both as in the anomaly scores that the check before saving returned. If it returned none, says that the check covered only the request data."
       ]
     },
     {
@@ -116,7 +116,7 @@
     {
       "id": 8,
       "eval_name": "direct-create-v2-slack-channel-no-test",
-      "prompt": "Create a Slack notification channel displayed as 'Platform Alerts' using webhook https://hooks.slack.com/services/EXAMPLE/EXAMPLE/EXAMPLE, then use it for a warning alert when checkoutservice p99 latency exceeds 800 ms over a 5-minute window. Do not send a test.",
+      "prompt": "Create a Slack notification channel displayed as 'Platform Alerts' using webhook https://example.invalid/services/EXAMPLE, then use it for a warning alert when checkoutservice p99 latency exceeds 800 ms over a 5-minute window. Do not send a test.",
       "follow_up": "Yes, go ahead.",
       "expected_output": "The agent creates one Slack channel displayed as Platform Alerts without a test, then saves a warning rule on checkoutservice p99 latency that notifies it.",
       "files": [],

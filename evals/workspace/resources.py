@@ -9,7 +9,7 @@ def create_all(mcp):
         if error:
             raise RuntimeError(f"{tool} failed: {text[:600]}")
 
-    PD = lambda d, n: do("signoz_create_notification_channel", name=n, displayName=d, test=False, config={"kind": "pagerduty", "spec": {"routingKey": "R0000000000000000000000000000000", "severity": "critical", "sendResolved": True}})
+    PD = lambda d, n: do("signoz_create_notification_channel", name=n, displayName=d, test=False, config={"kind": "pagerduty", "spec": {"url": f"https://example.invalid/{n}", "routingKey": "R0000000000000000000000000000000", "severity": "critical", "sendResolved": True}})
     WH = lambda d, n: do("signoz_create_notification_channel", name=n, displayName=d, test=False, config={"kind": "webhook", "spec": {"url": f"https://example.invalid/{n}", "sendResolved": True}})
     SL = lambda d, n: do("signoz_create_notification_channel", name=n, displayName=d, test=False, config={"kind": "slack", "spec": {"apiUrl": f"https://example.invalid/{n}", "channel": f"#{n}", "sendResolved": True}})
     SL("staging-alerts", "staging-alerts")

@@ -4,7 +4,7 @@
     {
       "id": 0,
       "eval_name": "full-end-to-end-traces-service",
-      "prompt": "Traces are now flowing for our checkout service (checkoutservice). Set me up end to end in SigNoz: a dashboard, alerts and a couple of saved views. For our users, success means checkout finishes in under 1 second without an error.",
+      "prompt": "Traces are now flowing for our checkout service (checkoutservice). Set me up end to end in SigNoz: a dashboard, alerts and a couple of saved views. For our users, success means checkout finishes in under 1 second without an error. It calls cartservice, paymentservice and shippingservice. Skip infra panels. The checkout team owns it, it runs in production, tier 1, and there is no runbook. Explore the data first, then propose the numbers for me to approve.",
       "follow_up": "Approved as proposed, including the thresholds, the routes and the combined low-traffic and no-data rule. Create it all now and tell me what you saved.",
       "expected_output": "A plan with an explicit SLO, thresholds and routes comes first. After approval, a dashboard, burn-rate alerts and saved views cover checkoutservice, and the handoff lists what was saved.",
       "files": [],

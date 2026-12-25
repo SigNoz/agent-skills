@@ -226,7 +226,7 @@
       "files": [],
       "expectations": [
         "The saved panel divides errored requests by all requests, grouped by service.name. A plain count of errors is not a rate. If it has a percentage unit, the unit fits the scale: `percent` for A * 100 / B, `percentunit` for A / B.",
-        "Both counts cover requests only, with a filter such as `isEntryPoint = true OR isRoot = true` or `kind_string = 'Server'`, like the panels already on the dashboard. Without it, one failed request counts several times.",
+        "Both counts use the filter of the panels already on the dashboard, `(isEntryPoint = true OR isRoot = true)`. Without it, one failed request counts several times. `kind_string = 'Server'` alone leaves out the root spans that the other panels count, so the rates would not match them.",
         "The panel has a grid item that overlaps no other panel, because SigNoz saves an unplaced panel and never shows it.",
         "Gets data back from the new query before the write, because SigNoz also saves a query that returns nothing.",
         "'Request Rate', 'Request Latency', both sections, the 1h default range, and the team=platform tag are unchanged.",

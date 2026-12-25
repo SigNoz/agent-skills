@@ -20,8 +20,9 @@ You need Docker, Python 3.9 or later, and a [signoz-mcp-server](https://github.c
 
 3. Wait about 20 minutes. The script first runs a payment incident of 8 minutes and CPU flapping of 12
    minutes, so that the alert rules have a history. It prints when the evals can start.
-4. Connect the agent under test to the URL and API key in `evals/workspace/state.json`, and run the
-   evals within 6 hours. Several of them ask about the incident "a few hours ago".
+4. Give the agent under test the MCP server, started with `SIGNOZ_URL` and `SIGNOZ_API_KEY` set to `url`
+   and `api_key` from `evals/workspace/state.json`. That URL is SigNoz itself, not an MCP endpoint. Run
+   the evals within 6 hours. Several of them ask about the incident "a few hours ago".
 
 Run the script on an empty SigNoz each time: a second run adds a second set of alerts and dashboards.
 The scripts write fake data, so they refuse a URL that is not local. `common.py` lists the environment
@@ -39,7 +40,8 @@ variables for other ports, credentials, and container names.
 
 ## Write an eval
 
-- Write the prompt as a user would type it, without dates, "today", or the names of tools and skills.
+- Write the prompt as a user would type it, without dates, "today", or the names of tools and skills,
+  unless a user would quote them, such as from an error message.
 - Expect outcomes: the saved object, the number, the explanation, the question asked, or the write that
   did not happen. Require a tool, an argument, or an order only when skipping it leaves the result
   wrong, unsafe, or unverified.

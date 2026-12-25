@@ -49,8 +49,9 @@ call the HTTP API or hand-edit dashboard JSON without them.
    end your turn, when the request:
    - deletes the dashboard. That cannot be undone, so show its name, id, and
      panels. If it cannot be fetched, as with a legacy dashboard, find its row in
-     `signoz_list_dashboards` and show the name and id from there. Call
-     `signoz_delete_dashboard` only after the user confirms;
+     `signoz_list_dashboards` and show the name and id from there. If its `source`
+     is not `user` or it is `locked`, say that it cannot be deleted, and stop.
+     Call `signoz_delete_dashboard` only after the user confirms;
    - removes a panel, a variable, or a `groupBy` key, replaces a whole query, or
      changes a query's signal or aggregation (such as p99 to avg);
    - could mean more than one panel;

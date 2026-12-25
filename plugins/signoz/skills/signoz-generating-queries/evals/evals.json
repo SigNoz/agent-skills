@@ -260,7 +260,7 @@
         "Reports two counts for each decline reason, one per hour, for two one-hour windows that touch and do not overlap",
         "The counts come from error.decline_reason in the body of paymentservice logs, and logs without a reason are not counted",
         "The counts cover all declines in both hours and match a successful result, not one page of rows",
-        "Shows a reason that occurs in only one of the hours with 0 for the other, instead of leaving it out",
+        "If a reason occurs in only one of the hours, shows it with 0 for the other instead of leaving it out",
         "States the time range of each hour"
       ]
     },

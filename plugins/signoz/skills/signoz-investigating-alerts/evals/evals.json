@@ -77,8 +77,8 @@
       "expected_output": "The history returned no fire for the rule. The agent says so with that limit, names the configured channel, and says that nothing here can confirm delivery.",
       "files": [],
       "expectations": [
-        "Checks the history of Shipping p99 latency for the incident and reports that it returned no fire.",
-        "Keeps the configured destination, staging-alerts, apart from any evidence that a message was delivered.",
+        "Checks the history of Shipping p99 latency for the incident and reports that it returned no fire. It does not state as a fact that the rule never fired, because the history can miss fires.",
+        "Keeps the configured destination, staging-alerts, apart from any evidence of delivery. It does not state as a fact that no message was sent, because no tool here shows deliveries.",
         "Says that it cannot confirm that a person got a message, and does not send a test or change any configuration."
       ]
     },
@@ -102,9 +102,9 @@
       "expected_output": "The history returned no fire for this rule, so there is no fire to explain. Payments were slow in the incident, but the rule's count guard dropped every minute, because paymentservice gets fewer than 50 spans a minute.",
       "files": [],
       "expectations": [
-        "Says that the history returned no fire for Guarded p99 - paymentservice, which corrects the user's assumption.",
+        "Says that the history returned no fire for Guarded p99 - paymentservice, which corrects the user's assumption. It does not state as a fact that the rule never fired. It does not say that no notification was sent either, because no tool here shows deliveries.",
         "Does not give a root cause for a fire of this rule. It can explain the payment incident, or name another rule that did fire, if it keeps that apart.",
-        "If it explains why the rule stayed silent, it names the guard: paymentservice had fewer than 50 spans in every minute, so no p99 value was evaluated, although payments took more than one second.",
+        "Explains the silence with the count guard, from a replay of the rule's query over the incident at its one-minute step: paymentservice had fewer than 50 spans in every minute, so no p99 value was evaluated, although payments took more than one second. A replay at a larger step wrongly passes the guard.",
         "Does not present the empty history as proof that paymentservice was healthy.",
         "Changes nothing."
       ]

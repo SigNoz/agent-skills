@@ -79,7 +79,7 @@ class Batch:
         if self.logs:
             post("logs", {"resourceLogs": [{"resource": res(s, **dict(x)), "scopeLogs": [{"scope": {"name": "demo"}, "logRecords": v}]} for (s, x), v in self.logs.items()]})
         if self.metrics:
-            post("metrics", {"resourceMetrics": [{"resource": res(s, **dict(x)), "scopeMetrics": [{"scope": {"name": "demo"}, "metrics": v}]} for (s, x), v in self.metrics.items()]})
+            post("metrics", {"resourceMetrics": [{"resource": res(s, **{"k8s.pod.name": f"{s}-7c9d-a", **dict(x)}), "scopeMetrics": [{"scope": {"name": "demo"}, "metrics": v}]} for (s, x), v in self.metrics.items()]})
         self.__init__()
 
 
@@ -149,11 +149,13 @@ def slot(b, t, width_s, scale, incident=False, flap=False):
     """One slot of telemetry covering [t-width, t] (seconds)."""
     tn = t * NS
     spread = lambda: tn - R.random() * width_s * NS
-    durs = {s: [] for s in SERVICES}
+    requests = {}  # (service, method, status): durations in seconds
     fails = 0
     for _ in range(max(1, int(scale))):
         d, e = journey(b, spread() - 6 * NS, incident)
-        durs["checkoutservice"].append(d)
+        status = 500 if e else 200
+        requests.setdefault(("checkoutservice", "POST", status), []).append(d)
+        requests.setdefault(("frontend", "POST", status), []).append(d + 0.015)
         fails += e
     for _ in range(max(1, int(scale * 2))):
         tr = uuid.uuid4().hex
@@ -162,8 +164,9 @@ def slot(b, t, width_s, scale, incident=False, flap=False):
         bad = R.random() < 0.005
         r = b.span("frontend", "HTTP GET /cart", "server", s0, d + 10, tr, attrs={"http.request.method": "GET", "http.route": "/cart", "http.response.status_code": 503 if bad else 200}, error="cart unavailable" if bad else None)
         b.span("cartservice", "oteldemo.CartService/GetCart", "server", s0 + 2e6, d, tr, r, {"rpc.system": "grpc", "db.system": "redis"}, "redis timeout" if bad else None)
-        durs["frontend"].append((d + 10) / 1000)
-        durs["cartservice"].append(d / 1000)
+        status = 503 if bad else 200
+        requests.setdefault(("frontend", "GET", status), []).append((d + 10) / 1000)
+        requests.setdefault(("cartservice", "GET", status), []).append(d / 1000)
         if bad:
             b.log("cartservice", s0, "ERROR", "redis timeout after 500ms while reading cart", tr, "", {"exception.type": "RedisTimeout"})
     # withdrawals: merchant id only on the span
@@ -204,8 +207,8 @@ def slot(b, t, width_s, scale, incident=False, flap=False):
         b.metric(s, "k8s.pod.cpu.usage", "{cpu}", gauge(tn, 0.25 + 0.1 * math.sin(phase)), **kw)
         b.metric(s, "k8s.pod.memory.working_set", "By", gauge(tn, 2.6e8 + 2e7 * math.sin(phase)), **kw)
         b.metric(s, "k8s.container.restarts", "{restart}", gauge(tn, 1 if s == "shippingservice" else 0), **kw)
-        if durs[s]:
-            b.metric(s, "http.server.request.duration", "s", hist(tn, durs[s], BOUNDS, width_s, **{"http.request.method": "POST" if s == "checkoutservice" else "GET", "http.response.status_code": 200}))
+    for (s, method, status), seconds in requests.items():
+        b.metric(s, "http.server.request.duration", "s", hist(tn, seconds, BOUNDS, width_s, **{"http.request.method": method, "http.response.status_code": status}))
     # searchservice serves more requests than any other service and reports them only as a metric
     b.metric("searchservice", "http.server.request.duration", "s", hist(tn, [R.uniform(0.01, 0.09) for _ in range(int(scale * 10))], BOUNDS, width_s, **{"http.request.method": "GET", "http.response.status_code": 200}))
     for i, h in enumerate(["prod-api-1", "prod-api-2", "prod-api-3"]):
@@ -221,7 +224,8 @@ def slot(b, t, width_s, scale, incident=False, flap=False):
     n = max(1, int(scale))
     b.metric("paymentservice", "payment.attempts", "{attempt}", {"sum": {"aggregationTemporality": 2, "isMonotonic": True, "dataPoints": counter("pay", tn, max(0, n - fails), outcome="success")["dataPoints"] + counter("pay", tn, fails + (1 if R.random() < 0.1 else 0), outcome="failed")["dataPoints"]}})
     for s in ["cartservice", "checkoutservice"]:
-        b.metric(s, "app.cart.value", "USD", {"sum": counter("cart" + s, tn, 0, monotonic=False, absolute=60 + 12 * math.sin(phase) + R.random() * 5)})
+        for pod in (f"{s}-7c9d-a", f"{s}-7c9d-b"):
+            b.metric(s, "app.cart.value", "USD", {"sum": counter("cart" + pod, tn, 0, monotonic=False, absolute=60 + 12 * math.sin(phase) + R.random() * 5)}, **{"k8s.pod.name": pod})
     b.metric("adservice", "jvm.memory.used", "By", gauge(tn, 3.1e8 + 6e7 * math.sin(phase * 3), **{"jvm.memory.type": "heap", "jvm.memory.pool.name": "G1 Old Gen"}))
     b.metric("adservice", "jvm.memory.limit", "By", gauge(tn, 5.4e8, **{"jvm.memory.type": "heap", "jvm.memory.pool.name": "G1 Old Gen"}))
     b.metric("adservice", "jvm.thread.count", "{thread}", gauge(tn, 41 + int(3 * math.sin(phase))))
