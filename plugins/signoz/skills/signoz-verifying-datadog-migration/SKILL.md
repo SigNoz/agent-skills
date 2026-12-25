@@ -35,7 +35,7 @@ perform steps 2 to 4 and return the verdict. Give it only these inputs.
 - Which agent owns step 3 and whether reporting is off or already attempted.
   Assign step 3 to the fresh verifier if it has the feedback tool on
   the selected connection. Otherwise (including read-only subagents in
-  Noz), assign **checks only** and keep step 3 in the caller. Wait for
+  Noz), assign checks only and keep step 3 in the caller. Wait for
   its verdict, validate the findings and finish step 3 before replying.
   Never give two agents permission to submit.
 
