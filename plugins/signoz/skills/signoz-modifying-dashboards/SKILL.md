@@ -32,8 +32,7 @@ call the HTTP API or hand-edit dashboard JSON without them.
    change a team dashboard with the same title instead. To look one up, pass
    `systemName` alone to `signoz_get_dashboard`, never as the `id`. If several
    match, ask which one. If its row has `legacy: true`, stop and explain that it
-   needs migration or repair first. It can still be deleted: go to step 4 and
-   confirm with the name and id from the row.
+   needs migration or repair first. It can still be deleted: go to step 4.
 
    If the user wants a new dashboard instead, load the
    `signoz-creating-dashboards` skill and follow it.
@@ -48,8 +47,10 @@ call the HTTP API or hand-edit dashboard JSON without them.
 
 4. **Confirm before anything is lost or unclear.** Ask the user to confirm, and
    end your turn, when the request:
-   - deletes the dashboard. That cannot be undone, so show its name, link, and
-     panels. Call `signoz_delete_dashboard` only after the user confirms;
+   - deletes the dashboard. That cannot be undone, so show its name, id, and
+     panels. If it cannot be fetched, as with a legacy dashboard, find its row in
+     `signoz_list_dashboards` and show the name and id from there. Call
+     `signoz_delete_dashboard` only after the user confirms;
    - removes a panel, a variable, or a `groupBy` key, replaces a whole query, or
      changes a query's signal or aggregation (such as p99 to avg);
    - could mean more than one panel;

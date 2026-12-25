@@ -204,9 +204,10 @@ them fires: a fire also depends on the evaluation window and `matchType`.
   count covers only the returned groups.
 - For an anomaly rule, keep the anomaly function and, for the dry-run only, add
   the argument `{"name": "seasonality", "value": "<the rule's seasonality>"}`.
-  Count the points in `anomalyScores` that pass the target. A score of `NaN` or
-  `Inf` means that the baseline is flat: count it as not scored. If no point has
-  a score, say that this checks the data and not the scoring.
+  Count the points in `anomalyScores` whose score is a finite number that passes
+  the target, and say how many had none (`NaN` or `Inf`: the baseline is flat or
+  missing). If no score is finite, say that this checks the data and not the
+  scoring.
 - For a crash-log alert from step 3, skip the count.
 
 ## 6. Settle the routing
