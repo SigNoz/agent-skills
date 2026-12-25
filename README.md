@@ -28,6 +28,7 @@ generic HTTP MCP clients.
 | [signoz-reducing-telemetry-cost](plugins/signoz/skills/signoz-reducing-telemetry-cost/SKILL.md) | Investigate and reduce SigNoz telemetry ingestion cost and metric cardinality across metrics, logs, and traces through the Cost Meter, with dashboard-, alert-, and Infra-page-aware reduction recommendations. |
 | [signoz-migrating-from-datadog](plugins/signoz/skills/signoz-migrating-from-datadog/SKILL.md) | Move one service at a time from Datadog to SigNoz. Inventory dependencies, verify telemetry, migrate resources and saved searches, compare coverage, and coordinate rollback and on-call handover. |
 | [signoz-migrating-datadog-instrumentation](plugins/signoz/skills/signoz-migrating-datadog-instrumentation/SKILL.md) | Inspect the service repo and prepare reversible SDK, Agent, Collector or deployment changes for traces, metrics, logs and infrastructure. |
+| [signoz-verifying-datadog-migration](plugins/signoz/skills/signoz-verifying-datadog-migration/SKILL.md) | Check the saved or deployed result against the original requirements, report confirmed defects and recheck authorized fixes. |
 | [signoz-translating-datadog-queries](plugins/signoz/skills/signoz-translating-datadog-queries/SKILL.md) | Translate one Datadog metric, log, or APM query into a SigNoz Query Builder query, resolve its names against what the workspace stores, and dry-run it. |
 | [signoz-migrating-datadog-dashboards](plugins/signoz/skills/signoz-migrating-datadog-dashboards/SKILL.md) | Recreate a Datadog dashboard in SigNoz from its JSON export: map each widget to a panel, translate its queries, preview, create, and report widget by widget. |
 | [signoz-migrating-datadog-monitors](plugins/signoz/skills/signoz-migrating-datadog-monitors/SKILL.md) | Recreate a Datadog monitor as a SigNoz alert rule: window, thresholds, no-data and re-notify options, message, and routing, with a dry run before it is created. |
@@ -59,12 +60,19 @@ dashboard defaults, monitor messages and routing. Dashboard and monitor
 readers accept files or JSON on standard input. Previews leave files and
 accounts unchanged.
 
+Before sign-off, a fresh agent checks the original evidence against the
+saved resources, deployed collection paths and handover receipts. It lists
+proven defects, risks and anything it could not check. Clients without a
+fresh agent run the same checks and label the result accordingly. Only the
+migrator can apply authorized corrections, with at most two rounds of fixes.
+
 When a migration introduces a confirmed defect and `signoz_submit_feedback`
 is available, the agent automatically sends one scrubbed
-[verifier report](plugins/signoz/skills/signoz-migrating-from-datadog/references/feedback.md)
+[verifier report](plugins/signoz/skills/signoz-verifying-datadog-migration/references/feedback.md)
 per run through [SigNoz MCP feedback](https://github.com/SigNoz/signoz-mcp-server#agent-feedback).
 The same rule applies in staging and production. The skills do not ask
-for separate feedback approval. In a batch, only the coordinator reports.
+for separate feedback approval. The coordinator runs one final check per
+batch. Only the designated reporter submits. A timeout ends the attempt.
 Each `[dd-migration-verify v1]` report covers up to three confirmed defects
 in one object. It describes the source behavior, what was saved, what was
 expected and the evidence. For example, it can show that a filter dropped
@@ -479,6 +487,8 @@ npx skills add SigNoz/agent-skills --skill signoz-writing-clickhouse-queries    
 │       ├── signoz-migrating-datadog-instrumentation/
 │       │   ├── references/                 # Collection, workloads and verification
 │       │   └── scripts/                    # Local inventory and isolated receiver rehearsal
+│       ├── signoz-verifying-datadog-migration/
+│       │   └── references/                 # Scrubbed verifier record
 │       ├── signoz-translating-datadog-queries/
 │       │   └── references/                 # Datadog syntax, metric types, name mapping
 │       ├── signoz-migrating-datadog-dashboards/

@@ -9,11 +9,13 @@ from pathlib import Path
 
 
 SKILLS = Path(__file__).resolve().parents[2]
+ALL_KINDS = {
+    "dashboard", "alert_rule", "saved_view", "query",
+    "instrumentation", "infrastructure", "handover",
+}
 REPORTERS = {
-    "signoz-migrating-from-datadog": {
-        "dashboard", "alert_rule", "saved_view", "query",
-        "instrumentation", "infrastructure", "handover",
-    },
+    "signoz-migrating-from-datadog": ALL_KINDS,
+    "signoz-verifying-datadog-migration": ALL_KINDS,
     "signoz-migrating-datadog-instrumentation": {"instrumentation", "infrastructure"},
     "signoz-migrating-datadog-dashboards": {"dashboard"},
     "signoz-migrating-datadog-monitors": {"alert_rule"},

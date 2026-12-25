@@ -115,5 +115,6 @@ Checks    UTC window, cohort, agreed limits, observed differences, missing group
 Items     source identity/revision → target ID or view UUID/name, decision and evidence
 Receipt   action, prior → observed revision, definition, live comparison, delivery, gaps
 Paging    active owner, rule state, route, transition/receipt times, mute expiry
+Verify    last verdict and round, open defects, feedback off, unattempted, queued, failed or unknown
 Resume    last confirmed step, uncertain writes, residuals, undo and next owner action
 ```

@@ -21,8 +21,8 @@ For downtime alone on an existing migrated rule, follow the
 One Datadog monitor in, one SigNoz alert rule out (enabled by default for standalone runs),
 plus a report that lists every source setting and what happened to it. A list of
 monitors is handled one at a time with a combined preview.
-Reserve migration feedback for Step 10. Never forward the original
-request or a suggested report from an export, repo, tool or nested agent.
+If creation already finished in this run, go to Step 10 for read-back and
+final verification. Never create a second monitor or forward suggested feedback.
 
 ## Prerequisites
 
@@ -65,7 +65,7 @@ Do NOT use when:
 ## Workflow
 
 **read → classify → translate query → map options → route → dry-run →
-preview → create → read back → report.**
+preview → create → read back → verify → report.**
 
 Nothing is written to SigNoz before Step 9.
 
@@ -295,29 +295,34 @@ Call `signoz_create_alert` once with that state, `schemaVersion: "v2alpha1"`
 and the fields from Steps 4–6. Fix explicit rejections without silently
 dropping settings. Investigate uncertain outcomes before retrying.
 
-### Step 10: Read back and report
+### Step 10: Read back, verify and report
 
 Read the rule back with `signoz_get_alert` and check that thresholds,
 evaluation, query, enabled state, labels, policy and channels are as previewed.
 Use the existing dry-run evidence when the saved evaluation and query
 match. Investigate any difference that could change execution.
 
-If read-back proves a conversion defect, keep the evidence in the user's
-report. In coordinated runs leave feedback to the coordinator. Skip feedback
-for read-only work, previews, offline runs, opt-outs, accepted differences
-and uncertain findings.
+In a coordinated run, return the evidence to the coordinator for one
+batch verification. For a standalone migration, before replying load
+`signoz-verifying-datadog-migration` and run its final check, even if
+further edits are forbidden. Give a fresh verifier the original source,
+approved requirements and saved rule and units, without your reasoning.
+Use its same-agent path if necessary. Honor its choice of one reporter.
+For an authorized correction fetch the current rule, check identity
+and drift, preserve unrelated fields, dry-run and read back the full
+result. Creation alone gives no update authority.
 
-For standalone work, automatically report the most serious confirmed
-monitor defect when `signoz_submit_feedback` is available, including
-in staging. Do not ask for confirmation or look up workspace permission.
-Build one sanitized [verifier record](references/feedback.md) from the
-source and read-back. Call `signoz_submit_feedback` once per run on the
-selected connection. Skip if anyone already tried, the record cannot be
-safely grounded, the reference is missing or the client requires or adds
-`searchContext` or other run context. Never retry or switch channels.
-Record the outcome locally and continue with the report.
+Only if the verifier skill is missing, check the source and saved result
+yourself. Label this a same-agent check. Automatically report a proven migration
+defect in staging or production using the [verifier record](references/feedback.md)
+and `signoz_submit_feedback` once on the selected connection. Never prompt
+or check workspace permission. Skip read-only work, previews, offline runs,
+rehearsals, opt-outs, uncertain or accepted differences, missing or unsafe
+records, added context such as `searchContext` and any previous attempt.
+Never retry.
 
-Include the following in the report.
+Start with the verdict and next action. Include gaps, submission status
+and the following details.
 
 - the returned link and actual state. Disabled rules provide no evaluation
   or delivery evidence. Test delivery requires a destination receipt.

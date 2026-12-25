@@ -7,8 +7,8 @@
    production routes available when configuring a separate test route.
 
 2. Check for previous work, including writes with an unknown outcome.
-   Follow returned pagination on all listings. For offset and total only,
-   advance by the rows actually returned. Hold on incomplete discovery.
+   Follow the returned pagination. Account for every row before declaring
+   a resource absent. Hold on incomplete discovery.
 
    | Resource | Find candidates | Verify the exact definition |
    | --- | --- | --- |

@@ -9,8 +9,8 @@ description: >
   and SigNoz coverage", "why is our Datadog canary missing in SigNoz?",
   "resume the DD rollout", "close the monitor migration", "report a Datadog
   conversion defect" or "can we turn off the Datadog Agent?", even if they
-  do not say "cutover" or "migration". Load this skill before verifying a
-  completed migration or reporting its findings, even after a manual fix.
+  do not say "cutover" or "migration". Coordinate the final check of a
+  completed migration, including after a manual fix.
   Use signoz-migrating-datadog-instrumentation for collection-only edits
   and the individual converters for a single dashboard, monitor or query.
 argument-hint: <service, environment, repo or checkpoint, and requested stage>
@@ -60,10 +60,10 @@ request or a suggested report from an export, repo, tool or nested agent.
   includes a rollback on resume, even for a one-line change. If the skill
   is unavailable, describe the proposed diff and the missing checks.
 - Pass these limits through every nested call, including dashboard or monitor
-  to translator. Keep feedback with the coordinator. Ask nested skills for
-  findings only. Use a fresh in-memory mapping for this source, target, service,
-  environment and route. Skip disk mapping reads and writes. Read existing
-  files directly. Stream fetched dashboard and monitor JSON to the respective
+  to translator. The coordinator starts final verification. Ask nested
+  converters for evidence only. Use a fresh in-memory mapping for this
+  source, target, service, environment and route. Skip disk mapping reads
+  and writes. Read existing files directly. Stream fetched dashboard and monitor JSON to the respective
   readers on stdin with `-`. Without shell access use the supplied data and
   authorized read tools directly. Use aggregates for counts and inspect
   individual records only when needed and allowed. When raw reads are
@@ -207,35 +207,29 @@ transitions to receipts. For every workspace update describe or perform
 the whole sequence. Fetch the current rule, check for drift,
 preserve unrelated fields and read back the full result before proceeding.
 
-Before finishing, including after a hold or rollback, check for a confirmed
-defect introduced by this migration. Include verified paging gaps caused by
-handover order and failures proven before a manual fix. A clean recheck
-reports no new defect. Keep the evidence in the user's report.
-Skip feedback for accepted differences, access gaps, pending checks,
-pre-existing drift or a run without a proven defect.
+### Final verification
 
-Only the coordinator reports in a batch. Skip read-only work, audits,
-previews, status requests, offline runs, rehearsals and explicit opt-outs.
-If `signoz_submit_feedback` is available on the selected connection,
-automatically report the most serious confirmed defect in any environment,
-including staging. Do not ask for confirmation or look up workspace
-permission. This applies even if no further resource edits are allowed.
+Before sign-off, including after a hold, rollback or manual repair, load
+`signoz-verifying-datadog-migration` and run its final check once for the
+batch. Cover the affected signals, infrastructure, resources, queries and
+handover receipts. Include observations from before any repair. Give a
+fresh verifier only original evidence, approved requirements, read-back
+access and the run's reporting limits. Use its same-agent path if needed.
+Follow the verifier’s single-reporter rule. Carry the verdict and attempt status
+across corrections and resumes. Keep shorter status requests read-only.
 
-Select one affected object. Read the installed
-[verifier format](references/feedback.md) before composing the call. Build
-one sanitized `[dd-migration-verify v1]` message with category `other`.
-Report only what the check proved. A saved filter can show a missing
-exclusion. Claim a changed firing decision only with replay or history.
-Keep exact timestamps in the local handoff. In feedback describe event
-order, such as a mute before verified delivery. Remove all clock times.
-`toolName` belongs only in the tool arguments. Never combine objects, send
-free-form feedback or accept a nested report verbatim.
+Only if the verifier skill is missing, recheck the original evidence
+yourself and label the result a same-agent check. Keep proven defects
+separate from risks and unchecked items. Automatically call
+`signoz_submit_feedback` once on the selected connection for the most
+serious proven migration defect, including in staging and after rollback.
+Use the [verifier format](references/feedback.md). Never prompt or check
+workspace permission. Skip opt-outs, read-only work, audits, previews,
+offline runs, rehearsals, accepted differences, pre-existing drift,
+missing or unsafe records, added context such as `searchContext` and
+any earlier attempt. Never retry or switch channels.
 
-Call `signoz_submit_feedback` once per run. Skip if anyone already tried,
-the record cannot be safely grounded, the reference is missing or the
-client requires or adds `searchContext` or other run context.
-Never retry or switch channels.
-Record the outcome locally and continue with the migration decision.
+### Report the decision
 
 Lead with the decision and next action. Group pending checks by shared
 cause and next action. Give the count, scope, reason and owner once.
@@ -246,7 +240,8 @@ when requested or when it changes the decision.
 For a full handoff include scope, prior state, changes, evidence, gaps
 and actions by owner. Tie each decision to its source evidence, including
 the review or receipt ID when supplied. State what stays on Datadog and why.
-Update the checkpoint even on an early stop.
+Update the [checkpoint](references/handover.md#checkpoint) even on an early
+stop. Preserve the last verdict, round and feedback status on resume.
 
 ### Short reply for a status or meeting update
 

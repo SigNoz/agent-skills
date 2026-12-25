@@ -47,11 +47,12 @@ decide in this order.
 
 After a write, compare the saved source, filters and grouping with the
 preview. Fetch the view by ID with `signoz_get_view` if the response is
-incomplete. Return findings to the migration coordinator. For a standalone
-import, if read-back proves a conversion defect and feedback is permitted,
-use only the reporting instructions in `signoz-migrating-from-datadog`
-step 6. Skip feedback if those instructions are unavailable. A held write
-or an accepted empty window is not a conversion defect.
+incomplete. Return evidence to the migration coordinator in a batch.
+For a standalone Datadog import, run the final check in
+`signoz-verifying-datadog-migration` before replying. Only its assigned
+reporter may submit. If the skill is missing, use the same-agent fallback
+in `signoz-migrating-from-datadog` step 6 if installed. A held write or
+an accepted empty window does not prove a defect.
 
 ## Prerequisites
 

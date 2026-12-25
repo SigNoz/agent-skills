@@ -9,9 +9,12 @@ argument-hint: <a Datadog query, or a Datadog widget/monitor query object>
 Translate one Datadog query and resolve its names against the workspace.
 For a dashboard or monitor migration, load this skill once and apply it to
 each query. The caller owns the dry run of the final panel or alert query.
-Run Step 6 here for standalone translations. All SigNoz calls are read-only.
-Return confirmed translation defects to the caller. Never submit migration
-feedback from this skill, including on a tool error.
+Run Step 6 here for standalone translations. Translation is read-only.
+Return findings to the caller for a nested query. Never submit feedback
+from a translation or a dry run. To finish checking a query already
+migrated on its own, hand the original and executed queries and replay
+evidence to `signoz-verifying-datadog-migration` for the final check.
+Preserve any read-only or no-feedback request.
 
 ## Prerequisites
 
