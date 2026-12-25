@@ -52,8 +52,8 @@ write in advance.
    user has not already accepted an empty view in plain words, show the filter
    and the window, ask whether to save anyway, revise, or stop, and end your
    turn. "Go ahead" or "don't ask" does not accept an empty view. An unattended
-   run without that acceptance does not save. For a PromQL or SQL envelope,
-   apply this to the result of step 5.
+   run without that acceptance does not save an empty view. For a PromQL or SQL
+   envelope, apply this to the result of step 5.
 5. **Run the queries you will save** with `signoz_execute_builder_query`, taking
    `start` and `end` from the Unix-ms window that step 4's result, or any call
    with `timeRange`, reports. Give each standalone builder query and formula

@@ -25,11 +25,12 @@ call any cut safe.
 If the `signoz_*` tools are unavailable, run `signoz-mcp-setup` first. If one
 tool is missing, report that gap and continue with the rest.
 
-To check or change an ingestion limit, read `references/ingestion-limits.md` and
-follow it instead of the steps below. Otherwise always start with step 1. A full
-investigation then runs steps 2 to 4 for every signal that has Cost Meter data,
-the most expensive first. A question about one signal runs only that signal's
-step. Logs and traces also need step 5.
+To check the limits of a key whose public ID you know, or to change a limit,
+read `references/ingestion-limits.md` and follow it instead of the steps below.
+To find out which keys reach their limit, do items 1, 2, 6, and 7 of step 1.
+Otherwise always start with step 1. A full investigation then runs steps 2 to 4
+for every signal that has Cost Meter data, the most expensive first. A question
+about one signal runs only that signal's step. Logs and traces also need step 5.
 
 Before you name an env var, config key, flag, or snippet in any recommendation,
 check it in the documentation of that library or of the OpenTelemetry Collector:
@@ -88,10 +89,11 @@ check it, say that it is unconfirmed, and do not present it as a step to apply.
      that volume supports it. Report suspected throttling until exporter
      rejections or other drop evidence from those hours confirm it. A key that
      stops on schedule while its daily volume varies is not at a limit.
-   - For each such key, report the signal, the volume it reaches each day, and
-     the hours without data. If the limit does bind, a cut on that key first
-     refills the lost hours, so report it as hours of data regained, never as a
-     cost cut. Do not estimate the dropped volume from the accepted data.
+   - For each confirmed or suspected key, report the signal, the volume it reaches
+     each day, and the hours without data. If the limit does bind, a cut on that
+     key first refills the lost hours, so report it as hours of data regained,
+     never as a cost cut. Do not estimate the dropped volume from the accepted
+     data.
    - Shares measured over cut-off hours are skewed: use the hours before the
      cut-off, or say so.
 
