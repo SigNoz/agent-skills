@@ -27,10 +27,12 @@ tool is missing, report that gap and continue with the rest.
 
 To check the limits of a key whose public ID you know, or to change a limit,
 read `references/ingestion-limits.md` and follow it instead of the steps below.
-To find out which keys reach their limit, do items 1, 2, 6, and 7 of step 1.
-Otherwise always start with step 1. A full investigation then runs steps 2 to 4
-for every signal that has Cost Meter data, the most expensive first. A question
-about one signal runs only that signal's step. Logs and traces also need step 5.
+To find out which keys reach their limit, look up the ingestion-key field as in
+step 1, item 6, then do item 7 with the coverage call of item 3 for every
+signal, grouped by that field. Otherwise always start with step 1. A full
+investigation then runs steps 2 to 4 for every signal that has Cost Meter data,
+the most expensive first. A question about one signal runs only that signal's
+step. Logs and traces also need step 5.
 
 Before you name an env var, config key, flag, or snippet in any recommendation,
 check it in the documentation of that library or of the OpenTelemetry Collector:
