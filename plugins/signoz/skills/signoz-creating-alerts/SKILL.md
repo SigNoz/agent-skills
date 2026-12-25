@@ -137,14 +137,15 @@ Check these yourself, because most of them save without an error:
 Follow the user's words for the window and the match: "at any point" is
 `matchType: "at_least_once"`, "for 5 minutes straight" is `"all_the_times"`, and
 "more than 50 in 5 minutes" is `"in_total"`: the others compare single
-`stepInterval` buckets or their average, never the sum of the window. Otherwise
-use `"on_average"` for CPU, memory, and latency, `"at_least_once"` for error
-counts and error rates, a 5m window, and a 1m frequency. For an SLO burn rate,
-read `references/burn-rate-rule.md` and use its query. Do not copy extras from the
-examples that the user did not ask for: leave `renotify` off and add no filter of
-your own. In the annotations, `summary` is one line with the scope and
-`{{$value}}`; `description` adds `{{$threshold}}`, the group values, and where to
-look.
+`stepInterval` buckets or their average, never the sum of the window. A metric
+counter also needs `timeAggregation: "increase"` there, because `rate` adds up
+per-second values. Otherwise use `"on_average"` for CPU, memory, and latency,
+`"at_least_once"` for error counts and error rates, a 5m window, and a 1m
+frequency. For an SLO burn rate, read `references/burn-rate-rule.md` and use its
+query. Do not copy extras from the examples that the user did not ask for: leave
+`renotify` off and add no filter of your own. In the annotations, `summary` is
+one line with the scope and `{{$value}}`; `description` adds `{{$threshold}}`,
+the group values, and where to look.
 
 **Severity.** Name each threshold tier by its severity:
 

@@ -159,9 +159,11 @@ index.
 | `lower(body) ILIKE '%x%'` | no | sometimes; use `LIKE` |
 | `body LIKE`, `hasToken(body, ...)`, `position(body, ...)`, `positionCaseInsensitive(body, ...)` | no | no |
 
-Rewrite every predicate in the last row to `lower(body) LIKE '%foo%'` or
-`hasToken(lower(body), 'foo')`. Write the literal in lower case, and escape `%`
-and `_` in it. Other characters need no escape.
+Rewrite `hasToken(body, 'Foo')` to `hasToken(lower(body), 'foo')`, and the other
+predicates in the last row to `lower(body) LIKE '%foo%'`. Write the literal in
+lower case, and escape `%` and `_` in it. The rewritten form ignores case. When
+the user needs an exact-case match, keep the original condition too:
+`lower(body) LIKE '%foo%' AND body LIKE '%Foo%'`.
 
 `hasToken` matches whole runs of letters and digits. A needle with a separator, such
 as a space, `-`, `.`, `/`, or `_`, fails with `Code: 36, BAD_ARGUMENTS`, so

@@ -72,11 +72,12 @@ This form is for one series without grouping:
 ```promql
 clamp_max(
   (sum(increase({"payment.attempts", outcome="failed"}[1h])) or vector(0)) / sum(increase({"payment.attempts"}[1h])) * 100,
-  scalar((sum(increase({"payment.attempts", outcome="failed"}[5m])) or vector(0)) / sum(increase({"payment.attempts"}[5m])) * 100)
+  scalar((sum(increase({"payment.attempts", outcome="failed"}[5m])) or vector(0)) / clamp_min(sum(increase({"payment.attempts"}[5m])) or vector(0), 1) * 100)
 )
 ```
 
-`or vector(0)` gives 0% while no failure has been counted yet. Do not join the
-windows with `and ... > 7.2`: that drops every point whose short ratio is at or
-below the target, so a healthy dry-run looks empty and the last breach lingers
-after recovery.
+`or vector(0)` gives 0% while no failure has been counted yet, and `clamp_min`
+gives 0% when the short window has no requests, so the rule recovers. Do not
+join the windows with `and ... > 7.2`: that drops every point whose short ratio
+is at or below the target, so a healthy dry-run looks empty and the last breach
+lingers after recovery.
