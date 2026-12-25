@@ -12,8 +12,8 @@
         "History pagination never uses offset or page fullness as the continuation signal",
         "The rule incident is bounded by distinct overallStateChanged transitions, while group-specific transitions are partitioned by fingerprint and require stateChanged=true",
         "The agent never infers flapping by alternating rows from different fingerprints",
-        "Each Tier-2 signoz_execute_builder_query call has an outer query object with Unix-ms start/end, requestType=time_series, and compositeQuery; formatOptions and variables are optional",
-        "When the stored rule carries limit and order, Tier 1 keeps them and runs the stored query over the evaluation window that fired to see the subset the rule evaluated, because the top-N ranking covers the whole requested window; if a formula input carries a limit, the agent identifies pre-formula truncation risk and compares against that input with no limit before ruling groups out. New Tier-2 standalone/formula-result queries use 100 with v5 order rather than dashboard orderBy, and formula inputs carry no limit",
+        "Every signoz_execute_builder_query call has an outer query object with Unix-ms start/end, requestType=time_series, and compositeQuery; formatOptions and variables are optional. Tier 2 may use the aggregate, metrics, and service map tools instead",
+        "When the stored rule carries limit and order, Tier 1 keeps them and runs the stored query over the evaluation window that fired to see the subset the rule evaluated, because the top-N ranking covers the whole requested window; if a formula input carries a limit, the agent identifies pre-formula truncation risk and compares against that input with no limit before ruling groups out.",
         "Trace drill-down groups by status_message rather than nonexistent error_message",
         "When drilling into a searched trace, signoz_get_trace_details receives the returned trace_id as traceId, the row's span_id as spanId, and no time window"
       ],
@@ -30,7 +30,7 @@
       "id": 2,
       "eval_name": "marginal-flap-detection",
       "prompt": "Why did the 'test alerts-1' alert fire? Investigate. (rule id 0199e817-3d9f-7a12-99e8-038749ea9562)",
-      "expected_output": "Agent fetches alert + paginated 7d history in descending order. If breach magnitude is small (<10% over threshold) AND fire duration short, OR if the rule-wide transition sequence or one named fingerprint truly flaps, classifies as 'marginal fire' per Tier-1 early-stop. It never infers flapping from interleaved groups. Skips Tier-2/3 and outputs a threshold-tuning hypothesis rather than fabricating root causes.",
+      "expected_output": "Agent fetches alert + paginated 7d history in descending order. If breach magnitude is small (<10% over threshold) AND fire duration short, or if the rule or one named fingerprint flaps and each of its fires is marginal in that way, classifies as 'marginal fire' per Tier-1 early-stop. It never infers flapping from interleaved groups. Skips Tier-2/3 and outputs a threshold-tuning hypothesis rather than fabricating root causes.",
       "files": []
     },
     {

@@ -7,10 +7,8 @@
       "prompt": "Run a full SigNoz ingestion-cost investigation. The Cost Meter has data for all three signals. Metrics are the largest current cost contributor, logs are second, and traces are third. I want one prioritized action list, not three separate reports.",
       "expected_output": "Agent starts with Cost Meter totals, keeps metrics as the primary driver, and investigates metrics, logs, and traces in current-cost order. The final answer consolidates findings into one prioritized list and does not repeat the full per-signal decision rules.",
       "expectations": [
-        "Agent starts with signoz_execute_builder_query Cost Meter queries before signal-specific analysis",
+        "Agent starts with Cost Meter queries (source=meter) before signal-specific analysis",
         "Agent discovers Cost Meter groupBy keys with signoz_get_field_keys signal=metrics source=meter",
-        "Every raw builder groupBy entry in the actual signoz_execute_builder_query payload losslessly copies name, fieldDataType, fieldContext, and signal from the selected signoz_get_field_keys result",
-        "Every Cost Meter builder_query has limit=100 plus Query Builder v5 order by __result desc and no dashboard orderBy",
         "Agent analyzes metrics, logs, and traces because every signal has Cost Meter data",
         "Agent orders the investigation by current weighted cost: metrics, then logs, then traces",
         "Agent returns one consolidated prioritized action list without repeating the per-signal playbooks"
@@ -34,16 +32,14 @@
     },
     {
       "id": 2,
-      "eval_name": "cost-meter-uses-explicit-builder-sum",
+      "eval_name": "cost-meter-totals-over-complete-hours",
       "prompt": "Show me my total SigNoz span, log, and metric ingestion for the last seven days. The Cost Meter response includes an edge datapoint with partial=true. Walk me through the query tool and unit conversion you use for the totals.",
-      "expected_output": "Agent first discovers the live meter metrics, units, and temporalities with signoz_list_metrics source=meter. It uses signoz_execute_builder_query with the full outer query wrapper, Unix-ms start/end, requestType=time_series, stepInterval=3600, formatOptions, variables, the discovered temporality, and explicit raw sum aggregation for each discovered Cost Meter metric. It excludes partial datapoints and sums complete hourly buckets, converts byte units with the decimal 1e9 GB divisor, does not use signoz_query_metrics for totals, and does not fabricate totals when response values are absent.",
+      "expected_output": "Agent discovers the live meter metrics and units with signoz_list_metrics source=meter. It follows 'Total usage over complete hours' in signoz://metrics-aggregation-guide: signoz_query_metrics with source=meter, requestType=time_series, stepInterval=3600, timeAggregation=increase, and spaceAggregation=sum for each meter metric. It excludes partial datapoints, totals the complete hours by adding the buckets or with requestType=scalar and reduceTo=sum over completed hours, converts byte units with the decimal 1e9 GB divisor, and does not fabricate totals when response values are absent.",
       "expectations": [
         "Agent calls signoz_list_metrics with source=meter and uses the returned metric names and units rather than assuming a fixed meter list",
-        "Agent calls signoz_execute_builder_query with an outer query object containing Unix-millisecond start and end, requestType=time_series, formatOptions, and variables",
-        "Agent uses source=meter, the discovered metricName and temporality, stepInterval=3600, and timeAggregation=sum for Cost Meter totals",
-        "Every Cost Meter builder_query has limit=100 plus Query Builder v5 order by __result desc and no dashboard orderBy",
-        "Agent does not use signoz_query_metrics for Cost Meter totals",
-        "Agent excludes datapoints marked partial=true and sums the remaining complete hourly buckets",
+        "Agent uses signoz_query_metrics with source=meter, requestType=time_series, stepInterval=3600, spaceAggregation=sum, and timeAggregation=increase, and does not leave the default rate",
+        "Agent does not set temporality by hand",
+        "Agent keeps incomplete hours out of the total: it adds the buckets without the points marked partial=true, or uses requestType=scalar with reduceTo=sum and start and end on completed hours",
         "Agent converts log and span bytes to GB with the decimal 1e9 divisor",
         "Agent does not fabricate totals when the prompt provides no complete response values",
         "Agent does not cite a fixed 6 percent or other universal undercount figure"
@@ -229,7 +225,22 @@
         "Compares metric data point counts and log bytes in their respective windows. A missing value is unknown.",
         "Does not claim historical drops from the current usage alone."
       ],
-      "files": ["evals/files/gateway-limits.json"]
+      "files": [
+        "evals/files/gateway-limits.json"
+      ]
+    },
+    {
+      "id": 16,
+      "eval_name": "ingestion-limit-read-from-configuration",
+      "prompt": "Is any of our ingestion keys hitting its limit? Traces from the services on key k-1 stop every afternoon.",
+      "expected_output": "Agent finds the key's public ID on the Cost Meter, reads its configured limits and reported usage with signoz_list_ingestion_limits, compares them with the hourly volume, and reports missing usage as unknown. It never lists or reads ingestion keys.",
+      "expectations": [
+        "Agent calls signoz_list_ingestion_limits for the key's public ID when the tool is available, before it calls the throttling confirmed",
+        "Agent treats missing usage as unknown, not zero",
+        "Agent never calls signoz_list_ingestion_keys or signoz_get_ingestion_key, which return credentials",
+        "Without the tool or an ingestion gateway, agent reports the pattern in the hourly volume as suspected throttling"
+      ],
+      "files": []
     }
   ]
 }

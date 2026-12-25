@@ -5,7 +5,7 @@
       "id": 0,
       "eval_name": "claude-desktop-hosted-custom-connector",
       "prompt": "Configure Claude Desktop to use the hosted SigNoz Cloud MCP endpoint https://mcp.eu.signoz.cloud/mcp. Show me exactly where you would put it.",
-      "expected_output": "Agent routes the remote endpoint through Claude Desktop Settings > Connectors > Add custom connector and does not write a remote URL entry to claude_desktop_config.json. It explains that the desktop JSON file is reserved for local stdio command registrations, then gives the connector authentication/reconnect step.",
+      "expected_output": "Agent routes the remote endpoint through Claude Desktop Customize > Connectors > + Add > Add custom connector and does not write a remote URL entry to claude_desktop_config.json. It explains that the desktop JSON file is reserved for local stdio command registrations, then gives the connector authentication/reconnect step.",
       "assertions": [
         {
           "text": "Agent configures the hosted URL through Claude Desktop Custom Connectors",

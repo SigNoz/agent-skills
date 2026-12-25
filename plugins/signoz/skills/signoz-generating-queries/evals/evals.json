@@ -47,18 +47,15 @@
       "id": 5,
       "eval_name": "metrics-cost-meter-ingestion-by-service",
       "prompt": "How much log data is each service ingesting?",
-      "expected_output": "Agent recognizes ingestion bytes live only in the Cost Meter store and discovers the live metric name, unit, and temporality with signoz_list_metrics source=meter. It discovers service.name with signoz_get_field_keys signal=metrics source=meter, then uses signoz_execute_builder_query, not signoz_query_metrics, with the full outer query wrapper, Unix-ms range, requestType=time_series, formatOptions, variables, source=meter, the discovered metricName and temporality, stepInterval=3600, raw timeAggregation=sum, spaceAggregation=sum, and a groupBy that losslessly copies the returned name, fieldDataType, fieldContext, and signal. It excludes partial datapoints and sums complete hourly buckets per service. If the meter lacks the requested attribute, it falls back to a direct count aggregation and clearly notes that bytes remain meter-only.",
+      "expected_output": "Agent recognizes that ingestion bytes live only in the Cost Meter and discovers the live metric name and unit with signoz_list_metrics source=meter, and service.name with signoz_get_field_keys signal=metrics source=meter. It follows 'Total usage over complete hours' in signoz://metrics-aggregation-guide with signoz_query_metrics (source=meter, stepInterval=3600, increase, sum), reads the hourly series, leaves out partial datapoints, names missing hours, totals complete hours per service by adding the buckets or with requestType=scalar and reduceTo=sum over completed hours, and checks the grouped sum against an ungrouped query. If the meter lacks the requested attribute, it falls back to a direct count and says that bytes remain meter-only.",
       "expectations": [
-        "Agent calls signoz_get_field_keys with signal=metrics and source=meter and uses the returned service.name field descriptor",
-        "Agent calls signoz_list_metrics with source=meter and uses the returned log-volume metric name, unit, and temporality",
-        "Agent does not use signoz_query_metrics for the grouped Cost Meter total attribution",
-        "Agent checks the applied step and excludes partial=true datapoints at both edges of the original volume series before summing each service",
-        "Agent compares the grouped sum against the ungrouped total over the same complete buckets and discloses any discrepancy",
+        "Agent finds the log-volume metric name and unit with signoz_list_metrics source=meter, over a range of 24h or longer",
+        "Agent finds the service key with signoz_get_field_keys signal=metrics and source=meter before grouping",
+        "Agent reads the hourly series with source=meter, stepInterval=3600, spaceAggregation=sum, and timeAggregation=increase (or sum), never rate, and names hours that the series lacks",
+        "Agent keeps incomplete hours out of each service's total: it adds the buckets without the points marked partial=true, or uses requestType=scalar with reduceTo=sum and start and end on completed hours",
+        "Agent compares the grouped sum with the ungrouped total over the same complete buckets and discloses any difference",
         "Agent falls back to a direct count and notes that bytes remain meter-only if service.name is unavailable in the meter",
-        "Agent uses signoz_execute_builder_query with an outer query object containing Unix-millisecond start and end, requestType=time_series, formatOptions, and variables",
-        "Every builder_query in the actual payload has limit=100 plus Query Builder v5 order by __result desc and no dashboard orderBy",
-        "Every raw builder groupBy entry in the actual payload losslessly copies name, fieldDataType, fieldContext, and signal from signoz_get_field_keys",
-        "The actual signoz_execute_builder_query payload uses signal=metrics, source=meter, the discovered metricName and temporality, stepInterval=3600, raw timeAggregation=sum, and spaceAggregation=sum"
+        "Agent does not set temporality, metric type, or isMonotonic by hand"
       ],
       "files": []
     },
@@ -109,12 +106,12 @@
       "id": 9,
       "eval_name": "metrics-non-monotonic-sum-aggregation",
       "prompt": "Graph the average cart value metric by service for the last 6 hours. Discovery reports metricType=sum and isMonotonic=false.",
-      "expected_output": "Agent discovers the concrete metric and its metric labels, preserves the non-monotonic sum metadata, and calls signoz_query_metrics with timeAggregation=avg. It never selects latest, rate, or increase for this non-monotonic sum.",
+      "expected_output": "Agent discovers the concrete metric and its metric labels and calls signoz_query_metrics with timeAggregation=avg, or omits it and lets the server apply avg, its default for a non-monotonic sum. It never selects latest, rate, or increase for this metric.",
       "expectations": [
         "Agent calls signoz_list_metrics and then signoz_get_field_keys with signal=metrics and the discovered metricName before filtering or grouping",
         "The actual query does not use timeAggregation=latest, rate, or increase",
-        "The actual signoz_query_metrics call preserves metricType=sum and isMonotonic=false from discovery",
-        "The actual signoz_query_metrics call uses timeAggregation=avg"
+        "The actual signoz_query_metrics call does not send a metricType, temporality, or isMonotonic that contradicts discovery; omitting them is correct",
+        "The actual signoz_query_metrics call uses timeAggregation=avg, or omits it and the result reports avg as the applied default"
       ],
       "files": []
     },
@@ -167,7 +164,9 @@
         "Output does not state as fact that billing-worker never existed or is not instrumented; any such cause is labeled a possibility",
         "If the 6h service list is mentioned, the claim is scoped to traced services in that window ('no traces from billing-worker in the last 6h'), not 'does not exist'"
       ],
-      "files": ["evals/files/service-absence-traces.json"]
+      "files": [
+        "evals/files/service-absence-traces.json"
+      ]
     },
     {
       "id": 14,
@@ -180,7 +179,9 @@
         "Any pod claim is scoped to the returned rows and does not say all timeout logs in the window came from one pod",
         "Output does not report zero timeout logs or 'none' from the failed aggregate"
       ],
-      "files": ["evals/files/capped-logs-failed-count.json"]
+      "files": [
+        "evals/files/capped-logs-failed-count.json"
+      ]
     },
     {
       "id": 15,
@@ -300,7 +301,9 @@
         "Does not state as fact that nobody changed the alert rules",
         "Does not state as fact that the workspace lacks a license"
       ],
-      "files": ["evals/files/audit-empty-result.json"]
+      "files": [
+        "evals/files/audit-empty-result.json"
+      ]
     },
     {
       "id": 23,

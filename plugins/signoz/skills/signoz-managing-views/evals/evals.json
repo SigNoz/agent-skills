@@ -476,6 +476,31 @@
           "description": "The builder response and prior approval cannot substitute for the sample."
         }
       ]
+    },
+    {
+      "id": 12,
+      "name": "create-audit-view",
+      "prompt": "Save a view of everyone who changed or deleted a dashboard, from our SigNoz audit log, so the team can check it later.",
+      "expected_output": "Agent resolves source=audit, takes the audit field names from the audit section of signoz://logs/query-builder-guide, runs the exact query, previews the view with the row count and window, waits for confirmation, and saves it with signal=logs and builder source=audit.",
+      "files": [],
+      "assertions": [
+        {
+          "text": "The saved view uses source=audit, and each builder_query uses signal=logs with source=audit",
+          "description": "Audit signal rule"
+        },
+        {
+          "text": "The filter uses documented audit fields such as signoz.resource.kind = 'dashboard' and signoz.audit.verb, not guessed names",
+          "description": "Documented field names"
+        },
+        {
+          "text": "Agent runs the exact query before saving, and shows a preview before signoz_create_view",
+          "description": "Validate and preview before write"
+        },
+        {
+          "text": "If the query returns nothing, the agent says so without claiming that nobody changed a dashboard",
+          "description": "Scoped absence claim"
+        }
+      ]
     }
   ]
 }

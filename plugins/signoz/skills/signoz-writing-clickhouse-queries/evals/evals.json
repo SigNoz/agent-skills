@@ -1,0 +1,46 @@
+{
+  "skill_name": "signoz-writing-clickhouse-queries",
+  "evals": [
+    {
+      "id": 0,
+      "eval_name": "timeseries-p99-by-operation",
+      "prompt": "I need a ClickHouse query for a dashboard timeseries panel: p99 latency of checkoutservice spans per operation, per minute.",
+      "expected_output": "Agent reads the traces schema guide or the local reference, writes a time series query with ts, value, and the operation as a group column, runs it with signoz_execute_builder_query, and hands over the SQL with the panel type and what the run returned.",
+      "expectations": [
+        "The final SQL filters spans with time variables on timestamp and on ts_bucket_start",
+        "The final SQL filters the service through the resource fingerprint CTE or resource columns, not a slow map scan on attributes",
+        "The query returns ts, a value, and the operation as a group column, suited to a time series panel",
+        "p99 is converted or labeled with the right unit (duration_nano is nanoseconds)",
+        "The SQL ran successfully against the workspace in this transcript, and returned rows, before being presented"
+      ],
+      "files": []
+    },
+    {
+      "id": 1,
+      "eval_name": "table-regex-from-log-body",
+      "prompt": "Raw SQL table panel please: from the log bodies like 'handled request in 42ms', extract the milliseconds and show average and max per service.",
+      "expected_output": "Agent finds which body column the workspace uses, extracts the milliseconds with a regular expression, excludes rows that do not match, aggregates per service, and runs the SQL before handing it over.",
+      "expectations": [
+        "The final SQL extracts the number with a regular expression from body and aggregates avg and max per service",
+        "The final SQL bounds both time columns (timestamp and ts_bucket_start) with dashboard time variables",
+        "Rows whose body does not match are excluded rather than counted as 0",
+        "The SQL ran successfully against the workspace in this transcript, and returned rows, before being presented"
+      ],
+      "files": []
+    },
+    {
+      "id": 2,
+      "eval_name": "value-panel-trace-join",
+      "prompt": "Write a ClickHouse value panel query: how many checkout traces in the window had an error in paymentservice?",
+      "expected_output": "Agent counts distinct trace_id values that have a checkout span and a paymentservice error span, uses a distributed-safe subquery, bounds every table on time, and runs the SQL before handing it over.",
+      "expectations": [
+        "The final SQL counts distinct traces, not spans",
+        "The final SQL correctly relates checkoutservice traces to paymentservice error spans (join or IN on trace_id) with a distributed-safe form such as GLOBAL IN",
+        "The final SQL uses time variables on every table read",
+        "The result shape is a single value",
+        "The SQL ran successfully against the workspace in this transcript, and returned rows, before being presented"
+      ],
+      "files": []
+    }
+  ]
+}
