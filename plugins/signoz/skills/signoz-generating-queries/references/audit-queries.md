@@ -11,7 +11,9 @@ the object by kind and id, never by its name.
    server ignores `source` and returns application logs, which would read as
    changes that never happened.
 2. **Read the audit section of `signoz://logs/query-builder-guide`** for the
-   fields, their values, and filter examples. If the client cannot read it, use
+   fields, their values, and filter examples. `signoz_get_field_keys` and
+   `signoz_get_field_values` with `signal: "logs"` and `source: "audit"` return
+   the ones this workspace has. If the client cannot read it, use
    `signoz.principal.email` (who), `signoz.audit.verb` (`create`, `update`,
    `delete`, `attach`, `detach`), `signoz.audit.outcome` (`success`, `failure`),
    `signoz.resource.kind` (`dashboard`, `rule` for an alert rule, `saved-view`,

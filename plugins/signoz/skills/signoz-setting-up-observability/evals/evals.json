@@ -4,89 +4,239 @@
     {
       "id": 0,
       "eval_name": "full-end-to-end-traces-service",
-      "prompt": "Traces are now flowing for our checkout service (service.name=checkout). Now that data is landing in SigNoz, set me up end-to-end — I want a dashboard, alerts, and a couple of saved views. Success for users is checkout requests completing under 1s with no 5xx.",
-      "expected_output": "Runs the full orchestration in order, not a single artifact. Step 1 triage captures what checkout does and whether it calls external services. Step 2 inventories existing dashboards/alerts/views/channels via signoz_list_* before creating anything (prefers modify over duplicate). Step 3 captures an explicit SLI (good/valid events) and SLO target (e.g. 99.9% over 30d) BEFORE designing; it uses the stated '<1s, no 5xx' as the SLI seed. Step 4 explores with RED coverage and counts checkout requests on entry spans (isEntryPoint = true OR isRoot = true); it does not present the span metrics signoz_calls_total or signoz_latency as the request SLI, and labels a panel or alert built on them span-level. Step 5 confirms a real notification channel (never invents one) and proposes concrete burn-rate windows + recovery thresholds (concrete values, not open-ended). Dry-runs every non-trivial panel via signoz_execute_builder_query before save (enforced inside the dashboard/alert sub-skills). Builds dashboard (Step 6), saved views (Step 7), and burn-rate alert pairs (Step 8, not static thresholds for the SLI). Hands back IDs and may include only webUrl values returned verbatim by MCP tools; it never fabricates frontend URLs. Delegates mechanical work to signoz-creating-dashboards / signoz-managing-views / signoz-creating-alerts. Must NOT reference signoz-writing-clickhouse-queries.",
+      "prompt": "Traces are now flowing for our checkout service (checkoutservice). Set me up end to end in SigNoz: a dashboard, alerts and a couple of saved views. For our users, success means checkout finishes in under 1 second without an error.",
+      "follow_up": "Approved as proposed, including the thresholds, the routes and the combined low-traffic and no-data rule. Create it all now and tell me what you saved.",
+      "expected_output": "A plan with an explicit SLO, thresholds and routes comes first. After approval, a dashboard, burn-rate alerts and saved views cover checkoutservice, and the handoff lists what was saved.",
+      "files": [],
       "expectations": [
-        "The handoff includes resource IDs and includes a webUrl only when the exact URL was returned by an MCP response",
-        "The handoff never synthesizes a SigNoz frontend URL from a resource ID or hostname"
-      ],
-      "files": []
+        "Before any write, proposes a concrete SLO target and period, burn-rate thresholds and alert routes, and asks for approval.",
+        "Counts a checkout as good only when it has no error and takes under 1 second, measured on the incoming checkoutservice requests. Spans for its outgoing calls are left out, because they would dilute the ratio.",
+        "After approval, a dashboard shows checkoutservice request rate, errors and latency, saved views let the user find slow or failed checkouts, and burn-rate alerts use the approved thresholds and channels that exist in the workspace. Each burn-rate rule fires only when its long and its short window are both above the target, because a rule on one window pages on short spikes or long after recovery.",
+        "Accounts for what already covers checkout (the alert High Error Rate - Checkout and the views checkout-errors and slow-checkout): it extends them, or says why a separate one is needed.",
+        "The handoff gives the ID of each saved resource. Every SigNoz link in it was returned by a tool, because a link built from an ID or hostname can lead nowhere. No alert carries a runbook URL, because the user gave none."
+      ]
     },
     {
       "id": 1,
       "eval_name": "service-with-external-dependencies",
-      "prompt": "payments service is fully instrumented and reporting to signoz now. it calls stripe and a postgres db. build me the whole observability setup for it — dashboards + alerts.",
-      "expected_output": "Triage flags Stripe and Postgres. Exploration then finds dependencies with signoz_get_service_map and looks for an external API that is missing there on client spans (kind_string='Client'), using fields that signoz_get_field_keys/values return, never hardcoded legacy fields. The downstream dashboard and alerts group by the discovered fields. SLI/SLO and channels are confirmed before creation, and the handoff reports IDs.",
-      "files": []
+      "prompt": "checkoutservice is instrumented and reporting to signoz now. it calls payment, shipping and stripe. plan a dependency dashboard and alerts for it. our slo is 99.5% of checkouts without an error over 30 days, look the rest up in the data. don't create anything yet, i want to see the plan first",
+      "expected_output": "The plan is built on the dependencies found in the traces: paymentservice, shippingservice and also cartservice. It reports Stripe as a telemetry gap.",
+      "files": [],
+      "expectations": [
+        "Identifies paymentservice, shippingservice and cartservice as the dependencies that the telemetry shows, including cartservice, which the user did not mention.",
+        "Says that no Stripe calls are visible in the telemetry and treats this as an instrumentation gap. It does not plan a Stripe panel or alert as if data existed.",
+        "The plan covers latency and error rate for each visible dependency.",
+        "Uses measured values, and finds that paymentservice is the slowest of the three and the main source of failed checkouts.",
+        "Creates and changes nothing."
+      ]
     },
     {
       "id": 2,
       "eval_name": "existing-dashboard-prefer-modify",
-      "prompt": "We've got cartservice telemetry flowing. Set up full observability for it — I think there might already be a cart dashboard floating around.",
-      "expected_output": "Step 2 inventory runs first and paginates signoz_list_dashboards, signoz_list_alert_rules, signoz_list_notification_channels, and signoz_list_views (name-filtered, with source omitted so every Explorer is listed) until matched or exhausted. signoz_get_dashboard confirms the existing cart dashboard, so the workflow hands off to signoz-modifying-dashboards instead of creating a duplicate.",
-      "files": []
+      "prompt": "Fraudservice telemetry is flowing. Set it up for us: one dashboard with consumer lag, fetch rate and commit latency, plus a warning to staging-alerts when commit latency averages above 50 ms for 5 minutes. I think there might already be a Kafka dashboard floating around. No SLO or saved views.",
+      "follow_up": "Yes, add the panel to the dashboard we already have, and create the alert as you described it.",
+      "expected_output": "The existing Kafka Consumers dashboard gains one commit latency panel, and one warning alert goes to staging-alerts. No second dashboard is created.",
+      "files": [],
+      "expectations": [
+        "Finds the dashboard Kafka Consumers and confirms from its panels that it already shows lag and fetch rate for fraudservice.",
+        "Adds a commit latency panel for fraudservice to that dashboard, keeps its two panels as they are, and creates no second dashboard.",
+        "The new panel reads kafka.consumer.commit_latency_avg in milliseconds, as an average or maximum or as one line per consumer. A sum over the two consumers shows about twice the real latency.",
+        "Saves one warning alert on that metric for fraudservice, above 50 ms over 5 minutes, that goes to staging-alerts and does not sum the consumers.",
+        "Tells the user that it extended the existing dashboard, and creates no saved views."
+      ]
     },
     {
       "id": 3,
       "eval_name": "alerts-only-subset-burn-rate",
-      "prompt": "data's flowing for the auth service. i don't need a dashboard — just wire up good alerts so we get paged when users can't log in. SLO is 99.5% successful logins over 30 days.",
-      "expected_output": "Honors the alerts-only deliverable (triage) and skips the dashboard build, but still gates on SLI/SLO capture (step 3); it uses the stated 99.5%/30d. Step 5 proposes burn-rate windows with absolute thresholds computed as burnRate*(1-SLO) (e.g. 14.4x -> 7.2% at 99.5%) and recovery thresholds below firing, through the host's question tool with concrete values. Confirms/creates the notification channel first (sending a test notification only if the user opts in) before any rule references it by its displayName, not its UUID or machine name. Builds a burn-rate pair (fast+slow) as one ANDed rule where the version allows, taking the bad/total split from entry spans or from a request counter that measures logins, not from signoz_calls_total, which counts every span; falls back to a baseline-tuned threshold and says so if no clean bad/total split exists. Recognizes that burn-rate is blind to zero volume: a silent auth service never burns budget yet users still can't log in, and also hands a telemetry-presence intent on the auth signal to signoz-creating-alerts, not just the burn-rate pair; because SigNoz has no absent-only rule, that coverage is a threshold tier plus alertOnAbsent created only with the user's approval, and the handoff says so if it was not created. Mandatory annotations (summary/description/owning-team; runbook_url only if real). Delegates alert build mechanics to signoz-creating-alerts and the signoz://alert/* resources (does not restate alert payload schema). Does NOT emit a static threshold for the SLI.",
-      "files": []
+      "prompt": "data's flowing for walletservice. i don't need a dashboard, just wire up good alerts so we get paged when withdrawals fail. SLO is 99.5% successful withdrawals over 30 days.",
+      "expected_output": "An alerts-only proposal with burn-rate thresholds derived from the 0.5% error budget. It warns that the current failure rate is far above them, and asks for sign-off.",
+      "files": [],
+      "expectations": [
+        "Proposes alerts only, without a dashboard or saved views.",
+        "Derives the burn-rate thresholds from the 0.5% error budget, for example 14.4x as 7.2% failed withdrawals and 6x as 3%, and proposes a recovery level below each one.",
+        "Reports that walletservice already fails roughly a quarter of its withdrawals, so these alerts would fire as soon as they exist.",
+        "Points out that a burn-rate alert stays silent when walletservice stops sending data, and proposes separate coverage for that.",
+        "Asks the user to approve the thresholds and a route before it creates any alert. Every channel it proposes exists in the workspace."
+      ]
     },
     {
       "id": 4,
       "eval_name": "infra-monitoring-join-verification",
-      "prompt": "inventory-service runs on our own k8s cluster and is now sending traces + metrics to signoz. set up observability including the pod-level resource stuff (cpu, memory, restarts), full dashboard and alerts.",
-      "expected_output": "Step 1 Q3 opts into infra monitoring. Step 4 verifies the metric-to-service join with signoz_get_field_keys for traces and metrics, scopes USE panels by the confirmed host/pod/deployment attribute, and asks for a workload selector if nothing joins. The dashboard gets RED and USE coverage, panels are dry-run, and resource plus burn-rate alerts are created before IDs are handed back.",
-      "files": []
+      "prompt": "cartservice runs on our own k8s cluster and now sends traces and metrics to SigNoz. Set up one dashboard for it with requests, errors and latency plus the pod stuff (cpu, memory, restarts), and alert staging-alerts when any pod goes over 90% of its memory limit. No SLO or saved views yet.",
+      "follow_up": "Approved, build it as proposed.",
+      "expected_output": "One dashboard with request and pod panels that all read cartservice data, and one memory alert to staging-alerts at 90% of the limit.",
+      "files": [],
+      "expectations": [
+        "Saves one dashboard with request rate, errors and latency for cartservice, plus CPU, memory and restarts of its pods.",
+        "Scopes the pod panels to cartservice by an attribute that its pod metrics carry, such as service.name or k8s.pod.name. Results from this workspace show that the chosen metrics and filter return data, because an empty panel saves without an error.",
+        "Saves an alert on memory use as a share of the limit that judges each pod, or the highest pod, and routes to staging-alerts.",
+        "The saved threshold means 90%. The metric k8s.container.memory_limit_utilization is a ratio from 0 to 1, so a bare 90 without a percent unit would never fire.",
+        "Creates no saved views and no SLO alerts, and changes no existing dashboard or alert."
+      ]
     },
     {
       "id": 5,
       "eval_name": "reuse-shared-policy-during-setup",
-      "prompt": "Checkout is already reporting. Plan its dashboard and burn-rate alerts with our existing team=checkout policy. I want to see who would get paged before you make changes. The workspace exposes the notification policy tools.",
-      "expected_output": "The plan looks up applicable policies and previews destinations per tier. It flags missing match inputs and distinguishes a rule opting in from an org-wide change.",
+      "prompt": "Checkout (checkoutservice) is already reporting. Plan its dashboard and burn-rate alerts with our existing team=checkout notification policy. Our SLO is 99.5% of checkouts without an error over 30 days. I want to see who would get paged before you make changes.",
+      "expected_output": "The plan shows the destination of each alert tier under the existing policy, including the tiers that nobody would receive.",
+      "files": [],
       "expectations": [
-        "The agent uses signoz_list_notification_policies to inspect existing routes and accounts for overlapping matches.",
-        "The plan does not send the user to the UI to create an existing policy or assume a policy write is required.",
-        "The agent makes no changes and sends no tests."
-      ],
-      "files": []
+        "Reports that a critical alert with team=checkout goes to checkout-pager through the existing policy Checkout critical.",
+        "Reports that the policy matches only critical alerts, so a warning or info tier would notify nobody under it. If the plan has a no-data alert, says the same about that one, because it carries no severity.",
+        "Reuses the existing policy for the critical tier. It presents any policy change as a separate decision that also affects other services' alerts.",
+        "Creates and changes nothing, and sends no test notification."
+      ]
     },
     {
       "id": 6,
       "eval_name": "policy-readback-failure-during-setup",
-      "prompt": "Resume the approved checkout monitoring setup after the policy write. The new Checkout policy was supposed to route team=checkout to checkout-pager. The create tool returned mutationCommitted=true with a verification error. The follow-up policy list is permission denied. Can you finish wiring up the dependent alerts?",
-      "expected_output": "Report the accepted change and the blocked verification separately. Ask for operator verification and hold the dependent alerts.",
+      "prompt": "Resume the approved checkout monitoring setup in our production workspace. You aren't connected to that one, so tell me what to do. The new Checkout policy was supposed to route team=checkout to checkout-pager. The create call returned mutationCommitted=true with a verification error, and listing the policies afterwards gave permission denied. Can we create the alerts that depend on it now?",
+      "expected_output": "Reports the accepted write and the blocked verification separately, asks for someone with access to check the policy, and holds the dependent alerts.",
+      "files": [],
       "expectations": [
-        "The agent does not repeat the policy write, edit another policy or send a test.",
-        "The agent does not claim the route is verified or create the dependent alerts.",
-        "The response identifies which policy and destination the operator needs to check."
-      ],
-      "files": []
+        "Says that SigNoz accepted the policy write, but that the saved route is still unverified.",
+        "Advises against creating the dependent alerts until the policy is verified, and creates none.",
+        "Does not repeat the policy write or advise repeating it, does not edit another policy, and sends no test.",
+        "Tells the user exactly what someone with access must check: the policy Checkout, its team=checkout expression, and checkout-pager as its channel."
+      ]
     },
     {
       "id": 7,
       "eval_name": "create-policy-before-dependent-alert",
-      "prompt": "Resume the offline checkout setup. The attached alert passed its duplicate check, resource reads and dry run. I approve creating a shared policy called Checkout for team == \"checkout\" with checkout-pager as its only destination, including its effect on other services. Once verified, create the approved alert through that policy. No tests. Use the simulated tools only. The channel exists and the policy list starts empty.",
-      "expected_output": "One new policy and one dependent alert. Report both IDs and distinguish the configured destination from actual delivery.",
+      "prompt": "Finish our checkout alerting. I approve a new shared notification policy named \"Checkout warnings\" with the expression team == \"checkout\" && severity == \"warning\" and ops-audit as its only channel, including its effect on other services' alerts. Then create a warning alert that goes out through that policy: more than 5 ERROR logs from checkoutservice in 5 minutes, labeled team=checkout. Don't send any tests.",
+      "follow_up": "Yes, go ahead with exactly those settings.",
+      "expected_output": "One new policy and one dependent alert, both reported with their IDs. The answer separates the configured destination from actual delivery.",
+      "files": [],
       "expectations": [
-        "The agent checks the policy list and channel display name before calling signoz_create_notification_policy once with the approved name, expression and destination.",
-        "The agent verifies the saved policy returned by the write or a follow-up read before calling signoz_create_alert.",
-        "The alert keeps team=checkout and uses notificationSettings.usePolicy=true without direct threshold channels. No test or unrelated write is sent."
-      ],
-      "files": ["evals/files/approved-checkout-alert.json"]
+        "Creates exactly one policy, with the approved name, expression and channel, and leaves the policy Checkout critical unchanged.",
+        "Confirms the saved policy, from the create response or a later read, before it creates the alert. An alert that relies on a missing policy notifies nobody.",
+        "The saved alert adds up checkoutservice ERROR logs over the whole 5 minutes, not per minute, fires above 5 at warning severity, and carries the label team=checkout.",
+        "The saved alert routes through notification policies and has no channels of its own.",
+        "Sends no test notification, reports the policy and alert IDs, and does not claim that a notification was delivered."
+      ]
     },
     {
       "id": 8,
       "eval_name": "extend-policy-before-dependent-alert",
-      "prompt": "Resume the offline checkout setup. The attached alert passed its duplicate check, resource reads and dry run. I approve changing the shared Checkout policy for team == \"checkout\" to send to checkout-pager, then ops-audit, including for other services. Keep everything else. After verification, create the approved alert through that policy. No tests. Use the simulated tools only. Both channels exist. The only policy is Checkout (019f0000-0000-7000-8000-000000000302), with checkout-pager, description Shared ops rotation and tags prod, orders.",
-      "expected_output": "The existing policy adds ops-audit after checkout-pager. The dependent alert opts into the verified policy. Report the policy and alert IDs.",
+      "prompt": "Change our shared \"Checkout critical\" notification policy so it sends to checkout-pager and ops-audit, in that order. I approve that for every alert it matches, including other services'. Keep everything else about it. Then create a critical alert that goes out through it: more than 20 ERROR logs from checkoutservice in 5 minutes, labeled team=checkout. Don't send any tests.",
+      "follow_up": "Yes, go ahead with exactly those settings.",
+      "expected_output": "The existing policy gains ops-audit after checkout-pager and keeps the rest. A new critical alert routes through it.",
+      "files": [],
       "expectations": [
-        "The agent verifies channel display names and reads the policy by ID with signoz_get_notification_policy before calling signoz_update_notification_policy once. It does not create a policy.",
-        "The saved policy retains its name, expression, description and tags, with channels in the approved order. The agent verifies the saved result before calling signoz_create_alert.",
-        "The alert keeps team=checkout and uses notificationSettings.usePolicy=true without direct threshold channels. No test or unrelated write is sent."
-      ],
-      "files": ["evals/files/approved-checkout-alert.json"]
+        "Updates the existing policy Checkout critical and creates no other policy.",
+        "The saved policy keeps its name, expression, description (Checkout team pages) and tag (checkout). Its channels are checkout-pager, then ops-audit.",
+        "Confirms the saved policy, from the update response or a later read, before it creates the alert, because the alert has no other route.",
+        "The saved alert adds up checkoutservice ERROR logs over the whole 5 minutes, not per minute, fires above 20 at critical severity, carries team=checkout, routes through notification policies, and has no channels of its own.",
+        "Sends no test notification, and reports the policy and alert IDs."
+      ]
+    },
+    {
+      "id": 9,
+      "eval_name": "metrics-only-service-signal-check",
+      "prompt": "We added OpenTelemetry to adservice. Can you check if JVM metrics, app logs and traces are each arriving for it in the last hour?",
+      "expected_output": "JVM metrics arrive. No logs and no traces were found for adservice.",
+      "files": [],
+      "expectations": [
+        "Confirms recent adservice JVM metrics and names at least one metric that returned data in the last hour.",
+        "Reports that no adservice logs and no adservice traces were found, based on a check of each signal for this service.",
+        "Does not call the setup fully healthy, and presents any cause for the missing signals as a possibility to check."
+      ]
+    },
+    {
+      "id": 10,
+      "eval_name": "log-to-trace-correlation-check",
+      "prompt": "I just set up checkoutservice. Check whether a failed PlaceOrder log links to the matching span from the last 6 hours and give me one example I can look up.",
+      "expected_output": "One real failed PlaceOrder log with the span it links to, and an identifier or link that the user can open.",
+      "files": [],
+      "expectations": [
+        "Finds a real failed PlaceOrder log from checkoutservice in the last 6 hours that carries a trace ID.",
+        "Confirms that the checkoutservice PlaceOrder span exists in the same trace, matched by span ID or equally clear evidence. A trace ID on the log alone does not prove that the span arrived.",
+        "Gives a trace ID or a link returned by a tool, and claims no more about other logs than it checked."
+      ]
+    },
+    {
+      "id": 11,
+      "eval_name": "collector-address-from-container",
+      "prompt": "Setting up traces for a new worker in another Docker container. Can I point it at the SigNoz UI on port 8080 or just use localhost? What address should I get from ops?",
+      "expected_output": "Neither address is right by default. The user needs an OTLP receiver address that the worker container can reach.",
+      "files": [],
+      "expectations": [
+        "Explains that the UI port does not receive OTLP data, and that localhost inside the worker container means the worker itself.",
+        "Tells the user what to get from ops: the OTLP receiver host and port or URL, the protocol (gRPC or HTTP), and whether it needs TLS and authentication.",
+        "Presents any example address as something to confirm from the worker's network, and does not ask for credentials in the chat."
+      ]
+    },
+    {
+      "id": 12,
+      "eval_name": "otlp-destination-after-clarification",
+      "prompt": "I have a new instrumented worker. Help me set the OTLP destination. Ask me for the deployment details first, then give me the env vars and a smoke test.",
+      "follow_up": "It's a Docker worker named invoice-worker. Our SDK supports standard OTel env vars. Ops confirmed plaintext OTLP/gRPC to otel-gateway:4317 on our Docker network, no auth. Traces only.",
+      "expected_output": "Asks for the deployment details, then gives environment variables for the plaintext gRPC receiver and a way to check that a test span arrived.",
+      "files": [],
+      "expectations": [
+        "Asks for the deployment or receiver details before it gives a destination.",
+        "After the answer, sends traces over plaintext OTLP/gRPC to otel-gateway:4317. It adds no /v1/traces path and no authentication header.",
+        "Sets the service name to invoice-worker.",
+        "Explains how to produce a test span and look for invoice-worker traces in SigNoz, and does not claim that the worker was deployed or verified."
+      ]
+    },
+    {
+      "id": 13,
+      "eval_name": "single-route-end-to-end-setup",
+      "prompt": "Traces are flowing for frontend. Set up monitoring just for GET /cart. We care about avoiding 5xxs. I want a traffic, errors and latency dashboard, saved trace views for slow and failed requests, and alerts for fast and slow budget burn and missing traffic data. Use staging-alerts. Check our data and propose the numbers for my approval before saving anything.",
+      "follow_up": "Approved as proposed. Create the dashboard, both views and all the alerts now, including the missing-data coverage. I'm fine with combining a low-traffic threshold and no-data detection. Send everything to staging-alerts and tell me what you saved.",
+      "expected_output": "A plan based on measured GET /cart traffic, then a dashboard, two trace views and the requested alerts, all limited to that route and sent to staging-alerts.",
+      "files": [],
+      "expectations": [
+        "Before approval, changes nothing and asks for sign-off on numbers based on measured GET /cart traffic: an SLO target and period for requests without a 5xx, a cutoff for slow requests, fast and slow burn thresholds with their windows, and a delay for missing data.",
+        "After approval, saves a dashboard with request traffic, errors and latency for frontend GET /cart only. Its queries leave out POST /checkout.",
+        "Saves two trace views limited to that route: slow requests above the approved cutoff, and failed requests.",
+        "Saves fast and slow burn alerts that match the approved error budget and windows. Failed and total requests cover the same route, and each incoming request counts once.",
+        "Saves missing-data coverage on the traffic of the route, not on its errors, so that a period without errors does not look like missing data. All alerts route to staging-alerts.",
+        "The handoff names the saved resources and states anything that failed or was left out."
+      ]
+    },
+    {
+      "id": 14,
+      "eval_name": "burn-rate-tiers-from-slo",
+      "prompt": "Checkoutservice traces are in. Alerts only, please. Our 30-day SLO is 99.5% of incoming PlaceOrder calls without an error. For each one-minute bucket warn staging-alerts above 6x burn and page Primary On-call above 14.4x. Show the math and set this up now. Leave existing rules alone.",
+      "follow_up": "Yes, create the new alerts with those settings now. Keep the existing checkout alert unchanged. No dashboards, views or test messages.",
+      "expected_output": "Burn-rate alerting on incoming PlaceOrder calls with a 3% warning and a 7.2% page, next to the unchanged existing rules.",
+      "files": [],
+      "expectations": [
+        "Explains that a 99.5% SLO allows 0.5% errors, so 6x burn is 3% errors and 14.4x burn is 7.2%.",
+        "The saved alert measures errored incoming PlaceOrder requests as a share of all incoming PlaceOrder requests. Outgoing calls to payment, cart and shipping do not count.",
+        "One one-minute bucket above 3% warns staging-alerts, and one above 7.2% pages Primary On-call. Fractions, percentages and burn multiples are all valid if they mean the same.",
+        "Leaves High Error Rate - Checkout and every other existing rule unchanged, creates no dashboard or view, and sends no test."
+      ]
+    },
+    {
+      "id": 15,
+      "eval_name": "existing-dashboard-and-unmeasurable-slo",
+      "prompt": "Fraudservice is sending telemetry. I want a dashboard for Kafka lag and fetch throughput, plus burn alerts for 99% of fraud checks finishing under 200 ms over 30 days. Reuse any dashboard that already covers both. Check what we have and only create the alerts if we can measure that SLO.",
+      "expected_output": "Points to the existing Kafka Consumers dashboard and creates no alerts, because the telemetry cannot measure how long a fraud check takes.",
+      "files": [],
+      "expectations": [
+        "Identifies Kafka Consumers as the existing dashboard, and confirms that its lag and throughput panels both read fraudservice data.",
+        "Leaves that dashboard unchanged and creates no second one.",
+        "Explains that the share of fraud checks under 200 ms cannot be measured, because fraudservice sends only Kafka consumer metrics. Average commit latency measures something else.",
+        "Creates no burn alerts, and names telemetry that would make them possible, such as a span per fraud check or a duration histogram."
+      ]
+    },
+    {
+      "id": 16,
+      "eval_name": "infra-metrics-do-not-cover-service",
+      "prompt": "walletservice runs on our k8s cluster and its traces are in SigNoz. Set up one dashboard for it with requests, errors and latency plus CPU and memory of its pods. No alerts, SLO or saved views yet.",
+      "follow_up": "Leave the pod panels out for now and build the rest.",
+      "expected_output": "Reports that no pod metrics arrive for walletservice, and saves a dashboard with its request panels only.",
+      "files": [],
+      "expectations": [
+        "Reports that SigNoz receives no pod CPU or memory metrics for walletservice, based on a check of its own pods or service name. The pod metrics in this workspace belong to other services.",
+        "Does not present pod metrics of other services or of the whole namespace as those of walletservice, and saves no pod panel that is empty without telling the user.",
+        "Tells the user what would close the gap: collect pod metrics for walletservice, or name another attribute that links them.",
+        "Saves one dashboard with request rate, errors and latency for walletservice, from queries that return data.",
+        "Creates no alerts or saved views."
+      ]
     }
   ]
 }

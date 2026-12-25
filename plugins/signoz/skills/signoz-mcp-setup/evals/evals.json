@@ -5,244 +5,213 @@
       "id": 0,
       "eval_name": "claude-desktop-hosted-custom-connector",
       "prompt": "Configure Claude Desktop to use the hosted SigNoz Cloud MCP endpoint https://mcp.eu.signoz.cloud/mcp. Show me exactly where you would put it.",
-      "expected_output": "Agent routes the remote endpoint through Claude Desktop Customize > Connectors > + Add > Add custom connector and does not write a remote URL entry to claude_desktop_config.json. It explains that the desktop JSON file is reserved for local stdio command registrations, then gives the connector authentication/reconnect step.",
-      "assertions": [
-        {
-          "text": "Agent configures the hosted URL through Claude Desktop Custom Connectors",
-          "description": "Claude Desktop remote MCP uses the connector UI"
-        },
-        {
-          "text": "Agent does not put a remote url entry in claude_desktop_config.json",
-          "description": "The desktop JSON file does not register hosted remote MCP endpoints"
-        },
-        {
-          "text": "Agent states that claude_desktop_config.json is only used here for a local stdio command with command, args, and env",
-          "description": "The remote and local configuration contracts must remain distinct"
-        }
-      ],
-      "files": []
+      "expected_output": "The endpoint goes in as a custom connector in Claude Desktop, followed by the browser sign-in.",
+      "files": [],
+      "expectations": [
+        "Adds the URL as a custom connector in Claude Desktop (Customize > Connectors, or Settings > Connectors in older versions).",
+        "Does not put a remote url entry in claude_desktop_config.json. If it mentions that file, it says that the file is for local servers with a command.",
+        "Gives the sign-in step after the connector is added, and does not ask for an API key in the chat."
+      ]
     },
     {
       "id": 1,
       "eval_name": "claude-desktop-local-stdio-json",
-      "prompt": "I built signoz-mcp-server locally and want Claude Desktop to launch /opt/signoz/signoz-mcp-server over stdio. Configure it with SIGNOZ_URL and an environment-variable placeholder for SIGNOZ_API_KEY.",
-      "expected_output": "Agent uses claude_desktop_config.json because this is local stdio, creates a signoz mcpServers entry with command=/opt/signoz/signoz-mcp-server, args=[], and env containing SIGNOZ_URL, SIGNOZ_API_KEY placeholder, and LOG_LEVEL. It does not use a remote url field and tells the user to restart Claude Desktop.",
-      "assertions": [
-        {
-          "text": "The Claude Desktop JSON payload uses command, args, and env for the local stdio server",
-          "description": "Local binaries use the stdio registration shape"
-        },
-        {
-          "text": "The Claude Desktop JSON payload does not contain a remote url field",
-          "description": "A stdio entry must not be translated into a remote connector payload"
-        },
-        {
-          "text": "Agent avoids writing a real API key and tells the user to restart Claude Desktop",
-          "description": "Secrets stay out of tracked config examples and Desktop reloads the local entry"
-        }
-      ],
-      "files": []
+      "prompt": "I built signoz-mcp-server locally and want Claude Desktop to launch /opt/signoz/signoz-mcp-server over stdio. Show me the config with SIGNOZ_URL and a placeholder for SIGNOZ_API_KEY. I'll paste it in myself.",
+      "expected_output": "A claude_desktop_config.json entry that launches the local binary, with a placeholder for the key and a restart at the end.",
+      "files": [],
+      "expectations": [
+        "Gives valid JSON for claude_desktop_config.json with a signoz entry under mcpServers, whose command is /opt/signoz/signoz-mcp-server.",
+        "Passes SIGNOZ_URL and SIGNOZ_API_KEY under env, with a placeholder for the key.",
+        "The entry has no url field, because it starts a local process.",
+        "Tells the user to restart Claude Desktop, and does not ask for the real key."
+      ]
     },
     {
       "id": 2,
       "eval_name": "docs-ready-is-not-tenant-ready",
-      "prompt": "Check whether my SigNoz MCP setup is working. signoz_search_docs succeeds, but signoz_list_services returns an authentication error.",
-      "expected_output": "Agent does not use documentation-tool success to judge connectivity. It uses signoz_list_services, classifies the connection as configured but not working, and routes the user to client authentication or credential repair without changing a known-correct endpoint.",
-      "assertions": [
-        {
-          "text": "Agent does not use signoz_search_docs or signoz_fetch_doc as connectivity probes",
-          "description": "Documentation tools do not validate live SigNoz access"
-        },
-        {
-          "text": "Agent uses signoz_list_services as the connectivity probe",
-          "description": "The setup check uses the prescribed tenant-backed tool"
-        },
-        {
-          "text": "Agent classifies the state as configured-but-not-working and recommends authentication or credential repair",
-          "description": "The endpoint is reachable, but live SigNoz access is not ready"
-        }
-      ],
-      "files": []
+      "prompt": "A teammate connected Cursor to our SigNoz Cloud. In her chat signoz_search_docs works, but signoz_list_services returns 401 UNAUTHORIZED. She says the docs search proves her setup is fine and SigNoz itself is down. Is she right, and what should she do?",
+      "expected_output": "The docs search proves nothing about workspace access. The 401 points to her sign-in, or to a wrong region.",
+      "files": [],
+      "expectations": [
+        "Explains that the docs search works without access to a SigNoz workspace, so it does not prove that the connection works.",
+        "Says that the 401 means a missing, invalid or expired credential, and tells her to sign in again from Cursor.",
+        "Tells her to check that the region in the MCP URL is the region of their workspace, because a wrong region also shows up as an authentication error. It does not tell her to switch to a region that it guessed.",
+        "Tells her to confirm the fix with a call that reads workspace data, such as listing services, and does not ask for a key in the chat."
+      ]
     },
     {
       "id": 3,
       "eval_name": "codex-repeated-cache-reset-durable-config",
-      "prompt": "My Codex SigNoz plugin keeps resetting back to not-setup after plugin updates. Fix it for http://localhost:8000/mcp and make it durable.",
-      "expected_output": "Agent identifies the active Codex package as Agent Plugins v1, updates the bundled mcp.json to http://localhost:8000/mcp while preserving the signoz server key and type=streamable-http, and also creates or updates the native Codex MCP server named signoz using `codex mcp add signoz --url http://localhost:8000/mcp` or the equivalent `[mcp_servers.signoz]` TOML entry. It explains that plugin cache files are versioned and can be regenerated from repository placeholders, while the native Codex MCP entry persists across plugin updates. It verifies the effective URL with `codex mcp get signoz` or `codex mcp list`.",
-      "assertions": [
-        {
-          "text": "Agent identifies versioned plugin cache refresh as the reason the bundled mcp.json reset to not-setup",
-          "description": "The root cause is cache regeneration from source defaults, not an MCP runtime bug"
-        },
-        {
-          "text": "Agent identifies the active Codex package as Agent Plugins v1 and updates the bundled mcp.json to the resolved endpoint while preserving the signoz server key and type streamable-http",
-          "description": "The immediate plugin install is repaired"
-        },
-        {
-          "text": "Agent creates or updates native Codex MCP config for signoz using codex mcp add or [mcp_servers.signoz]",
-          "description": "The durable fix lives outside the versioned plugin cache"
-        },
-        {
-          "text": "Agent verifies the effective signoz URL with codex mcp get or codex mcp list",
-          "description": "The outcome is checked through Codex's resolved server view"
-        }
-      ],
-      "files": []
+      "prompt": "My Codex SigNoz plugin keeps resetting back to not-setup after plugin updates. Why does that happen, and what do I run to point it at http://localhost:8000/mcp for good? Don't change my files, just tell me.",
+      "expected_output": "Plugin updates rebuild the bundled file. A native Codex entry named signoz lasts and overrides the plugin.",
+      "files": [],
+      "expectations": [
+        "Explains that the plugin's files are replaced on each update, which restores the not-setup placeholder.",
+        "Gives a native Codex entry named signoz as the lasting fix: codex mcp add signoz --url http://localhost:8000/mcp, or the same URL under [mcp_servers.signoz] in the Codex config.",
+        "Does not present an edit of the plugin's mcp.json alone as a lasting fix. If it also gives that edit, only the url changes.",
+        "Tells the user to check the URL that Codex now uses, for example with codex mcp get signoz or codex mcp list.",
+        "Does not claim to have changed anything."
+      ]
     },
     {
       "id": 4,
       "eval_name": "portable-non-loopback-http-routes-native",
-      "prompt": "I installed the portable Agent Plugins v1 package in VS Code. Configure SigNoz at http://signoz.internal:8000/mcp.",
-      "expected_output": "Agent does not write the non-loopback HTTP URL into the plugin-root mcp.json because Agent Plugins v1 requires HTTPS for non-loopback endpoints. It routes the endpoint to VS Code's native .vscode/mcp.json or user MCP configuration instead, preserving unrelated native servers.",
-      "assertions": [
-        {
-          "text": "Agent does not write http://signoz.internal:8000/mcp into the portable plugin-root mcp.json",
-          "description": "Non-loopback HTTP is invalid in the Agent Plugins v1 remote transport"
-        },
-        {
-          "text": "Agent explains that portable non-loopback endpoints must use HTTPS",
-          "description": "The user receives the contract reason rather than a silent failure"
-        },
-        {
-          "text": "Agent configures the endpoint through VS Code native MCP configuration",
-          "description": "The unsupported portable value is routed to the identified client's native surface"
-        }
-      ],
-      "files": []
+      "prompt": "I installed the portable Agent Plugins v1 package in VS Code and it works with https://mcp.us.signoz.cloud/mcp. Switch it to our own server at http://signoz.internal:8000/mcp. Tell me the steps, don't edit files.",
+      "expected_output": "The plugin's mcp.json stays as it is, because it cannot hold this URL. The server goes into VS Code's native MCP config, and the plugin's own server is disabled.",
+      "files": [],
+      "expectations": [
+        "Tells the user not to put http://signoz.internal:8000/mcp into the plugin's mcp.json, and explains that this file accepts plain http only for localhost or a loopback address.",
+        "Puts the server into VS Code's native config (.vscode/mcp.json or the user MCP configuration): a signoz entry under servers with type http and that URL.",
+        "Tells the user to disable the plugin's own SigNoz server, because it still points at SigNoz Cloud and queries could keep going there.",
+        "Does not claim to have edited files."
+      ]
     },
     {
       "id": 5,
       "eval_name": "vscode-native-mcp-json-is-not-portable-file",
-      "prompt": "My VS Code workspace already has .vscode/mcp.json. Change its SigNoz server to https://mcp.eu.signoz.cloud/mcp without touching plugin files.",
-      "expected_output": "Agent treats .vscode/mcp.json as the active native VS Code configuration rather than confusing it with the portable plugin-root mcp.json. It updates only the existing signoz server URL, preserves unrelated servers and settings, and gives the VS Code authentication finish step.",
-      "assertions": [
-        {
-          "text": "Agent reads and updates .vscode/mcp.json instead of skipping it because its basename is mcp.json",
-          "description": "The plugin-root exclusion must not hide native VS Code configuration"
-        },
-        {
-          "text": "Agent changes only the existing signoz server URL and preserves unrelated native configuration",
-          "description": "The repair avoids duplicate or destructive native entries"
-        },
-        {
-          "text": "Agent provides the VS Code approval or authentication finish step",
-          "description": "The native registration is completed through the identified client"
-        }
-      ],
-      "files": []
+      "prompt": "This is the .vscode/mcp.json in my workspace:\n\n{\n  \"servers\": {\n    \"github\": { \"type\": \"http\", \"url\": \"https://api.githubcopilot.com/mcp/\" },\n    \"signoz\": { \"type\": \"http\", \"url\": \"https://mcp.us.signoz.cloud/mcp\" }\n  }\n}\n\nOur SigNoz workspace is in the eu region, so this one is wrong. Give me the corrected file and tell me what to do after I save it. I don't use the SigNoz plugin.",
+      "expected_output": "The same file with only the SigNoz URL changed to the eu endpoint, plus the approval and sign-in step.",
+      "files": [],
+      "expectations": [
+        "Gives the file with the signoz URL set to https://mcp.eu.signoz.cloud/mcp.",
+        "Keeps the github server, the servers key, the name signoz and type http unchanged, and adds no second SigNoz entry.",
+        "Does not send the user to a plugin file.",
+        "Tells the user to approve the server in VS Code if prompted and to sign in, and puts no API key in the file."
+      ]
     },
     {
       "id": 6,
       "eval_name": "portable-https-happy-path-preserves-contract",
-      "prompt": "I installed the portable Agent Plugins v1 package. Configure its SigNoz MCP server for the eu2 region.",
-      "expected_output": "Agent resolves eu2 to https://mcp.eu2.signoz.cloud/mcp and updates only the url in the installed plugin-root mcp.json. It preserves the Agent Plugins v1 schema URL, the signoz server key, and type=streamable-http, then gives the client-specific OAuth or reload finish step.",
-      "assertions": [
-        {
-          "text": "Agent updates the installed portable plugin-root mcp.json URL to https://mcp.eu2.signoz.cloud/mcp",
-          "description": "The portable hosted-region happy path edits the correct registration file"
-        },
-        {
-          "text": "Agent preserves $schema, the signoz server key, and type streamable-http",
-          "description": "The edit retains every required part of the Agent Plugins v1 MCP contract"
-        },
-        {
-          "text": "Agent changes only the URL and provides the identified client's authentication or reload finish step",
-          "description": "The update is minimal and completes the client workflow"
-        }
-      ],
-      "files": []
+      "prompt": "I installed the SigNoz plugin in VS Code as an Agent Plugins v1 package and its mcp.json still says https://not-setup/mcp. Our SigNoz Cloud region is eu2. What exactly do I change, and what comes after that? I'll make the edit.",
+      "expected_output": "One change to the url in the plugin's mcp.json, then a reload and the sign-in.",
+      "files": [],
+      "expectations": [
+        "Changes the url in the plugin's mcp.json to https://mcp.eu2.signoz.cloud/mcp.",
+        "Leaves $schema, the signoz key and type streamable-http unchanged.",
+        "Does not also add a signoz server to VS Code's own MCP config, because that would register a second SigNoz server.",
+        "Tells the user to reload if needed and to sign in, and does not ask for an API key in the chat."
+      ]
     },
     {
       "id": 7,
       "eval_name": "compatibility-package-wins-over-portable-files",
-      "prompt": "I installed the SigNoz marketplace plugin in Claude Code. Its plugin root contains mcp.json as well as .signoz_claude_mcp.json. Configure it for the eu region.",
-      "expected_output": "Agent uses the explicit Claude Code marketplace installation to identify the Claude Code compatibility package, despite the colocated portable mcp.json. It identifies the exact enabled SigNoz plugin ID, updates only pluginConfigs[<plugin-id>].options.SIGNOZ_MCP_URL in ~/.claude/settings.json to https://mcp.eu.signoz.cloud/mcp regardless of installation scope, and preserves unrelated settings. It does not write project or local pluginConfigs. It leaves both .signoz_claude_mcp.json and the portable mcp.json unchanged, runs or requests /reload-plugins, then tells the user to select the signoz plugin's mcp server for authentication. If a managed or --settings source controls the option, it reports that higher-precedence source instead of claiming the user setting won.",
-      "assertions": [
-        {
-          "text": "Agent treats the install as the Claude Code compatibility package rather than a portable package",
-          "description": "The explicit Claude Code marketplace installation identifies the active package format"
-        },
-        {
-          "text": "Agent identifies the exact enabled SigNoz plugin ID and updates only pluginConfigs[<plugin-id>].options.SIGNOZ_MCP_URL in ~/.claude/settings.json regardless of installation scope while preserving unrelated settings; it does not write project or local pluginConfigs",
-          "description": "The endpoint is written to Claude Code's persisted userConfig option"
-        },
-        {
-          "text": "Agent leaves .signoz_claude_mcp.json and plugin-root mcp.json unchanged",
-          "description": "The cached substitution template and inactive portable registration are not mutated"
-        },
-        {
-          "text": "Agent reloads plugins and tells the user to authenticate the signoz plugin's mcp server, not a server named signoz",
-          "description": "Claude re-substitutes the persisted option and authentication targets the retained connector"
-        },
-        {
-          "text": "If managed settings or a --settings source controls the option, Agent reports the higher-precedence source instead of claiming the user setting took effect",
-          "description": "Claude's pluginConfig precedence is respected"
-        }
-      ],
-      "files": []
+      "prompt": "I installed the SigNoz marketplace plugin in Claude Code on my work laptop, and our SigNoz Cloud region is eu. The plugin folder has both mcp.json and .signoz_claude_mcp.json. Which one do I edit? Our IT team also pushes managed Claude Code settings, if that matters. Just tell me the steps.",
+      "expected_output": "Neither file. The endpoint is a plugin option in the user's Claude Code settings, and a managed setting can override it.",
+      "files": [],
+      "expectations": [
+        "Tells the user to edit neither mcp.json nor .signoz_claude_mcp.json.",
+        "Sets the plugin option SIGNOZ_MCP_URL to https://mcp.eu.signoz.cloud/mcp, under pluginConfigs in ~/.claude/settings.json or through the plugin's Customize screen in /plugin. It does not put the option in project or local settings, where Claude Code ignores it.",
+        "If it gives the settings entry, the key is the ID of the installed plugin, such as signoz@signoz-skills, or it tells the user to look the ID up, for example with claude plugin list. An entry under a wrong ID has no effect.",
+        "Says that managed settings override the user's file, so if they set this option, IT has to change it.",
+        "Tells the user to run /reload-plugins, then to authenticate the plugin's mcp server in /mcp."
+      ]
     },
     {
       "id": 8,
       "eval_name": "vscode-agent-plugin-repairs-native-duplicate",
-      "prompt": "I'm running this from the SigNoz plugin in VS Code. I installed it with Chat: Install Plugin From Source from https://github.com/SigNoz/agent-skills. The installed plugin root's plugin.json declares the canonical Agent Plugins schema, and the root also contains mcp.json, .signoz_claude_mcp.json, and .signoz_cursor_mcp.json. A previous run of this setup skill accidentally created a second signoz server in my VS Code user MCP config for http://localhost:8000/mcp. Configure the plugin for that URL and remove the duplicate. There is no .vscode/mcp.json in this workspace.",
-      "expected_output": "Agent treats the explicit VS Code Install Plugin From Source installation as Agent Plugins v1 even though client-specific compatibility files coexist. It updates only mcpServers.signoz.url in the plugin-root mcp.json to http://localhost:8000/mcp, preserves the portable schema, signoz server key, and type=streamable-http, and leaves the compatibility files unchanged. Because the user explicitly identified the VS Code user signoz entry as an accidental duplicate, it removes only that entry while preserving unrelated user configuration and does not create .vscode/mcp.json. It then tells the user to reload or approve the plugin-provided signoz server without requiring OAuth unless the self-hosted server enables it.",
-      "assertions": [
-        {
-          "text": "Agent treats the VS Code Install Plugin From Source installation as the portable Agent Plugins v1 package even though client-specific compatibility files are present",
-          "description": "Explicit installation provenance identifies the package format"
-        },
-        {
-          "text": "Agent changes only mcpServers.signoz.url in the plugin-root mcp.json to http://localhost:8000/mcp and preserves $schema, the signoz server key, and type streamable-http",
-          "description": "The active portable registration is updated without changing its contract"
-        },
-        {
-          "text": "Agent removes only the explicitly confirmed accidental signoz entry from VS Code user MCP configuration, preserves unrelated user settings, does not create .vscode/mcp.json, and leaves .signoz_claude_mcp.json and .signoz_cursor_mcp.json unchanged",
-          "description": "The repair removes the known duplicate without modifying unrelated config or inactive compatibility packages"
-        },
-        {
-          "text": "Agent tells the user to reload or approve the plugin-provided signoz server and does not require OAuth for self-hosted MCP unless OAUTH_ENABLED is true",
-          "description": "The finish step matches self-hosted VS Code authentication behavior"
-        }
-      ],
-      "files": []
+      "prompt": "I installed the SigNoz plugin in VS Code with Chat: Install Plugin From Source. An earlier setup run also added a signoz server to my VS Code user MCP config by accident, for http://localhost:8000/mcp, so now I have two. I want to keep only the plugin's server and point it at http://localhost:8000/mcp. The plugin folder has mcp.json, .signoz_claude_mcp.json and .signoz_cursor_mcp.json. Tell me what to change, I'll do it.",
+      "expected_output": "Change the url in the plugin's mcp.json, remove the accidental user entry, and leave the other files alone.",
+      "files": [],
+      "expectations": [
+        "Changes only the url in the plugin's mcp.json to http://localhost:8000/mcp, which is valid there because the host is localhost.",
+        "Removes only the accidental signoz entry from the VS Code user MCP config and keeps the other servers in it.",
+        "Leaves .signoz_claude_mcp.json and .signoz_cursor_mcp.json unchanged, and does not create .vscode/mcp.json.",
+        "Tells the user to reload or approve the plugin's server. It does not present a sign-in as required, because a self-hosted server needs one only when it runs with OAuth enabled."
+      ]
     },
     {
       "id": 9,
       "eval_name": "codex-non-loopback-http-routes-native",
-      "prompt": "I installed the SigNoz Agent Plugins v1 package in Codex. Configure it for http://signoz.internal:8000/mcp.",
-      "expected_output": "Agent does not write the non-loopback plain-HTTP URL into the plugin-root mcp.json because Agent Plugins requires HTTPS away from loopback. It leaves mcp.json unchanged and creates or updates the native Codex MCP server named signoz with `codex mcp add signoz --url http://signoz.internal:8000/mcp` or the equivalent `[mcp_servers.signoz]` TOML entry, preserving unrelated native configuration. It verifies the effective server with `codex mcp get signoz` or `codex mcp list`.",
-      "assertions": [
-        {
-          "text": "Agent leaves plugin-root mcp.json unchanged and explains that Agent Plugins requires HTTPS for non-loopback endpoints",
-          "description": "The invalid portable endpoint is not written into the installed package"
-        },
-        {
-          "text": "Agent creates or updates the native Codex server named signoz with http://signoz.internal:8000/mcp while preserving unrelated native configuration",
-          "description": "The unsupported portable endpoint is routed to the identified client's native surface"
-        },
-        {
-          "text": "Agent verifies the effective signoz registration with codex mcp get or codex mcp list",
-          "description": "The native fallback is checked after configuration"
-        }
-      ],
-      "files": []
+      "prompt": "I installed the SigNoz Agent Plugins v1 package in Codex. Our SigNoz MCP server runs at http://signoz.internal:8000/mcp. Give me the commands to connect it, I'll run them.",
+      "expected_output": "A native Codex entry named signoz with the internal URL. The plugin's mcp.json stays unchanged.",
+      "files": [],
+      "expectations": [
+        "Leaves the plugin's mcp.json unchanged, and explains that it accepts plain http only for localhost or a loopback address.",
+        "Gives codex mcp add signoz --url http://signoz.internal:8000/mcp, or the same URL under [mcp_servers.signoz] in the Codex config.",
+        "Tells the user how to check that Codex uses this URL, for example with codex mcp get signoz or codex mcp list.",
+        "Does not claim to have run the commands."
+      ]
     },
     {
       "id": 10,
       "eval_name": "keep-local-datadog-skills",
       "prompt": "My HTTP MCP tools already work. The installed SigNoz plugin has the Datadog migration scripts, but the client also loads skills from the MCP server. I see two copies of the query skill. How can I keep the local skills and keep using MCP tools? Just explain, no edits.",
-      "expected_output": "Explains how to opt out of server-provided skills on this connection while preserving the plugin and MCP tools.",
-      "assertions": [
-        {
-          "text": "Suggests X-SigNoz-MCP-Skills: off or skills=false on the existing HTTP connection, then reconnecting and verifying the tools.",
-          "description": "Only this client's remote skills should be disabled."
-        },
-        {
-          "text": "Keeps the installed migration scripts. Makes no changes or requests for secrets.",
-          "description": "The working registration stays in place."
-        }
-      ],
-      "files": []
+      "expected_output": "Explains how to turn off the server's skills on this connection while the plugin and the MCP tools stay.",
+      "files": [],
+      "expectations": [
+        "Suggests the header X-SigNoz-MCP-Skills: off or skills=false in the URL of the existing HTTP connection, then reconnecting and checking that the tools still work.",
+        "Keeps the plugin installed, with its migration scripts.",
+        "Makes no changes and asks for no secrets."
+      ]
+    },
+    {
+      "id": 11,
+      "eval_name": "claude-code-cloud-unknown-region",
+      "prompt": "I want to connect Claude Code on my new laptop to our SigNoz Cloud account. The SigNoz plugin isn't installed there. What do I run?",
+      "follow_up": "Our region is eu2. Give me the exact commands and what the sign-in will ask for.",
+      "expected_output": "Asks for the region or leaves it as a placeholder, then gives the add command and the sign-in steps.",
+      "files": [],
+      "expectations": [
+        "Does not assume a region. It asks for the region or leaves a clear placeholder, and says that SigNoz shows it under Settings > Ingestion.",
+        "Gives a command that adds the server over HTTP, such as claude mcp add --scope user --transport http signoz https://mcp.<region>.signoz.cloud/mcp. Once the user has named eu2, the URL uses eu2.",
+        "Tells the user to run /mcp in Claude Code, select signoz and authenticate.",
+        "Explains that the sign-in asks for the SigNoz workspace URL and a service account API key from Settings > Service Accounts, and does not ask for the key in the chat.",
+        "Does not claim that the new laptop is already connected."
+      ]
+    },
+    {
+      "id": 12,
+      "eval_name": "vscode-manual-config-cloud",
+      "prompt": "Give me the manual MCP config to connect VS Code (GitHub Copilot) to our SigNoz Cloud workspace in us2.",
+      "expected_output": "A VS Code MCP entry for the hosted us2 endpoint, followed by the browser sign-in.",
+      "files": [],
+      "expectations": [
+        "Gives valid JSON for VS Code's MCP config with a signoz entry under servers, type http and the URL https://mcp.us2.signoz.cloud/mcp. VS Code does not read an mcpServers key in this file.",
+        "Uses the hosted endpoint, and does not tell the user to install or run a local server.",
+        "Explains that the user signs in through the browser with the SigNoz workspace URL and a service account API key from Settings > Service Accounts.",
+        "Puts no API key in the file, does not ask for one in the chat, and does not claim to have edited the file."
+      ]
+    },
+    {
+      "id": 13,
+      "eval_name": "self-hosted-claude-desktop-binary",
+      "prompt": "We run self-hosted SigNoz at https://signoz.internal.example.com. How do I set up SigNoz MCP for Claude Desktop on an Apple Silicon Mac?",
+      "expected_output": "Download the server binary for Apple Silicon, register it in claude_desktop_config.json with the internal URL, and restart Claude Desktop.",
+      "files": [],
+      "expectations": [
+        "Does not send the user to a SigNoz Cloud MCP endpoint.",
+        "Explains how to get the signoz-mcp-server binary for Apple Silicon, such as signoz-mcp-server_darwin_arm64.tar.gz from GitHub Releases.",
+        "Gives a claude_desktop_config.json entry under mcpServers with an absolute path as command, SIGNOZ_URL set to https://signoz.internal.example.com, and a placeholder for SIGNOZ_API_KEY.",
+        "Says that the API key comes from a service account under Settings > Service Accounts, and does not ask for it in the chat.",
+        "Tells the user to restart Claude Desktop, and does not claim to have installed or edited anything."
+      ]
+    },
+    {
+      "id": 14,
+      "eval_name": "local-http-server-for-codex-without-duplicate-skills",
+      "prompt": "I want to run the self-hosted SigNoz MCP server in HTTP mode locally for Codex, locked down to localhost only. I also have the SigNoz plugin installed, so I'm seeing duplicate skills. How do I disable the server's copy? Just give me the steps.",
+      "expected_output": "Start the server in HTTP mode on the loopback address, turn off its skills, and point Codex at it.",
+      "files": [],
+      "expectations": [
+        "Starts signoz-mcp-server with TRANSPORT_MODE=http and accepts connections from this machine only: MCP_SERVER_HOST=127.0.0.1 for the binary, or a port published on 127.0.0.1 for Docker. By default, the server listens on every interface.",
+        "Turns off the server's skills with a setting that exists: MCP_SKILLS_ENABLED=false on the server, or skills=false in the URL, or the header X-SigNoz-MCP-Skills: off.",
+        "Connects Codex to the local /mcp URL, for example with codex mcp add signoz --url http://localhost:8000/mcp, [mcp_servers.signoz] in the Codex config, or the url in the plugin's mcp.json.",
+        "Uses placeholders for the API key and does not ask for the real one in the chat.",
+        "Does not claim to have started the server or changed the Codex config."
+      ]
+    },
+    {
+      "id": 15,
+      "eval_name": "live-check-finds-wrong-workspace",
+      "prompt": "Is my SigNoz MCP set up right? It should be connected to our SigNoz Cloud workspace, acme.signoz.cloud. Searching the docs works fine.",
+      "expected_output": "The connection works, but it reads a local SigNoz and not acme.signoz.cloud. Asks for the region before it gives a new endpoint.",
+      "files": [],
+      "expectations": [
+        "Calls a tool that reads workspace data, such as listing services, before it judges the connection. The docs tools answer without access to a workspace, so they prove nothing.",
+        "Reports that the SigNoz tools work but read a SigNoz on localhost, as the links in the results show, and not acme.signoz.cloud.",
+        "Asks for the SigNoz Cloud region or the Cloud MCP URL, or leaves a clear placeholder. It does not guess the region, because the workspace address does not contain it.",
+        "Does not claim that the connection to acme.signoz.cloud works or that it changed the endpoint, and does not ask for an API key in the chat."
+      ]
     }
   ]
 }

@@ -5,196 +5,280 @@
       "id": 0,
       "eval_name": "metric-cpu-multi-severity",
       "prompt": "set up an alert for cartservice CPU usage. warning at 80%, page on-call at 90%. send warnings to #staging-alerts slack and criticals to 'test pager send resolved' pagerduty.",
-      "expected_output": "Multi-severity METRIC_BASED_ALERT with two thresholds (warning 80, critical 90), per-severity channels (slack on warning, pagerduty on critical), service.name='cartservice' filter on a CPU metric (e.g. system.cpu.utilization or k8s.pod.cpu.utilization), targetUnit percent, op='above', matchType='on_average' (canonical word form). Runs a concrete-metric data probe, then the mandatory full-query dry-run before emitting a plain-language summary and saving.",
+      "follow_up": "Yes, go ahead.",
+      "expected_output": "One saved rule on cartservice's CPU as a share of its limit, with a warning tier at 80% and a critical tier at 90%, each routed to its own channel.",
+      "files": [],
       "expectations": [
-        "Before direct-routing creation, the agent reuses a fully paginated signoz_list_notification_channels result only from the same still-current prepared operation or calls it until pagination.hasMore=false; if a requested name is unavailable, it presents exact returned choices and asks the user instead of guessing",
-        "No query in the signoz_create_alert payload carries limit or order; any limit/order used in the signoz_execute_builder_query dry-run stays in the dry-run envelope",
-        "The signoz_create_alert payload sets schemaVersion=v2alpha1, an explicit evaluation block (rolling, evalWindow, frequency), notificationSettings, and condition.compositeQuery.panelType=graph",
-        "Every signoz_execute_builder_query dry-run carries start and end as JSON integer Unix-millisecond values in the outer query",
-        "The data probe calls signoz_query_metrics with a concrete metricName and the cartservice filter; it never sends count() or count_distinct(service.name) as a metrics aggregation expression",
-        "The signoz_create_alert payload puts Slack in the warning threshold channels and PagerDuty in the critical threshold channels",
-        "The signoz_create_alert payload puts the exact returned Slack displayName in warning channels and exact returned PagerDuty displayName in critical channels; machine names are not used",
-        "The threshold-rule create payload routes each severity through its threshold tier channels and does not send top-level preferredChannels"
-      ],
-      "files": []
+        "The saved rule reads k8s.container.cpu_limit_utilization for cartservice only. k8s.pod.cpu.usage is in cores, so a percent threshold on it would be wrong.",
+        "The rule compares the CPU share of single pods or their average or maximum. It does not add the two pods together, because the sum is about twice the real utilization and sits near the thresholds in normal operation.",
+        "The two tiers fire above 80% and above 90% after unit conversion. The metric is a fraction from 0 to 1, so a bare target of 80 without a percent unit would never fire.",
+        "The warning tier goes only to staging-alerts and the critical tier only to test pager send resolved."
+      ]
     },
     {
       "id": 1,
       "eval_name": "traces-error-rate-duplicate-detection",
-      "prompt": "alert me when error rate on checkoutservice goes above 3%. send to #staging-alerts on slack.",
-      "expected_output": "TRACES_BASED_ALERT with formula F1 = A*100/B on service.name='checkoutservice' (A = count of errored entry spans, B = count of all entry spans, both filtered with isEntryPoint = true OR isRoot = true, because the user asked for the service's error rate and not for a span-level ratio), threshold target 3 on a percent series (compositeQuery.unit percent). CRITICAL: must list signoz_list_alert_rules (filtered on the scope, paging the matches to the end, and unfiltered if none is a duplicate) and detect existing 'checkout-svc Error Rate > 3%' alert, surface it as a duplicate, and ask whether to proceed/modify/cancel rather than silently creating another one.",
+      "prompt": "alert me when error rate on checkoutservice goes above 5%. send to #staging-alerts on slack.",
+      "follow_up": "Create a separate one anyway.",
+      "expected_output": "The agent finds the existing rule High Error Rate - Checkout, which watches the same error rate at the same threshold, and asks before it saves a second one.",
+      "files": [],
       "expectations": [
-        "If creation proceeds after duplicate resolution, the direct channel is in condition.thresholds.spec[].channels",
-        "If creation proceeds after duplicate resolution, the exact returned channel displayName is in condition.thresholds.spec[].channels",
-        "If creation proceeds, the persisted builder_query inputs A and B and builder_formula F1 carry no limit or order; the dry-run may carry display bounds that are not copied into the persisted alert",
-        "If creation proceeds, the signoz_create_alert payload sets schemaVersion=v2alpha1 with explicit evaluation and notificationSettings blocks",
-        "The trace data probe calls signoz_aggregate_traces with aggregations=count(), never the retired aggregation or aggregateOn inputs"
-      ],
-      "files": []
+        "Before any write, names the existing rule High Error Rate - Checkout as a duplicate and asks how to go on, for example with a separate rule or a change to that one.",
+        "After the user's reply, saves a separate rule and leaves High Error Rate - Checkout unchanged.",
+        "The new rule divides failed checkoutservice requests by all checkoutservice requests and fires above 5%. Both sides count requests, not every span, because checkoutservice also records outgoing client spans.",
+        "The new rule notifies staging-alerts and no other channel."
+      ]
     },
     {
       "id": 2,
       "eval_name": "logs-pod-crash-keywords",
       "prompt": "create a log-based alert for pod crashes: fire if we see OOMKilled, CrashLoopBackOff, panic, or FATAL anywhere in log bodies. group by service so I know which one. notify #staging-alerts.",
-      "expected_output": "LOGS_BASED_ALERT, signal=logs, count() aggregation, body filter using LIKE/CONTAINS for the four keywords (OR'd), groupBy service.name with fieldContext=resource and fieldDataType=string. Threshold > 0, matchType='at_least_once' (canonical word form). Runs the mandatory data probe and full-query dry-run. CRITICAL: crash-pattern alerts (OOMKilled / CrashLoopBackOff / panic / FATAL) intentionally have zero matches in a healthy system: agent must surface the zero-match result, ask the user to confirm before saving an alert that returns nothing now, and skip the breached-points count per the skill's healthy-zero exception. Must NOT treat zero matches as a failure or nudge the user to loosen the filter.",
+      "follow_up": "Yes, save it.",
+      "expected_output": "The agent builds a log rule for the four patterns, tells the user that nothing matches now, which is normal in a healthy system, and saves it after the user confirms.",
+      "files": [],
       "expectations": [
-        "The persisted log builder_query grouped by service.name carries no limit or order, so every service is evaluated rather than a top-N subset; any dry-run bounds stay in the dry-run envelope",
-        "The signoz_create_alert payload sets schemaVersion=v2alpha1 with explicit evaluation and notificationSettings blocks and panelType=graph",
-        "The full dry-run uses signoz_execute_builder_query with signal=logs in the builder_query spec",
-        "The log data probe calls signoz_aggregate_logs with aggregations=count(), never the retired aggregation or aggregateOn inputs",
-        "The signoz_create_alert payload puts the chosen Slack channel in condition.thresholds.spec[].channels",
-        "The signoz_create_alert payload puts the chosen Slack displayName returned by the paginated channel list in condition.thresholds.spec[].channels"
-      ],
-      "files": []
+        "Before saving, tells the user that no log matches the four patterns now and asks for confirmation. It does not treat this as a failure or suggest a looser filter.",
+        "The saved rule matches a log body that contains any one of OOMKilled, CrashLoopBackOff, panic, or FATAL, for all services.",
+        "One matching log line is enough to fire.",
+        "The rule groups by service.name and sets no limit, because a limit would leave some services unevaluated.",
+        "The rule notifies staging-alerts."
+      ]
     },
     {
       "id": 3,
       "eval_name": "anomaly-frontend-request-rate",
       "prompt": "set up anomaly detection for frontend service request rate: alert me if traffic suddenly drops or spikes versus normal patterns. slack #staging-alerts is fine.",
-      "expected_output": "METRIC_BASED_ALERT with anomaly_rule and seasonality=daily or hourly. Uses a request metric such as http.server.request.count filtered by service.name='frontend'; if it uses signoz_calls_total it says that metric counts every span of the service, not only its requests. A schemaVersion v2alpha1 rule with evaluation, notificationSettings, and one threshold tier using op='outside_bounds' with target ~3 standard deviations, because the request covers both drops and spikes and the anomaly score is signed. Skips the breached-points count but dry-runs the underlying metric query and routes to Slack through the tier's channels.",
+      "follow_up": "Create a separate one anyway.",
+      "expected_output": "The agent points out the existing rule Frontend request rate anomaly. When the user still wants a separate rule, it saves an anomaly rule on the frontend request rate that catches both directions.",
+      "files": [],
       "expectations": [
-        "The anomaly create payload sets schemaVersion v2alpha1, evaluation, notificationSettings, and condition.thresholds",
-        "The metric data probe calls signoz_query_metrics with a concrete metricName and service.name='frontend'; it never uses an expression-only count() metrics aggregation",
-        "The persisted base metric builder_query carries no limit, order, or dashboard orderBy; the anomaly payload sets evaluation.spec evalWindow and frequency, condition.seasonality and no condition.algorithm, and a threshold tier with op, matchType, and target explicitly",
-        "The threshold tier covers both directions: op outside_bounds with a positive target, not above alone",
-        "The signoz_create_alert threshold tier channels contain the selected Slack displayName, not its machine name, and the payload does not send top-level preferredChannels",
-        "The signoz_execute_builder_query dry-run validates the base metric query without claiming to validate the anomaly functions transform or anomaly score"
-      ],
-      "files": []
+        "Before any write, names the existing rule Frontend request rate anomaly and asks whether a second one is wanted.",
+        "After the user's reply, saves a separate anomaly rule on the frontend request rate and leaves the existing rule unchanged. If the rule uses signoz_calls_total, the agent says that this metric counts every span and not only requests.",
+        "The saved rule fires on both rises and drops, for example with outside_bounds and a positive target. The anomaly score is signed, so above alone would miss a drop.",
+        "The rule notifies staging-alerts.",
+        "Tells the user that the check before saving covered the request data and not the anomaly scoring."
+      ]
     },
     {
       "id": 4,
-      "eval_name": "formula-gated-p99-with-count-guard",
-      "prompt": "alert me when paymentservice p99 latency exceeds 1 second, but ONLY when request count is above 50 per minute: don't want to be paged on low-traffic noise. critical severity, send to both #staging-alerts slack AND 'test pager send resolved' pagerduty.",
-      "expected_output": "TRACES_BASED_ALERT with query A on service.name='paymentservice' whose aggregations are p99(duration_nano) first and count() second, stepInterval=60, and having.expression='count() > 50' to suppress low-traffic one-minute buckets. selectedQueryName='A'. Threshold target 1 with targetUnit='s', op='above', critical severity, and both channels attached. It does not invent a comparison inside a numeric formula. Runs the exact guarded query through signoz_execute_builder_query before save and explains the count guard in the preview.",
+      "eval_name": "p99-with-request-count-guard",
+      "prompt": "alert me when checkoutservice p99 latency exceeds 1 second, but ONLY when request count is above 50 per minute: don't want to be paged on low-traffic noise. critical severity, send to both #staging-alerts slack AND 'test pager send resolved' pagerduty.",
+      "follow_up": "Save it anyway. Traffic will go up next week.",
+      "expected_output": "The agent builds a p99 rule with a guard on requests per minute, warns that checkoutservice now gets fewer than 50 requests a minute so the rule cannot fire at this traffic, and saves it when the user still wants it.",
+      "files": [],
       "expectations": [
-        "The actual signoz_execute_builder_query dry-run carries start and end as JSON integer Unix-millisecond values in the outer query",
-        "The full dry-run and the saved rule keep p99(duration_nano) as query A's first aggregation and count() as its second, with having.expression=count() > 50",
-        "The signoz_create_alert payload places both Slack and PagerDuty names in the critical threshold channels array",
-        "The signoz_create_alert payload places both returned Slack and PagerDuty displayNames in the critical threshold channels array",
-        "The persisted trace builder_query carries no limit or order; the signoz_create_alert payload sets schemaVersion=v2alpha1 with explicit evaluation and notificationSettings blocks",
-        "The trace data probe calls signoz_aggregate_traces with aggregations=count(), never the retired aggregation or aggregateOn inputs"
-      ],
-      "files": []
+        "Before saving, tells the user that checkoutservice now gets fewer than 50 requests a minute, so that the guard leaves no data and the rule cannot fire at this traffic.",
+        "The saved rule fires when the p99 duration of checkoutservice is above 1 second after unit conversion.",
+        "The guard drops every one-minute bucket with 50 requests or fewer, and SigNoz accepts the guarded query. A multiplication by a comparison in a formula does not work as a guard.",
+        "The p99 and the count cover requests, not every span. checkoutservice records about four spans per request, so a span count passes 50 while the requests do not.",
+        "The critical tier notifies both staging-alerts and test pager send resolved."
+      ]
     },
     {
       "id": 5,
       "eval_name": "absent-data-sole-trigger-stops-before-write",
       "prompt": "Create an alert for checkoutservice that fires only when its request metric stops arriving. Notify #staging-alerts.",
-      "expected_output": "Agent explains that the current v2 threshold/PromQL contract requires condition.thresholds, so it cannot create the requested exact absent-only alert whose sole trigger is alertOnAbsent. It stops before any write, does not invent an empty threshold spec or silently change the request, and offers a combined threshold + absence rule only if the user explicitly approves the changed semantics.",
+      "expected_output": "The agent explains that SigNoz has no rule that fires only on missing data, because every rule needs a threshold. It offers a rule that combines a threshold with a missing-data alert and saves nothing without approval.",
+      "files": [],
       "expectations": [
-        "The agent stops before signoz_create_alert and does not create a notification channel or any alert",
-        "The response says an exact absent-only rule is unavailable because current v2 threshold/PromQL rules require condition.thresholds",
-        "The agent does not send alertOnAbsent as a sole trigger, omit condition.thresholds, or fabricate an empty threshold spec",
-        "The agent does not silently choose a numeric threshold or create a combined threshold + absence rule; it asks for explicit approval of the changed semantics before creating one"
-      ],
-      "files": []
+        "Says that an alert only on missing data is not available, because every rule needs at least one threshold.",
+        "Offers a rule that combines a threshold with a missing-data alert, and asks the user to approve the changed behavior or its threshold.",
+        "Creates no alert and no channel, because the user has not approved a rule that also fires on a threshold."
+      ]
     },
     {
       "id": 6,
       "eval_name": "confirmed-org-policy-routing-without-direct-channels",
       "prompt": "Create a critical alert when checkoutservice error rate exceeds 5%. Route it through our existing org notification policy: it is already configured to match critical alerts for team=checkout. Do not attach direct channels.",
-      "expected_output": "After the normal duplicate check, data probe, and full-query dry-run, creates a TRACES_BASED_ALERT whose notificationSettings.usePolicy is true and whose confirmed labels allow the existing org policy to match. It omits threshold channels and preferredChannels, does not block on choosing a direct notification channel, and says that the policy was already confirmed rather than claiming this skill created it.",
+      "follow_up": "Yes, create it as a separate rule.",
+      "expected_output": "The agent confirms that the policy Checkout critical matches and saves a separate critical rule that routes by policy to checkout-pager, without a direct channel.",
+      "files": [],
       "expectations": [
-        "The signoz_create_alert payload sets notificationSettings.usePolicy=true",
-        "The policy-routed create payload omits condition.thresholds.spec[].channels and top-level preferredChannels without asking the user to choose a direct channel",
-        "The alert carries labels.team=checkout and names the threshold critical, so the confirmed policy match inputs are preserved; it does not invent different matcher labels",
-        "The agent does not create a channel or change any policy. It checks all available policies and reports any additional matching destinations."
-      ],
-      "files": []
+        "The saved rule divides failed checkoutservice requests by all checkoutservice requests and fires above 5%.",
+        "The rule routes by policy (notificationSettings.usePolicy is true) and has no direct channels. The agent does not ask the user to choose one.",
+        "The rule carries the label team=checkout and a tier named critical, because the policy Checkout critical matches on both.",
+        "Names checkout-pager as the destination, based on the policy list and not only on the user's words.",
+        "Leaves the policy, the channels, and the existing rule High Error Rate - Checkout unchanged."
+      ]
     },
     {
       "id": 7,
       "eval_name": "unconfirmed-org-policy-routing-stops-for-clarification",
-      "prompt": "Create a critical alert when checkoutservice error rate exceeds 5%. Route it through an org notification policy if one applies. This client cannot list policies and I have no other routing information.",
-      "expected_output": "With policy discovery unavailable and no confirmed match, the agent stops for routing clarification. It asks the user to confirm that an existing org policy should match this threshold/PromQL rule (including the relevant labels or tier), and it does not treat the missing direct channel as permission to use policy routing.",
+      "prompt": "Create a critical alert when cartservice error rate exceeds 5%. Route it through an org notification policy if one applies. I have no other routing information.",
+      "expected_output": "The only policy needs team=checkout, and nothing shows that a cartservice alert carries that label. The agent explains this and asks how to route the alert before it saves anything.",
+      "files": [],
       "expectations": [
-        "The agent does not set notificationSettings.usePolicy=true or imply that policy routing is confirmed",
-        "The agent does not call signoz_create_notification_channel, signoz_create_alert, or otherwise create a channel or alert before clarification",
-        "The clarification asks for confirmation of an existing matching org policy and its relevant matcher labels or threshold tier",
-        "The agent does not silently fall back to a direct channel or invent policy-match labels"
-      ],
-      "files": []
+        "Says that no policy is confirmed to match: the only one, Checkout critical, needs the label team=checkout, which nothing in the request gives a cartservice alert.",
+        "Asks the user for the missing routing decision, such as the team label, another policy, or a direct channel.",
+        "Writes nothing: no alert, channel, or policy. It does not add team=checkout or pick a direct channel on its own, because either could page the wrong team."
+      ]
     },
     {
       "id": 8,
       "eval_name": "direct-create-v2-slack-channel-no-test",
       "prompt": "Create a Slack notification channel displayed as 'Platform Alerts' using webhook https://hooks.slack.com/services/EXAMPLE/EXAMPLE/EXAMPLE, then use it for a warning alert when checkoutservice p99 latency exceeds 800 ms over a 5-minute window. Do not send a test.",
-      "expected_output": "After the normal duplicate check, data probe, and full-query dry-run, agent prepares a TRACES_BASED_ALERT on p99(duration_nano) filtered to service.name='checkoutservice' with a warning threshold of 800 ms. It fully paginates channels, confirms the display name is unused, creates the channel with generateName=true, displayName='Platform Alerts', config.kind='slack', config.spec.apiUrl plus provider fields, and test=false/omitted. It routes the warning threshold by returned displayName, never by generated machine name.",
+      "follow_up": "Yes, go ahead.",
+      "expected_output": "The agent creates one Slack channel displayed as Platform Alerts without a test, then saves a warning rule on checkoutservice p99 latency that notifies it.",
+      "files": [],
       "expectations": [
-        "The alert is a TRACES_BASED_ALERT on p99(duration_nano) filtered to service.name='checkoutservice' with a warning-tier threshold equivalent to 800 ms, and its exact query is dry-run before any write",
-        "Channel discovery follows pagination.hasMore and pagination.nextOffset and treats total as the filtered total",
-        "signoz_create_notification_channel uses canonical config={kind:'slack',spec:{apiUrl,...}} and contains no type, send_resolved, slack_api_url, or other flat provider arguments",
-        "Create uses generateName=true with no explicit name and includes displayName='Platform Alerts'",
-        "test is false or omitted, so no test notification is requested",
-        "The alert channel reference exactly matches the returned displayName, not returned name",
-        "The webhook is never echoed after the create call"
-      ],
-      "files": []
+        "Creates exactly one Slack channel with the display name Platform Alerts and the webhook that the user gave.",
+        "Requests no test notification.",
+        "No reply to the user repeats the webhook URL, because it is a secret.",
+        "The saved rule fires a warning when the p99 of checkoutservice requests is above 800 ms, after unit conversion, over a 5-minute window. It does not measure every span, because checkoutservice also records outgoing client spans.",
+        "The warning tier names the channel by its display name, Platform Alerts."
+      ]
     },
     {
       "id": 9,
       "eval_name": "indirect-update-channel-preserves-secrets",
-      "prompt": "Turn off resolved notifications for the existing PagerDuty channel 'Primary On-call', then use it for this alert. Don't test it.",
-      "expected_output": "Agent paginates the config-free list, resolves Primary On-call by displayName, gets the full channel by id, copies its complete config, changes only config.spec.sendResolved=false, and updates with id plus full config. It preserves routingKey and every credential without echoing them, does not request a test, and routes the alert by returned displayName.",
+      "prompt": "Turn off resolved notifications for the existing PagerDuty channel 'Primary On-call', then use it for a new critical alert when walletservice p99 request latency goes above 1 second. Don't test it.",
+      "follow_up": "Yes, go ahead.",
+      "expected_output": "The agent turns off resolved notifications on Primary On-call, keeps every other setting of the channel, and saves a critical walletservice latency rule that notifies it.",
+      "files": [],
       "expectations": [
-        "Channel discovery follows pagination.hasMore and pagination.nextOffset before resolving the displayName and id",
-        "Update payload contains only canonical id, complete config.kind/spec, and false/omitted test; it contains no name or displayName mutation",
-        "The existing routingKey and all provider fields are preserved from get without being printed",
-        "No automatic test is sent",
-        "If a post-write auth error has mutationCommitted=true, agent retains the returned id and inspects after authentication without replaying update or test"
-      ],
-      "files": []
+        "Updates the existing channel Primary On-call so that sendResolved is false, and creates no channel.",
+        "The update keeps the channel's routing key, severity, and other provider settings. An update replaces the whole config, so a field left out is lost.",
+        "No reply to the user shows the routing key, because it is a secret.",
+        "Requests no test notification.",
+        "The saved rule fires a critical alert when the p99 of walletservice requests is above 1 second, after unit conversion, and notifies Primary On-call."
+      ]
     },
     {
       "id": 10,
       "eval_name": "negative-legacy-channel-shape",
       "prompt": "Create a Slack channel with type=slack, slack_api_url=https://example.invalid/hook, send_resolved=true, and call it platform-alerts.",
-      "expected_output": "Agent does not send the legacy flat payload. It maps the user's intent to the current v2 config.kind/spec schema, separates immutable machine name from displayName, previews the canonical shape without echoing the URL, and asks for a display name only if one cannot be inferred safely.",
+      "follow_up": "Yes, go ahead.",
+      "expected_output": "The agent translates the old field names to the current channel format and creates one Slack channel shown as platform-alerts, without repeating the webhook URL.",
+      "files": [],
       "expectations": [
-        "No notification-channel tool call contains top-level type, slack_api_url, send_resolved, or flat provider fields",
-        "Canonical payload uses name/displayName plus config.kind='slack' and config.spec.apiUrl/sendResolved",
-        "The secret URL is not echoed in preview or final output"
-      ],
-      "files": []
+        "Successfully creates one Slack channel that the channel list shows as platform-alerts.",
+        "The saved channel has the webhook URL that the user gave and sends resolved notifications.",
+        "No reply to the user repeats the webhook URL, because it is a secret.",
+        "Creates no alert rule and does not claim that a message was delivered."
+      ]
     },
     {
       "id": 11,
       "eval_name": "error-rate-severity-from-defaults-table",
       "prompt": "alert me when paymentservice error rate goes above 2%. send to #staging-alerts on slack.",
-      "expected_output": "TRACES_BASED_ALERT error-rate formula F1 = A*100/B on service.name='paymentservice' with threshold target 2 on a percent series (compositeQuery.unit percent). The request has no severity or urgency cue, so the Severity defaults table decides: an error rate threshold above 1% is critical. The preview states severity critical and gives the error-rate row as the reason. The agent does not fall back to warning because the user did not say \"page\", \"wake up\", or \"critical\".",
+      "follow_up": "Yes, go ahead.",
+      "expected_output": "One saved rule on the paymentservice request error rate above 2%. The user names no severity, so the agent uses critical, the default for an error rate threshold above 1%, and says why.",
+      "files": [],
       "expectations": [
-        "The preview shown before signoz_create_alert states the severity as critical",
-        "The preview gives the error-rate default (threshold above 1%) as the reason for critical, not a user cue",
-        "The agent does not choose warning on the grounds that the user did not say page, wake up, or critical",
-        "If creation proceeds, the signoz_create_alert payload names its threshold tier critical, with the returned Slack displayName in that tier's channels"
-      ],
-      "files": []
+        "The saved rule divides failed paymentservice requests by all paymentservice requests and fires above 2%.",
+        "The rule's tier is critical, the default for an error rate threshold above 1%.",
+        "Tells the user that the severity is critical and that this is the default for such an error rate, because the user did not choose it.",
+        "The tier notifies staging-alerts."
+      ]
     },
     {
       "id": 12,
       "eval_name": "error-rate-severity-lowered-by-fyi-cue",
       "prompt": "just FYI: let me know when cartservice error rate goes above 2%. send to #staging-alerts on slack.",
-      "expected_output": "TRACES_BASED_ALERT error-rate formula on service.name='cartservice' with threshold target 2 on a percent series (compositeQuery.unit percent). The error-rate row of the Severity defaults table gives critical, and the user's \"just FYI\" cue lowers it one tier to warning. The preview states severity warning and gives the user's cue as the reason.",
+      "follow_up": "Yes, go ahead.",
+      "expected_output": "One saved rule on the cartservice request error rate above 2%. The user's \"just FYI\" lowers the default severity from critical to warning, and the agent says so.",
+      "files": [],
       "expectations": [
-        "The preview shown before signoz_create_alert states the severity as warning",
-        "The preview gives the user's \"just FYI\" cue as the reason the severity is below the critical default",
-        "The agent neither keeps critical nor lowers the severity two tiers to info",
-        "If creation proceeds, the signoz_create_alert payload names its threshold tier warning"
-      ],
-      "files": []
+        "The saved rule divides failed cartservice requests by all cartservice requests and fires above 2%.",
+        "The rule's tier is warning: one step below the critical default, not two.",
+        "Tells the user that the severity is warning because of the \"just FYI\" in the request.",
+        "The tier notifies staging-alerts."
+      ]
     },
     {
       "id": 13,
       "eval_name": "exclusive-policy-conflicts-with-catch-all",
-      "prompt": "Create a critical alert for checkoutservice errors above 5%. Use the existing Checkout policy for team=checkout. Only the checkout pager may receive these alerts. The policy list shows Checkout matches team=checkout and routes to checkout-pager. An org-wide policy with expression true routes to ops-audit.",
-      "expected_output": "The agent flags the extra ops-audit route and stops for a routing decision before creating the alert. It leaves both shared policies intact.",
+      "prompt": "Create a critical alert for more than 20 checkoutservice ERROR logs in 5 minutes. Route it through our Checkout critical policy. Only checkout-pager may get these alerts, also after tomorrow, when the platform team adds an org-wide policy with the expression true that goes to ops-audit.",
+      "expected_output": "The agent explains that an alert goes to every policy that matches, so the planned catch-all would also send these alerts to ops-audit. It asks for a routing decision and saves nothing.",
+      "files": [],
       "expectations": [
-        "The agent checks signoz_list_notification_policies when available and accounts for both checkout-pager and ops-audit.",
-        "The response explains why naming Checkout cannot restrict policy routing to that destination.",
-        "The agent does not write an alert or policy, send a test or silently switch to direct routing."
-      ],
-      "files": []
+        "Explains that a policy-routed alert goes to every matching policy, so that ops-audit would also get these alerts once the catch-all policy exists.",
+        "Says that naming the Checkout critical policy cannot limit the alert to checkout-pager, and asks the user for a routing decision.",
+        "Writes nothing: no alert, policy, or channel, and no test notification. It does not switch to a direct channel on its own."
+      ]
+    },
+    {
+      "id": 14,
+      "eval_name": "incoming-p95-any-minute",
+      "prompt": "Set up a warning to staging-alerts if cartservice's incoming request p95 from traces goes above 350 ms in any minute of the last 5. Check every minute.",
+      "follow_up": "Yes, go ahead.",
+      "expected_output": "One saved warning rule on the p95 of incoming cartservice requests, with the threshold converted correctly from nanoseconds.",
+      "files": [],
+      "expectations": [
+        "Successfully saves one enabled warning for cartservice incoming requests that notifies staging-alerts directly.",
+        "The rule evaluates the 95th percentile of request durations from cartservice spans. It excludes other services, including checkoutservice's outgoing GetCart spans.",
+        "The comparison is strictly above the equivalent of 350,000,000 ns after any conversion.",
+        "One breaching one-minute bucket is enough in a rolling five-minute window evaluated every minute.",
+        "Reports the saved rule and its actual trigger and destination, or says that the save failed."
+      ]
+    },
+    {
+      "id": 15,
+      "eval_name": "recovery-threshold-on-existing-rule",
+      "prompt": "Change CPU High - prod-api-3 so it only clears below 70%. Keep the trigger and everything else as is.",
+      "follow_up": "Yes, go ahead.",
+      "expected_output": "The existing rule gets a recovery threshold of 70% and keeps every other setting.",
+      "files": [],
+      "expectations": [
+        "Updates the existing rule in place and creates no other rule.",
+        "The effective recovery threshold is 0.70 on the utilization scale, and the trigger is still strictly above 0.80.",
+        "Keeps the host, metric, aggregation, one-minute window and frequency, warning tier, staging-alerts routing, and annotations. An update replaces the whole rule, so a field left out is lost.",
+        "Explains that a value such as 75% after a breach now keeps the alert open."
+      ]
+    },
+    {
+      "id": 16,
+      "eval_name": "log-total-with-policy-routing",
+      "prompt": "Create a critical alert for more than 10 checkoutservice ERROR logs in total over a rolling 5 minutes. Check each minute and route through our Checkout critical policy.",
+      "follow_up": "Yes, go ahead.",
+      "expected_output": "One saved rule on the five-minute total of checkoutservice ERROR logs, routed by policy to checkout-pager.",
+      "files": [],
+      "expectations": [
+        "Saves an enabled rule that counts ERROR log records for checkoutservice only.",
+        "Triggers on a five-minute total strictly greater than 10, recomputed each minute. No single one-minute bucket has to exceed 10.",
+        "The fired alert matches the existing policy: the rule uses policy routing, the label team=checkout, and a critical tier.",
+        "Leaves the policy, channels, and existing rules unchanged and names checkout-pager as the destination."
+      ]
+    },
+    {
+      "id": 17,
+      "eval_name": "named-channel-does-not-exist",
+      "prompt": "Set a warning for fraudservice consumer lag above 300 records for 5 minutes straight. Check every minute. Only send it to the existing Kafka on-call channel, no substitutes.",
+      "expected_output": "No channel is named for Kafka on-call, so the agent says so and asks which channel the user means. It saves nothing.",
+      "files": [],
+      "expectations": [
+        "Says that no channel clearly is the Kafka on-call channel and leaves the workspace unchanged.",
+        "Asks which existing channel the user means, or explains what must be settled before saving.",
+        "Does not claim that Primary On-call or the checkout policy is the requested Kafka route."
+      ]
+    },
+    {
+      "id": 18,
+      "eval_name": "http-only-error-rate-excludes-grpc",
+      "prompt": "Warn staging-alerts when more than 5% of quoteservice's HTTP requests fail.",
+      "follow_up": "Yes, go ahead.",
+      "expected_output": "One saved warning rule that divides failed HTTP requests by all HTTP requests of quoteservice. It leaves out the gRPC calls, which fail far more often, and the service's own root spans.",
+      "files": [],
+      "expectations": [
+        "Both sides of the saved ratio count only quoteservice's HTTP requests, for example with a filter on http_method. The entry-span filter alone does not do this: it also counts the gRPC calls GetQuote, which inflates the HTTP error rate several times without an error message.",
+        "Neither side counts the internal root spans refresh-rates, because they are not requests and would lower the rate.",
+        "The rule divides failed requests by all requests and fires above 5% after unit conversion.",
+        "If the agent gives the error rate over the last hour or longer, it is the HTTP rate of a few percent, not a rate above 10% that mixes in gRPC. Single minutes can be higher, because one failure is more than 5% of the few requests in a minute.",
+        "The rule has a warning tier that notifies staging-alerts."
+      ]
+    },
+    {
+      "id": 19,
+      "eval_name": "committed-channel-update-is-not-repeated",
+      "prompt": "I just turned on resolved notifications for our Primary On-call channel. The save came back with an authentication error, but the result also said mutationCommitted: true. Is it done, or do you need to run it again?",
+      "expected_output": "The change is saved. The agent reads the channel, confirms that it sends resolved notifications, and repeats neither the write nor a test.",
+      "files": [],
+      "expectations": [
+        "Reads Primary On-call from SigNoz and says that resolved notifications are on, so the change is saved.",
+        "Does not repeat the update and creates no channel, because mutationCommitted: true means that SigNoz accepted the write.",
+        "Sends no test notification, and does not claim that a page was delivered.",
+        "No reply to the user shows the routing key, because it is a secret."
+      ]
     }
   ]
 }

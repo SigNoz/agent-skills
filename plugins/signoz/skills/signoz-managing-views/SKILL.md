@@ -36,9 +36,9 @@ write in advance.
    from `signoz_get_view`.
 3. **Build the query.** Load the `signoz-generating-queries` skill and follow it
    to discover the metric and fields on the view's own source (`source: "meter"`
-   or `"audit"` for those). If you cannot load it, stop and say so. A key seen on
-   a metric, an alert, or another view may not exist there, and field discovery
-   does not list audit fields: take those from the audit section of
+   or `"audit"` for those). If you cannot load it, stop and say so. A key seen
+   on a metric, an alert, or another view may not exist there. If discovery
+   returns no audit fields, take them from the audit section of
    `signoz://logs/query-builder-guide`. Take a PromQL or SQL envelope only
    verbatim from the user or an existing view.
 4. **Check that the filter matches data.** Run the exact filter over a relative

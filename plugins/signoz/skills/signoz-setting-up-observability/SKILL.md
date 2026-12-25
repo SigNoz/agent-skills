@@ -96,9 +96,12 @@ and error counts you measure: steps 5 to 9 use them. Then settle:
   build around it.
 - **Requests.** Count requests on entry spans: add
   `AND (isEntryPoint = true OR isRoot = true)`, with its parentheses, to the
-  service filter. `signoz_calls_total` and `signoz_latency` count every span:
-  label a panel or alert built on them span-level, and do not present it as the
-  request SLI.
+  service filter. If the SLI is about incoming or HTTP requests, narrow it as
+  "Incoming server requests" in `signoz://traces/query-builder-guide` shows, and
+  use one filter for good and valid events. If nothing separates HTTP from gRPC,
+  that is an instrumentation gap. `signoz_calls_total` and `signoz_latency`
+  count every span: label a panel or alert built on them span-level, and do not
+  present it as the request SLI.
 - **Dependencies.** Find them in the traces, even when the user listed some.
   `signoz_get_service_map` with `service` and `direction: "downstream"` returns
   services, databases, and queues with their call rate, error rate, and latency.
@@ -184,8 +187,9 @@ Load the `signoz-managing-views` skill and follow it for each view. Say which
 columns each view shows:
 
 - ERROR and FATAL logs of the service.
-- API requests: a traces list over entry spans, with the filter from step 4, that
-  shows operation or route, status code, duration, and `trace_id`.
+- API requests: a traces list with the request filter from step 4 and
+  `kind_string = 'Server'`, that shows operation or route, status code,
+  duration, and `trace_id`.
 - Failing spans (`has_error = true`) and slow spans (`duration_nano` over the SLI
   limit) of the main operation, and failed sub-flows such as OAuth.
 - Error logs that carry a `trace_id`, so that a log spike leads to its traces,

@@ -64,7 +64,10 @@ Run the rule's own filter once with `timeRange: "1h"`:
 
 - Metrics: `signoz_query_metrics` with the exact `metricName`. It fills in
   aggregations that a saved rule does not get, so copy the `timeAggregation` and
-  `spaceAggregation` it reports into the rule.
+  `spaceAggregation` it reports into the rule. The exception is a ratio or a
+  utilization: the default `sum` adds up pods or hosts, so 45% on each of two
+  pods reads as 90%. Probe and save it with `avg` or `max`, or group by the pod
+  or host.
 - Logs: `signoz_aggregate_logs`. Traces: `signoz_aggregate_traces`. Use
   `aggregations: "count()"` for both.
 - PromQL or ClickHouse SQL: probe the metric, logs, or spans it reads in the same
@@ -114,8 +117,13 @@ Check these yourself, because most of them save without an error:
 
 - **Requests are entry spans.** For a service's request count, rate, error rate,
   or latency, add `AND (isEntryPoint = true OR isRoot = true)` to every trace
-  query in the rule. The guide's p99 example leaves it out. When the user wants
-  every span, omit it and call the rule span-level in the preview.
+  query in the rule. The guide's p99 example leaves it out. That scope also
+  holds root spans that are not incoming calls. For incoming or HTTP requests,
+  narrow it as "Incoming server requests" in
+  `signoz://traces/query-builder-guide` shows, with the same filter on both
+  sides of a ratio. If nothing separates HTTP from gRPC on this service, say so
+  and stop: do not save an HTTP rule that counts gRPC. When the user wants every
+  span, omit the filter and call the rule span-level in the preview.
   `signoz_calls_total` and `signoz_latency` count every span too: say so when a
   rule uses them.
 - **No `limit` or `order`** on any query or formula. They cut a grouped rule to
@@ -149,7 +157,8 @@ the group values, and where to look.
 
 **Severity.** Name each threshold tier by its severity:
 
-1. Use the severity the user names for that tier.
+1. Use the severity the user names for that tier. "Warn me" and "a warning" name
+   `warning`.
 2. Otherwise take the first matching row below, or `warning`. An urgency cue
    changes it: "page me", "wake me up", or "urgent" makes it `critical`; "just
    FYI", "no paging", or "low priority" turns `critical` into `warning` and

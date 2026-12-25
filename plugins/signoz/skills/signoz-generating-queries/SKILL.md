@@ -30,6 +30,7 @@ The server instructions route most questions to a tool. They leave these open:
 | The question is about | Do this |
 |---|---|
 | A rate, count, or percentile, when it names neither logs nor spans and is not about a service's requests | Use `signoz_query_metrics` if `signoz_list_metrics` returns a matching metric (a histogram for a percentile). Otherwise, or for per-span detail, use `signoz_aggregate_traces`. |
+| Which service gets the most requests, or any ranking of all services | `signoz_list_services` ranks only services with traces. Over the same window, also look for a request metric with `signoz_list_metrics` and group it by service. Name the busiest service across both signals, say which signal each figure comes from, and do not add up two signals for one service. |
 | A ratio or formula over logs or spans | Use `signoz_execute_builder_query` with one `builder_query` per input and a `builder_formula`. |
 | A comparison with an earlier window, or a series that is smoothed, zero-filled, capped, shown as change per step, or a running total | Read `references/functions.md` before the query. |
 | LLM or AI-agent cost, tokens, models, or tool calls, or AI Observability with no data | Read `references/ai-queries.md` before the query. LLM cost is a trace attribute: never answer it from the Cost Meter. |
@@ -52,8 +53,9 @@ Use only names that a tool returned, and never guess one: metrics from
   conversation already returned the key for the same signal. A name from the
   user's message or from memory does not count.
 - Copy returned names exactly, not as camelCase guesses such as `traceID`.
-- Audit fields are the exception. Discovery does not list them, so take their
-  names from the audit section of `signoz://logs/query-builder-guide`.
+- For audit fields, pass `signal: "logs"` and `source: "audit"`. An older SigNoz
+  lists none: take the names from the audit section of
+  `signoz://logs/query-builder-guide`.
 - For one log level, use the `severity` argument. A `severity_text` filter is
   case-sensitive, so get the stored values from `signoz_get_field_values` first,
   and use `IN` for several levels.

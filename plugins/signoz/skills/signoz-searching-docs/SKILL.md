@@ -34,8 +34,10 @@ If the `signoz_*` tools are unavailable, use **Without the MCP tools** below.
    method and a language guide.
 4. **Check `truncation_reason`.** `"size"` means that `content` stops early:
    fetch the same URL again with the closest entry from `available_headings`. If
-   the part you need is still missing, say that the page you read is incomplete.
-   Do not conclude that a setting does not exist.
+   a `heading` returns only its title, its text sits under the next headings:
+   fetch the page without `heading`. If the part you need is still missing, say
+   that the page you read is incomplete. Do not conclude that a setting does not
+   exist.
 5. **Answer** from the fetched pages, and cite the canonical URL of each page
    you used as a link. Explain the documented steps; do not carry them out in
    SigNoz.

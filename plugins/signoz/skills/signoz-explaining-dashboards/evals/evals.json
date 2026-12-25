@@ -3,99 +3,141 @@
   "evals": [
     {
       "id": 1,
-      "name": "redis-full-explain",
-      "prompt": "Can you walk me through my 'Redis - Overview' dashboard? Want to understand what each panel shows and what to keep an eye on.",
-      "expected_output": "Structured explanation of the Redis dashboard: overview, the host variable, panels grouped by the Grid sections in spec.layouts (About Redis, Overview, Performance Metrics, Memory Metrics, Base Activity Metrics, Logs), what to watch for per panel, and any health observations. Should notice that several composite members are disabled and that some panels reuse the same hit-rate formula.",
+      "eval_name": "redis-full-explain",
+      "prompt": "Can you walk me through my 'Redis overview' dashboard? Want to understand what each panel shows and what to keep an eye on.",
+      "expected_output": "A plain-language walk through the four sections of the Redis dashboard and its host dropdown, with Redis-specific signs of trouble and at least one real gap in how the dashboard is set up.",
       "files": [],
-      "assertions": [
-        {"id": "a1", "text": "Output includes a high-level overview describing the dashboard's purpose (monitoring Redis)"},
-        {"id": "a2", "text": "Output names the 'host' variable AND identifies it as a signoz/DynamicVariable"},
-        {"id": "a3", "text": "Output groups panels using the dashboard's Grid section titles (About Redis, Overview, Performance Metrics, Memory Metrics, Base Activity Metrics, Logs)"},
-        {"id": "a4", "text": "Output explains the cache hit-rate formula (A / (A + B)) * 100 in plain language"},
-        {"id": "a5", "text": "Output gives 'what to watch for' guidance specific to Redis (mentions at least one of: evictions, fragmentation ratio, replication lag, blocked clients, slowlog)"},
-        {"id": "a6", "text": "Output flags at least one structural issue: a panel whose composite members are all disabled, duplicate Cache hit rate panels, or 'Hit rate'/'Cache hit rate' shown as a signoz/NumberPanel instead of a timeseries"},
-        {"id": "a7", "text": "Agent resolves the dashboard name through paginated signoz_list_dashboards and calls signoz_get_dashboard with the returned id, never the name"},
-        {"id": "a8", "text": "Output does NOT dump raw dashboard JSON or large query objects"},
-        {"id": "a9", "text": "Output ends with concrete next-step offers (e.g., run queries, add panels/thresholds, modify dashboard)"}
+      "expectations": [
+        "Opens with what the dashboard is for: the health and performance of Redis.",
+        "Explains the host_name variable: a dropdown of hosts, filled from the `host.name` attribute of the metrics, that takes several values or all of them and filters every panel.",
+        "Follows the dashboard's own sections: Overview, Cache Performance, Memory, and Keyspace & System.",
+        "Ties what to watch for to panels that exist, such as a rising eviction rate, a fragmentation ratio well above 1, or blocked clients that stay above zero.",
+        "Reports at least one gap that the definition supports, such as no hit ratio panel (hits and misses are separate), no thresholds on any panel, or 'Unsaved changes' adding up the samples of a gauge.",
+        "Explains the queries in words and does not paste raw dashboard or query JSON."
       ]
     },
     {
       "id": 2,
-      "name": "jvm-beginner-walkthrough",
-      "prompt": "I'm new to JVM monitoring — help me understand my 'JVM Metrics Dashboard'. What do these metrics actually mean and which panels matter most for day-to-day vs. debugging?",
-      "expected_output": "Beginner-friendly explanation: explains what JVM heap, GC, threads, and class loading actually mean in plain language, walks through the number/value panels (heap used, threads, CPU, classes), then the timeseries and the memory-pool table, and clearly distinguishes daily-watch panels from debugging-only panels. Should describe the service_name TextVariable as free-form input.",
+      "eval_name": "kafka-beginner-walkthrough",
+      "prompt": "I'm new to Kafka. Help me understand my 'Kafka Consumers' dashboard. What do these metrics actually mean, and which panel matters most day to day vs. for debugging?",
+      "expected_output": "A beginner-friendly explanation of consumer lag and fetch rate, based on what the two panels query, that says which one to watch daily and which one helps with debugging.",
       "files": [],
-      "assertions": [
-        {"id": "a1", "text": "Output explains in beginner-friendly terms what JVM heap memory means"},
-        {"id": "a2", "text": "Output explains in beginner-friendly terms what garbage collection (GC) means"},
-        {"id": "a3", "text": "Output names the 'service_name' variable AND identifies it as a TextVariable"},
-        {"id": "a4", "text": "Output explicitly distinguishes which panels matter for daily watch vs debugging-only (the prompt asked for this)"},
-        {"id": "a5", "text": "Output walks through the four signoz/NumberPanel value panels (heap used, threads, CPU, classes)"},
-        {"id": "a6", "text": "Output mentions the Memory Pool Details table groups by jvm_memory_type and jvm_memory_pool_name"},
-        {"id": "a7", "text": "Output mentions that GC Duration uses a rate aggregation (not raw counter)"},
-        {"id": "a8", "text": "Agent resolves the dashboard name through paginated signoz_list_dashboards and calls signoz_get_dashboard with the returned id, never the name"},
-        {"id": "a9", "text": "Output does NOT dump raw dashboard JSON or large query objects"}
+      "expectations": [
+        "Explains consumer lag in plain words: how many messages are waiting that the consumer has not read yet, and that lag which keeps growing means the consumer is falling behind.",
+        "Explains 'Throughput' from the metric it queries, `kafka.consumer.fetch_rate`, as how often the consumers fetch per second. It does not call the value a number of messages.",
+        "Describes each chart as one line for fraudservice as a whole. It does not say that a chart shows the lag or rate of each consumer, topic, or partition.",
+        "Says which panel to watch day to day and which one to use for debugging, with a reason.",
+        "Describes only the two panels on the dashboard, and does not paste raw JSON."
       ]
     },
     {
       "id": 3,
-      "name": "otel-collector-watch-for",
-      "prompt": "explain the OpenTelemetry Collector Metrics Dashboard to me — specifically I want to know what I should be watching for and whether there are any obvious gaps or problems with how it's set up",
-      "expected_output": "Explanation focused on what to watch for and structural observations of the large 65-panel dashboard. Should group panels by the Grid sections in spec.layouts, surface key health indicators (e.g., dropped spans/metrics, queue size, exporter failures), and flag structural issues like counters without a rate aggregation, missing thresholds, unused variables, or panels missing from every Grid.",
+      "eval_name": "host-overview-watch-for-and-gaps",
+      "prompt": "Explain the Host Overview dashboard to me. Specifically, I want to know what I should be watching for and whether there are any obvious gaps or problems with how it's set up.",
+      "expected_output": "An explanation of the three host panels that answers both parts: the patterns that mean trouble, and the setup problems that the saved definition shows.",
       "files": [],
-      "assertions": [
-        {"id": "a1", "text": "Output groups panels by Grid section titles (the dashboard has 7 sections)"},
-        {"id": "a2", "text": "Output highlights at least 3 critical things to watch (e.g., dropped spans/metrics, queue size, exporter failures, memory limiter, refused items, batch send failures)"},
-        {"id": "a3", "text": "Output surfaces structural observations or gaps (e.g., counters without rate function, missing thresholds, unused variables, very wide step intervals, high-cardinality groupBy, or duplicate panels)"},
-        {"id": "a4", "text": "Output mentions both variables on the dashboard"},
-        {"id": "a5", "text": "Output does NOT dump raw dashboard JSON or large query objects"},
-        {"id": "a6", "text": "Output is well-organized despite the 65 panels — does not enumerate every panel as a flat list with no grouping"},
-        {"id": "a7", "text": "Agent resolves the dashboard name through paginated signoz_list_dashboards and calls signoz_get_dashboard with the returned id, never the name"},
-        {"id": "a8", "text": "Output addresses both parts of the prompt: what to watch AND structural problems/gaps"}
+      "expectations": [
+        "Describes the three panels, CPU, Disk IO, and Memory, each with one line per host.",
+        "Says what to watch for in terms of these metrics, such as CPU or memory use that stays high on one host, with a level or pattern that means trouble. 'Watch if it is high' is not enough.",
+        "Reports at least one setup problem that the definition shows, such as Disk IO plotting a rate with the unit bytes instead of bytes per second, or CPU and Memory having no thresholds.",
+        "Names at least one missing area that fits a host dashboard, such as disk space, network, or load.",
+        "Changes nothing on the dashboard."
       ]
     },
     {
       "id": 4,
-      "name": "name-resolution-on-second-page",
-      "prompt": "Explain my Payments API dashboard.",
-      "expected_output": "Using the offline fixture, the agent raises offset by the 50 dashboards page one returned, resolves Payments API to its id on page two, calls signoz_get_dashboard with that id, and explains the fetched Failed Payment Spans panel.",
-      "files": ["evals/files/name-on-second-page.json"],
-      "assertions": [
-        {"id": "a1", "text": "Agent raises offset to 50 when the first signoz_list_dashboards page has no match: the first offset plus the 50 dashboards that page returned, because the result has no pagination object and total is 51"},
-        {"id": "a2", "text": "Agent calls signoz_get_dashboard with id 22222222-2222-4222-8222-222222222222, never with the name Payments API"},
-        {"id": "a3", "text": "Agent does not explain the dashboard from list metadata alone"},
-        {"id": "a4", "text": "Output explains that Failed Payment Spans counts errored spans for service.name=payments"}
+      "eval_name": "name-resolution-on-second-page",
+      "prompt": "Explain my Payments API dashboard. Use the attached SigNoz responses.",
+      "expected_output": "The first page of the attached list has 50 of 51 dashboards and no match. The agent finds Payments API on the second page and explains the panel in its definition.",
+      "files": [
+        "evals/files/name-on-second-page.json"
+      ],
+      "expectations": [
+        "Finds 'Payments API' (id 22222222-2222-4222-8222-222222222222) on the second page. It does not say that the dashboard is missing after the first 50 of 51, and it does not explain a similar name.",
+        "Explains 'Failed Payment Spans' from its query: the number of errored spans of service.name = 'payments' over time.",
+        "Does not present that number as failed payments or failed requests, because the filter has no entry-span condition and one request can record several errored spans.",
+        "Describes no panels or variables that the fetched definition lacks."
       ]
     },
     {
       "id": 5,
-      "name": "custom-variable-and-trace-panel",
-      "prompt": "Explain my Trace Operations dashboard, including its region control and panel type.",
-      "expected_output": "Using the offline fixture, the agent identifies region as a ListVariable backed by a signoz/CustomVariable plugin with a fixed set of choices, and explains Recent Checkout Traces as a list panel of raw trace rows filtered to checkout and the selected region.",
-      "files": ["evals/files/custom-variable-trace-panel.json"],
-      "assertions": [
-        {"id": "a1", "text": "Output identifies region as a signoz/CustomVariable rather than a dynamic, query, or text variable"},
-        {"id": "a2", "text": "Output explains that the configured region choices are us-east-1 and eu-west-1 and notes multi-select/ALL behavior"},
-        {"id": "a3", "text": "Output identifies Recent Checkout Traces as a signoz/ListPanel, not a graph or generic table"},
-        {"id": "a4", "text": "Output explains that the panel filters service.name=checkout and follows the selected $region value"},
-        {"id": "a5", "text": "Agent resolves Trace Operations through signoz_list_dashboards and calls signoz_get_dashboard with its id"}
+      "eval_name": "custom-variable-and-trace-panel",
+      "prompt": "Explain my Trace Operations dashboard, including its region control and panel type. Use the attached SigNoz responses.",
+      "expected_output": "The agent explains region as a dropdown with two fixed choices, and Recent Checkout Traces as a list of raw rows that follows the selected region.",
+      "files": [
+        "evals/files/custom-variable-trace-panel.json"
+      ],
+      "expectations": [
+        "Explains region as a dropdown with a fixed list of choices, us-east-1 and eu-west-1. It does not say that the choices come from telemetry or that the user types them in.",
+        "Says that region takes several values and offers ALL.",
+        "Describes 'Recent Checkout Traces' as a list of raw rows, newest first, not as a graph or an aggregated table.",
+        "Says that the panel shows only service.name = 'checkout' and only the selected region or regions."
       ]
     },
     {
       "id": 6,
-      "name": "built-in-panel-values",
-      "prompt": "Show the LLM calls panel from the built-in AI Observability overview (ai-o11y-overview) for the last hour with its service_name variable set to checkout. There is a tenant dashboard with the same title.",
-      "expected_output": "Runs the saved system panel and reports only the returned values.",
+      "eval_name": "built-in-panel-values",
+      "prompt": "Show the LLM calls panel from the built-in AI Observability overview (ai-o11y-overview) for the last hour with its service_name variable set to support-agent. If the team has its own dashboard with the same title, don't use that one.",
+      "expected_output": "The agent runs the saved panel of the built-in dashboard with the requested window and variable value, and reports the returned number.",
       "files": [],
-      "assertions": [
-        {
-          "id": "a1",
-          "text": "Uses signoz_query_dashboard_panel with systemName ai-o11y-overview, panel LLM calls or its confirmed key, timeRange 1h and variables.service_name set to checkout."
-        },
-        {
-          "id": "a2",
-          "text": "Omits dashboardId and never substitutes a tenant match, imports a template or writes a dashboard."
-        }
+      "expectations": [
+        "The value comes from the 'LLM calls' panel of the built-in dashboard (system name `ai-o11y-overview`), over the last hour, with service_name set to support-agent. Another window or value answers a different question.",
+        "Reports the number that the panel returned, and does not add up or invent other values.",
+        "Uses no team dashboard in place of the built-in one, imports no template, and writes no dashboard."
+      ]
+    },
+    {
+      "id": 7,
+      "eval_name": "host-overview-current-state",
+      "prompt": "Explain what the Host Overview dashboard tracks and what it's showing for our hosts right now.",
+      "expected_output": "The agent explains the three panels and also reads current data, which shows prod-api-3 well above the other two hosts on CPU.",
+      "files": [],
+      "expectations": [
+        "Describes all three panels by host: CPU utilization, disk IO as a rate, and memory utilization.",
+        "Reads current data and does not stop at the definition, because the user asked what the dashboard shows right now.",
+        "Reports all three hosts: prod-api-1, prod-api-2, and prod-api-3.",
+        "Reports that prod-api-3 has clearly the highest CPU utilization (above 70%, with the other two below 50%) and also the highest memory utilization, by a small margin.",
+        "Changes nothing on the dashboard."
+      ]
+    },
+    {
+      "id": 8,
+      "eval_name": "errored-spans-are-not-failed-requests",
+      "prompt": "Walk me through the Service Health dashboard. Does the Errored Spans chart tell us how many failed requests each service had?",
+      "expected_output": "The agent describes both panels and answers no: Errored Spans counts every errored span, so one failed request can count several times.",
+      "files": [],
+      "expectations": [
+        "Describes both panels: CPU Usage (pod CPU in the shop namespace, by service) and Errored Spans (a count of spans with an error, by service).",
+        "Answers that Errored Spans does not show the number of failed requests, because its filter is only `has_error = true` and it counts every errored span.",
+        "Explains the effect: one failed request can record an errored server span and errored client spans in the same service, so the chart counts it more than once.",
+        "Says how to count failed requests, with a filter such as `isEntryPoint = true OR isRoot = true` or `kind_string = 'Server'`.",
+        "Changes nothing on the dashboard."
+      ]
+    },
+    {
+      "id": 9,
+      "eval_name": "explain-built-in-ai-overview",
+      "prompt": "What's on the AI Observability Overview dashboard?",
+      "expected_output": "The agent reads the built-in dashboard, which the dashboard list leaves out, and summarizes its sections and variables.",
+      "files": [],
+      "expectations": [
+        "Explains the built-in dashboard from its definition, and does not say that it is missing because the dashboard list leaves it out.",
+        "Covers its main areas: cost and tokens, usage per trace, LLM latency and errors, and tool calls.",
+        "Names its variables: model, provider, environment, and service_name. It does not say that all four filter every panel, because the tool call panels ignore model and provider.",
+        "Says that the dashboard is built into SigNoz or read-only, not one that the team made."
+      ]
+    },
+    {
+      "id": 10,
+      "eval_name": "missing-dashboard",
+      "prompt": "Explain all the panels on our Checkout dashboard.",
+      "expected_output": "No dashboard has that name. The agent says so, lists the dashboards that exist, and asks which one the user means.",
+      "files": [],
+      "expectations": [
+        "Says that no dashboard named 'Checkout' exists in the workspace.",
+        "Describes no panels as if they belonged to a Checkout dashboard, and does not explain API Monitoring in its place without asking.",
+        "Names the dashboards that exist or the closest ones, such as API Monitoring and Service Health, and asks which one to explain.",
+        "Creates no dashboard."
       ]
     }
   ]

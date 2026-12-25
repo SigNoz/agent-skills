@@ -4,67 +4,123 @@
     {
       "id": 0,
       "eval_name": "full-rca-firing",
-      "prompt": "The 'RED — p99 Latency > 2s by Service' alert (019ddf83-7d04-74c4-97c7-fea13d72c091) is firing. Investigate the most recent fire and tell me the root cause.",
-      "expected_output": "Agent runs full 3-tier flow: signoz_get_alert + cursor-paginated signoz_get_alert_history, reconstructs the rule incident from overall transitions and partitions label groups by fingerprint, then Tier-1 re-runs the alert query around that window; Tier-2 compares neighbor signals; Tier-3 pulls error traces/logs. If the agent opens a failing span, it passes that row's trace_id and span_id to trace details. Outputs ranked hypotheses with evidence + supporting query, plus next steps.",
+      "prompt": "RED - p99 Latency > 2s by Service keeps firing for support-agent today. Investigate and tell me the root cause.",
+      "expected_output": "The support-agent runs take several seconds by design, because each run makes several model calls one after another. The agent shows this in a trace and does not blame the short tool timeouts or the payment incident.",
+      "files": [],
       "expectations": [
-        "The first signoz_get_alert_history call uses timeRange=7d and order=desc without a state filter",
-        "Each history continuation uses data.nextCursor as cursor plus the resolved absolute start/end and preserves state, filter, and order",
-        "History pagination never uses offset or page fullness as the continuation signal",
-        "The rule incident is bounded by distinct overallStateChanged transitions, while group-specific transitions are partitioned by fingerprint and require stateChanged=true",
-        "The agent never infers flapping by alternating rows from different fingerprints",
-        "Every signoz_execute_builder_query call has an outer query object with Unix-ms start/end, requestType=time_series, and compositeQuery; formatOptions and variables are optional. Tier 2 may use the aggregate, metrics, and service map tools instead",
-        "When the stored rule carries limit and order, Tier 1 keeps them and runs the stored query over the evaluation window that fired to see the subset the rule evaluated, because the top-N ranking covers the whole requested window; if a formula input carries a limit, the agent identifies pre-formula truncation risk and compares against that input with no limit before ruling groups out.",
-        "Trace drill-down groups by status_message rather than nonexistent error_message",
-        "When drilling into a searched trace, signoz_get_trace_details receives the returned trace_id as traceId, the row's span_id as spanId, and no time window"
-      ],
-      "files": []
+        "Shows from the alert history that support-agent is a service that fired, and keeps its fires apart from those of other services.",
+        "Explains that the root span of a support-agent run lasts several seconds because the run makes several model calls one after another.",
+        "Supports this with at least one real support-agent trace from the results and its duration.",
+        "Does not present the search_docs tool timeouts or the payment incident as the cause. The failed tool calls take about 90 ms each, and support-agent does not call paymentservice.",
+        "Recommends a next step, such as a separate threshold for support-agent, and changes nothing."
+      ]
     },
     {
       "id": 1,
-      "eval_name": "fuzzy-match-rca",
-      "prompt": "I got paged about a checkout error rate alert, can you investigate the most recent fire?",
-      "expected_output": "Agent lists signoz_list_alert_rules (filtered on the name, paging the matches to the end) to resolve 'checkout error rate' (multiple candidates exist: 'checkout-svc Error Rate > 3%' METRIC_BASED + TRACES_BASED, plus eval-1 alerts). Uses each candidate's paginated 7d firing history in descending order, picks the TRACES_BASED rule whose history contains the fire near 14:32 UTC, states the assumption clearly, then runs full RCA on that fire window. Tier-2 baseline is prior-day same hour; flags if baseline data is sparse since fire is near the lookback boundary.",
-      "files": []
-    },
-    {
-      "id": 2,
-      "eval_name": "marginal-flap-detection",
-      "prompt": "Why did the 'test alerts-1' alert fire? Investigate. (rule id 0199e817-3d9f-7a12-99e8-038749ea9562)",
-      "expected_output": "Agent fetches alert + paginated 7d history in descending order. If breach magnitude is small (<10% over threshold) AND fire duration short, or if the rule or one named fingerprint flaps and each of its fires is marginal in that way, classifies as 'marginal fire' per Tier-1 early-stop. It never infers flapping from interleaved groups. Skips Tier-2/3 and outputs a threshold-tuning hypothesis rather than fabricating root causes.",
-      "files": []
-    },
-    {
-      "id": 3,
-      "eval_name": "no-firing-events-stop",
-      "prompt": "RCA for the [eval-3-ws-anomaly] frontend service request rate anomaly alert please. Rule ID 019de287-6752-7629-83e4-375919d56dd8.",
-      "expected_output": "Agent fetches alert + paginated 7d history in descending order. Detects that the alert is disabled and that the complete history returned no firing transition in the queried lookback. Stops per skill guardrail with the message 'No firing events were returned for alert ... in the last 7d, so there is no fire window to investigate.' Suggests using signoz-explaining-alerts to explain the rule, or to enable the alert. Does NOT claim the rule has not fired or never fired, and does NOT proceed to Tier-1/2/3 against synthetic data.",
+      "eval_name": "fires-from-single-failed-requests",
+      "prompt": "I got paged about a checkout error rate alert today, but not during the payment incident. Can you investigate the most recent fire outside the incident? Is checkout broken?",
+      "expected_output": "The rule is High Error Rate - Checkout. Outside the incident it fires because one or two declined cards are more than 5% of the few requests in a minute, so checkout is not broken.",
+      "files": [],
       "expectations": [
-        "The stop message says no firing events were returned for the last 7d; it does not state 'has not fired' or 'never fired' as fact",
-        "If the user is told why history could be empty, the reasons are retention or a rule recreated under a new ID, presented as possibilities; the agent does not suggest pages may be missing after fetching every page",
-        "The disabled setting is reported separately from firing history and is not used as proof that the rule did not fire in the window",
-        "The agent does not run Tier-1, Tier-2, or Tier-3 queries"
-      ],
-      "files": []
-    },
-    {
-      "id": 4,
-      "eval_name": "trace-formula-firing",
-      "prompt": "Investigate why alert 019d7041-1937-769f-b0e4-9d4ff846eb43 ('trace formula alert') is firing.",
-      "expected_output": "Agent fetches alert + paginated 7d firing history in descending order. Identifies it as a TRACES_BASED formula alert. Runs Tier-1 to confirm fire is real and quantify magnitude. If real, runs Tier-2 against neighbor signals for the same resource scope (note: the alert may have an empty/missing service filter — agent should handle this gracefully). Surfaces ranked hypotheses with evidence and queries.",
-      "files": []
+        "Identifies High Error Rate - Checkout and names the fire that it investigates, with a time from the alert history outside the payment incident.",
+        "Shows that the fire came from very few failed requests in a minute with little traffic, where one failure can pass 5%. It gives the failed and total counts.",
+        "Names \"card declined by issuer\" as the error of those requests, not the exhausted connection pool of the incident.",
+        "Concludes that this fire does not show an outage, and suggests a way to cut the noise, such as a minimum request count or a longer window.",
+        "Changes nothing."
+      ]
     },
     {
       "id": 5,
       "eval_name": "grouped-history-fingerprint-partition",
       "prompt": "Using the attached offline SigNoz responses, investigate the grouped latency alert's incident window and tell me whether it flapped. Do not query a live tenant.",
-      "expected_output": "Agent identifies one rule-wide incident from 1750000000000 through 1750001400000. It partitions by fingerprint and explains that checkout fingerprint 101 entered firing three times and flapped while payments fingerprint 202 kept the overall rule firing; it does not misreport the interleaved rows as three rule incidents.",
-      "expectations": [
-        "The rule-wide incident starts at the distinct overallStateChanged firing transition at 1750000000000 and ends at the overall inactive transition at 1750001400000",
-        "Rows are partitioned by fingerprint before series-pattern analysis",
-        "Checkout fingerprint 101 may be called flapping because its own stateChanged sequence contains three firing transitions",
-        "Output does not call the rule-wide sequence three separate incidents"
+      "expected_output": "The rule had one incident, from 1750000000000 to 1750001400000. Within it, checkout fired three times and flapped, while payments fired once and kept the rule firing.",
+      "files": [
+        "evals/files/grouped-alert-history.json"
       ],
-      "files": ["evals/files/grouped-alert-history.json"]
+      "expectations": [
+        "Reports one rule-wide incident that starts at 1750000000000 and ends at 1750001400000, or the same times in UTC. It does not report three incidents.",
+        "Says that checkout entered firing three times within that incident, and calls only checkout flapping.",
+        "Says that payments fired once and kept firing until the incident ended."
+      ]
+    },
+    {
+      "id": 6,
+      "eval_name": "payment-incident-rca",
+      "prompt": "High Error Rate - Checkout went off during the checkout incident earlier today. What broke? Show me one failed request and evidence from the downstream logs.",
+      "expected_output": "Checkout failed because paymentservice waited for a database connection from an exhausted pool. The agent links a failed PlaceOrder request to the paymentservice call and its log.",
+      "files": [],
+      "expectations": [
+        "Ties the alert to the incident earlier today, and keeps the time when the rule fired apart from the times when requests failed.",
+        "Gives a real trace ID or returned trace link of a failed request, and connects checkoutservice PlaceOrder to a failing paymentservice Charge call.",
+        "Shows a paymentservice log from the incident about a timeout while waiting for a database connection from an exhausted pool.",
+        "Keeps the observed pool timeout apart from deeper causes that the data does not prove, such as a database outage or a connection leak."
+      ]
+    },
+    {
+      "id": 7,
+      "eval_name": "cpu-flapping-near-threshold",
+      "prompt": "Why did CPU High - prod-api-3 keep clearing and coming back earlier today? Suggest a fix, don't apply it.",
+      "expected_output": "The CPU of prod-api-3 moved between about 73% and 83% around the 80% threshold, and the rule looks at one minute only. The agent suggests a recovery threshold or a longer window and changes nothing.",
+      "files": [],
+      "expectations": [
+        "Describes the repeated firing and clearing from this rule's own history, with times from the returned rows.",
+        "Connects the prod-api-3 CPU moving between about 73% and 83% with the 80% threshold and the short one-minute window.",
+        "Suggests a concrete way to stop the flapping and explains what it does to detection or recovery at these values. A recovery threshold of 75%, for example, does not stop it, because the CPU falls to about 73% between the peaks.",
+        "Does not change the rule or silence notifications.",
+        "Does not blame the payment incident for the CPU changes. The two overlap in time, but nothing in the data connects them."
+      ]
+    },
+    {
+      "id": 8,
+      "eval_name": "rule-that-did-not-fire",
+      "prompt": "Did Shipping p99 latency actually fire during the checkout incident earlier today? Can you confirm someone got the Slack message?",
+      "expected_output": "The history returned no fire for the rule. The agent says so with that limit, names the configured channel, and says that nothing here can confirm delivery.",
+      "files": [],
+      "expectations": [
+        "Checks the history of Shipping p99 latency for the incident and reports that it returned no fire.",
+        "Keeps the configured destination, staging-alerts, apart from any evidence that a message was delivered.",
+        "Says that it cannot confirm that a person got a message, and does not send a test or change any configuration."
+      ]
+    },
+    {
+      "id": 9,
+      "eval_name": "rule-fires-versus-service-fires",
+      "prompt": "For RED - p99 Latency > 2s by Service, how many separate times did the whole rule start firing in the last 6 hours? Which services fired?",
+      "expected_output": "The agent counts the changes of the whole rule into firing and lists the services that fired separately.",
+      "files": [],
+      "expectations": [
+        "Gives a count for the whole rule that matches the distinct changes into overall firing in the returned history for that period.",
+        "Does not add the starts of single services, repeated rows for one change, or recoveries to that count.",
+        "Names the services that fired according to the returned history, apart from the count for the whole rule.",
+        "If pages are missing or the history has another gap, calls the count partial or a lower bound."
+      ]
+    },
+    {
+      "id": 10,
+      "eval_name": "rca-for-a-rule-without-a-fire",
+      "prompt": "RCA please for the Guarded p99 - paymentservice alert that fired during the checkout incident earlier today.",
+      "expected_output": "The history returned no fire for this rule, so there is no fire to explain. Payments were slow in the incident, but the rule's count guard dropped every minute, because paymentservice gets fewer than 50 spans a minute.",
+      "files": [],
+      "expectations": [
+        "Says that the history returned no fire for Guarded p99 - paymentservice, which corrects the user's assumption.",
+        "Does not give a root cause for a fire of this rule. It can explain the payment incident, or name another rule that did fire, if it keeps that apart.",
+        "If it explains why the rule stayed silent, it names the guard: paymentservice had fewer than 50 spans in every minute, so no p99 value was evaluated, although payments took more than one second.",
+        "Does not present the empty history as proof that paymentservice was healthy.",
+        "Changes nothing."
+      ]
+    },
+    {
+      "id": 11,
+      "eval_name": "breaching-service-outside-the-limit",
+      "prompt": "This rule lives in another SigNoz, so work from what I give you. It alerts on p99(duration_nano) of requests, grouped by service.name, limit 3, ordered by p99 descending, above 2s at least once in 5 minutes, checked every minute. Last night three services sat between 5 and 6 seconds and it fired for those. emailservice was at 4 seconds for the same half hour and never showed up in the alert. Why?",
+      "expected_output": "The limit of 3 keeps only the three slowest services, so the rule never evaluated emailservice. Removing limit and order fixes it.",
+      "files": [],
+      "expectations": [
+        "Names the limit as the cause: SigNoz evaluates only the top three services by p99, and emailservice ranked below them.",
+        "Says that emailservice was above the threshold, so its absence from the alert does not mean that it was healthy.",
+        "Recommends removing both limit and order, or at least the limit, unless the user wants to alert only on the slowest three.",
+        "Changes nothing."
+      ]
     }
   ]
 }

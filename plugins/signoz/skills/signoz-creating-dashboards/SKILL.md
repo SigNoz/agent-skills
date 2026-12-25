@@ -141,11 +141,14 @@ caller. It never writes with a guessed value.
    - **Sections:** each section is its own Grid in `spec.layouts`, titled with
      the section name, and item coordinates restart in each Grid. There is no
      row panel.
-   - **Request panels:** a service's request rate, count, latency, and error rate
-     over spans need the entry-span filter. AND
-     `(isEntryPoint = true OR isRoot = true)`, with its parentheses, to the other
-     conditions. Do not use `signoz_calls_total` or `signoz_latency` for them:
-     both count every span.
+   - **Request panels:** a service's request rate, count, latency, and error
+     rate over spans need the entry-span filter. AND
+     `(isEntryPoint = true OR isRoot = true)`, with its parentheses, to the
+     other conditions. For incoming or HTTP requests, narrow it as "Incoming
+     server requests" in `signoz://traces/query-builder-guide` shows, and use
+     one filter for both sides of a ratio. If nothing separates HTTP from gRPC,
+     title the panel by the traffic it counts. Do not use `signoz_calls_total`
+     or `signoz_latency` for requests: both count every span.
    - **Counters:** use a per-second rate. For a low-volume or bursty counter
      (errors, restarts, OOM kills), where a rate shows as `0.03/s`, use
      `increase` over a 24h to 7d range. Its values grow with the selected range,

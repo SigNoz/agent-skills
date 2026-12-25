@@ -7,3 +7,6 @@ dist/
 
 # Skill eval workspaces and local eval prompts (skill-creator output)
 plugins/*/skills/*-workspace/
+
+# Local state of the eval workspace (evals/workspace/setup.py)
+evals/workspace/state.json
