@@ -52,6 +52,10 @@ Look up each attribute with `signoz_get_field_keys` for the signal. For logs,
 JSON paths. A misspelled key in `attributes_string['...']` returns empty strings
 without an error.
 
+If no field holds the value the user asks for, read a few log lines of the
+service before you choose a substitute from another signal: the value is often
+only inside the log text.
+
 Take physical columns from the schema or the local reference. Never infer one
 from a field name. If neither they nor the tool has what the request needs, say
 what is missing and stop.

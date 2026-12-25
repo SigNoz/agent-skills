@@ -30,8 +30,9 @@ variables for other ports, credentials, and container names.
 ## Run and grade
 
 - Give each run a fresh copy of the workspace, or restore it to the seeded state in between. Many evals
-  create, edit, or delete something, and the next run must not see it. With SQLite, a copy of the SigNoz
-  metastore taken after step 3 is enough: the telemetry can be shared.
+  create, edit, or delete something, and the next run must not see it. A copy of the SigNoz metastore
+  taken after step 3 restores dashboards, views, channels, and rules. Alert history is in ClickHouse, so
+  build a new workspace before you grade the history of a rule that a run changed.
 - `follow_up` is the one scripted reply. Send it only if the agent wrote nothing and ended its turn.
 - Run the old and the new text of a skill on the same evals, and grade both without knowing which is
   which. One run per eval is noisy: repeat an eval before you act on one failure.

@@ -32,7 +32,8 @@ call the HTTP API or hand-edit dashboard JSON without them.
    change a team dashboard with the same title instead. To look one up, pass
    `systemName` alone to `signoz_get_dashboard`, never as the `id`. If several
    match, ask which one. If its row has `legacy: true`, stop and explain that it
-   needs migration or repair first.
+   needs migration or repair first. It can still be deleted: go to step 4 and
+   confirm with the name and id from the row.
 
    If the user wants a new dashboard instead, load the
    `signoz-creating-dashboards` skill and follow it.

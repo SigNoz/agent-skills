@@ -44,11 +44,14 @@ If the `signoz_*` tools are unavailable, run `signoz-mcp-setup` first.
    events were returned for '<alert>' in the last 7d, so there is no fire window
    to investigate", and offer to explain the rule with
    `signoz-explaining-alerts`. If the user asked about a specific period, first
-   replay the stored query over it (Step 2, item 1) and say how close the values
-   came to the threshold. Never say that it "has not fired": retention, or a rule
-   recreated under a new ID, can empty the history. If the history is incomplete,
-   say so and give counts as "at least N". Report history, current `state`,
-   `disabled`, and delivery (which no alert tool shows) as separate facts.
+   replay the stored query over it (Step 2, item 1), in parts if the window is
+   long, and never with a larger `stepInterval`: a count guard or a threshold
+   gives another result at another step. Then say how close the values came to
+   the threshold. Never say that it "has not fired": retention, or a rule
+   recreated under a new ID, can empty the history. If the history is
+   incomplete, say so and give counts as "at least N". Report history, current
+   `state`, `disabled`, and delivery (which no alert tool shows) as separate
+   facts.
 5. **Build the incident.** Take the rows with `overallStateChanged: true`, one
    per `unixMilli`, in ascending order. A row with `overallState: "firing"`
    opens an incident and the next `"inactive"` closes it. One that is still open
