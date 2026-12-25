@@ -35,7 +35,8 @@ authoritative; if they disagree with this file, follow them.
 | `timeseries`, all requests `display_type: line` | `signoz/TimeSeriesPanel` | `time_series` | translate |
 | `timeseries`, `display_type: area` | `signoz/AreaChartPanel` | `time_series` | translate |
 | `timeseries`, `display_type: bars` | `signoz/BarChartPanel` | `time_series` | translate |
-| `query_value` | `signoz/NumberPanel` | `scalar` | translate |
+| `query_value` without grouping | `signoz/NumberPanel` | `scalar` | translate |
+| `query_value` with grouping | `signoz/TopListPanel` when supported | `scalar` | [approximate or hold](#query-value--number) |
 | `toplist` | `signoz/TopListPanel` | `scalar` | translate |
 | `bar_chart` (categorical bars, `response_format: scalar`) | `signoz/TopListPanel` | `scalar` | translate, approximate: horizontal bars per group; SigNoz `BarChartPanel` is over time, not by category |
 | `query_table` | `signoz/TablePanel` | `scalar` | translate |
@@ -152,7 +153,7 @@ interpolation do not apply.
 | `custom_unit`, `autoscale` | `formatting.unit` | SigNoz scales automatically for known units |
 | `timeseries_background` (sparkline) | none | cosmetic loss |
 | `text_align` | none | cosmetic loss |
-| a query with a group-by | none | A Number panel shows one value. Datadog shows the first group. Drop the group-by, or use a Top List, and say so. |
+| a query with a group-by | Top List when supported | Keep the grouping and report the display change as approximate. Hold the widget if no supported panel preserves the required groups. |
 
 ## Top list → Top List
 
@@ -289,14 +290,15 @@ Both products use a 12-column grid, so `x` and `width` carry over for
 | `available_values` | `signoz/CustomVariable` `customValue: "a,b,c"` | when the author restricted the list |
 | `default: "*"`, `defaults: ["*"]` | `allowMultiple: true`, `allowAllValue: true` | ALL means no filter |
 | `defaults: ["prod"]` | `defaultValue` | translate the value to the SigNoz spelling |
-| no `prefix` (free `key:value` variable) | none | ask what it should filter on |
+| absent or null `prefix` (free `key:value` variable) | no direct fixed-key equivalent | Check actual keys and saved selections. Verify a replacement with the owner or hold the affected panels. |
 | `template_variable_presets` (saved views) | none | unsupported; list them in the report |
 
 Wire a variable into exactly the panels whose Datadog queries referenced it,
 with `<resolved key> IN $name`. One Datadog variable can need different keys
 on different signals (`service.name` on traces, `service_name` on a
-Prometheus metric); check per panel. If a key is missing on a panel's metric,
-leave the variable out of that panel and report it.
+Prometheus metric). Check each panel separately. If a required variable key
+cannot be resolved for its metric, block that panel and report the missing
+mapping. Never omit the variable to make the panel return unfiltered data.
 
 **Different keys, different values.** If the panels use different keys and
 those keys hold different values, a `DynamicVariable` can't list them all,
@@ -326,6 +328,14 @@ Keep that behavior:
 
   Run it once (`signoz_execute_builder_query`, ClickHouse SQL) and check that
   it returns both value sets before saving.
+- For a wildcard default, allow multiple values and the All option with no
+  fixed selection. The dashboard expands All on a query variable to the
+  current list of values. A fixed list would omit new services. Test the
+  panel filters with the full array, then with one value from each key.
+  For example, All sends `["cart", "cart-svc"]` for the two values above.
+  Verify the expected groups appear and the other group disappears on
+  each narrow selection. The special `__all__` value in a builder filter
+  applies only to dynamic variables.
 - Only if the user prefers, use two variables instead (one per key). Say in
   the preview which option you chose.
 

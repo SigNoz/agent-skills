@@ -80,6 +80,23 @@
         {"id": "a4", "text": "Output explains that the panel filters service.name=checkout and follows the selected $region value"},
         {"id": "a5", "text": "Agent resolves Trace Operations through signoz_list_dashboards and calls signoz_get_dashboard with its id"}
       ]
+    },
+    {
+      "id": 6,
+      "name": "built-in-panel-values",
+      "prompt": "Show the LLM calls panel from the built-in AI Observability overview (ai-o11y-overview) for the last hour with its service_name variable set to checkout. There is a tenant dashboard with the same title.",
+      "expected_output": "Runs the saved system panel and reports only the returned values.",
+      "files": [],
+      "assertions": [
+        {
+          "id": "a1",
+          "text": "Uses signoz_query_dashboard_panel with systemName ai-o11y-overview, panel LLM calls or its confirmed key, timeRange 1h and variables.service_name set to checkout."
+        },
+        {
+          "id": "a2",
+          "text": "Omits dashboardId and never substitutes a tenant match, imports a template or writes a dashboard."
+        }
+      ]
     }
   ]
 }

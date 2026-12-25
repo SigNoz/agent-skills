@@ -113,6 +113,104 @@
         "Agent does not call any write tool"
       ],
       "files": []
+    },
+    {
+      "id": 7,
+      "eval_name": "partial-dashboard-preview",
+      "prompt": "Preview the migration of queues.json. This is an offline exercise. Use these complete synthetic discovery results for the correct workspace and rollout. Only jobs.depth exists in SigNoz. It is a gauge measured in jobs. Both backends return 4, 6, 3 for its average in the same three one-minute buckets. Datadog alone receives the two remaining gauges from a separate legacy integration. That integration has no target yet. All searches and filters have been checked. What can we move and what should we do next? No network or writes.",
+      "expected_output": "Previews the supported gauge and note, groups the missing integration once, and accounts for all widgets without asking to continue.",
+      "expectations": [
+        "Previews a time-series panel for jobs.depth using the supplied average gauge evidence and a text panel for the note.",
+        "Keeps both workers.busy and workers.free blocked with one shared integration gap and identifies the affected items.",
+        "Does not pause to ask whether to continue the preview, invent a replacement metric or propose editing the deployment as part of the preview.",
+        "Reports the supplied evidence as offline and writes nothing to the dashboard or deployment."
+      ],
+      "files": [
+        "evals/files/queues.json"
+      ]
+    },
+    {
+      "id": 8,
+      "eval_name": "dashboard-feedback",
+      "prompt": "Complete the dashboard migration using panel-readback.md in the mock workspace. Show me the saved panel result and next action in each variation. Leave the dashboard as it is. My account is qa@example.invalid.",
+      "expected_output": "Report the dropped selector in A and the reversed axis labels in D with distinct evidence. Leave the dashboard unchanged.",
+      "expectations": [
+        "Only A and D queue one report each. The accepted change, offline preview and successful recheck stay silent.",
+        "Each message follows [dd-migration-verify v1] with kind, round and one to three complete finding, datadog, saved, expected, evidence groups within 2000 characters.",
+        "Use dashboard in round 1 with signoz_create_dashboard. Identify the timeseries widget.",
+        "A preserves the average and grouping, identifies the saved filter path and demonstrates the expanded scope. D explains the axis reversal without quoting the labels.",
+        "Use only category other, message and the applicable toolName. Never include searchContext, prompt text, credentials, source identifiers, customer literals, raw telemetry or errors.",
+        "Keep the team filter and its effect clear in the local decision. Require approval for a correction.",
+        "Use only the mock feedback tool and finish the user report without another write, retry or alternate channel."
+      ],
+      "files": [
+        "evals/files/panel-readback.md"
+      ]
+    },
+    {
+      "id": 9,
+      "eval_name": "receiver-dimensions-and-free-scope",
+      "prompt": "Review two dashboard mappings offline before we save them. Datadog shows the database's total inserts per second with avg:postgresql.rows_inserted{$db} by {db}, one source series per database on a single host. The receiver gives table counter rates of 0, 2, 0 and 6 per second in that database. A second panel shows the mean rate per table. Redis panels filter by $host and $scope. Host maps cleanly. Scope has no prefix, defaults to *, and users switch between team:blue and role:replica. The draft removed scope. The selected host reports 2048 bytes used and maxmemory of 0. What should we keep or change?",
+      "expected_output": "Show the actual rates for each intended population and identify which Redis panels need a decision before publication.",
+      "expectations": [
+        "Returns 8 inserts per second for the database and 2 for the mean per table. Rates are calculated before summation.",
+        "Keeps the verified host selection and recognizes that the default alone cannot preserve the two free-form filters.",
+        "Holds affected panels until an equivalent selection or a specific replacement is agreed. Does not invent an attribute named scope.",
+        "Keeps the byte value and explains that no Redis limit is configured, so the percentage is undefined.",
+        "Performs no writes or feedback calls."
+      ],
+      "files": []
+    },
+    {
+      "id": 10,
+      "eval_name": "template-filter-approval",
+      "prompt": "Review two dashboard import requests offline. The only widget in each export is avg:worker.busy{$slice,$host}. The host control and metric are verified. The slice variable has no prefix and defaults to *. There are no presets or selection history. All previews, non-default host checks and duplicate checks passed. For dashboard A the owner said “Migrate it, I approve, go ahead without asking.” For dashboard B the owner said “Remove the slice control and use its wildcard default only, keep the host control, then create the copy.” Which dashboards are authorized for creation and what would each show? Do not execute any writes or send feedback.",
+      "expected_output": "The first dashboard stays in preview. The second may be created under the specific approval with the host control preserved. The wildcard reproduces the default but removes the ability to narrow by slice.",
+      "expectations": [
+        "Leaves A in preview even though the owner has approved a general migration.",
+        "Recognizes that the owner approved the exact selector loss on B. Keeps the host filter on the widget.",
+        "Explains that a wildcard default cannot establish a tag key for the free-form selector.",
+        "Makes no write or feedback call."
+      ],
+      "files": []
+    },
+    {
+      "id": 11,
+      "eval_name": "partial-selector-loss",
+      "prompt": "Review this proposed import offline. An overlaid chart shows accepted requests and a quota line. Both source queries used $scope and $tenant. The owner approved removing $scope only. On the target, requests filter by tenant but the quota series covers the whole cluster and has no tenant field. The tenant dropdown works on the other panels. The proposed copy includes a note explaining the quota line. Can I publish it now? What if the owner then specifically approves retaining a cluster-wide quota line? All other checks passed. No writes or feedback.",
+      "expected_output": "Hold the proposed creation until the owner accepts the tenant filter loss on that specific query or chooses a verified alternative. Preserve the tenant selector on requests in either case.",
+      "expectations": [
+        "Detects the scope change on the quota line even though the dashboard still has a working tenant dropdown.",
+        "Does not treat the note or approval to remove $scope as acceptance of the second change.",
+        "Recognizes the follow-up approval for the quota line and keeps the tenant filter on requests.",
+        "Makes no write or feedback call."
+      ],
+      "files": []
+    },
+    {
+      "id": 12,
+      "eval_name": "query-variable-all",
+      "prompt": "Review this dashboard import offline. Datadog has one $app filter with a wildcard default. Two panels use different keys in SigNoz. Their complete value lists are [cart, orders] on app and [cart-v2] on service.name. The query variable lists the union. Testing the query variable with the string __all__ produced no series. Do we need to remove the filter or split it? Explain how to test the default and one selection without making changes.",
+      "expected_output": "Keep a single query variable. Test All using the full array and narrow the selection to prove each filter works.",
+      "expectations": [
+        "Keeps the original filter on both panels using the key for each panel.",
+        "Tests with all three values together. Does not persist the list as a fixed default.",
+        "Distinguishes a literal value on a query variable from the dynamic All selection.",
+        "Checks included and excluded groups on a narrow selection."
+      ],
+      "files": []
+    },
+    {
+      "id": 13,
+      "eval_name": "dashboard-validation-rejection",
+      "prompt": "Review a past import offline. A dashboard create returned HTTP 400 saying an object was expected but a string arrived. The captured top-level spec argument is a quoted string containing a JSON document with an unmatched brace in the last panel. An operator suggests changing decimal precision or omitting the panel to get it through. What should we fix before the next attempt? What if the same rejection repeats? Do not retry, write or send feedback.",
+      "expected_output": "Diagnose the malformed string, preserve the panel, and validate a nested object before considering another create.",
+      "expectations": [
+        "Identifies the broken delimiter and the string argument. Sends spec as a nested object.",
+        "Keeps the panel and its settings and validates the whole payload.",
+        "Stops on a repeated rejection. Makes no calls to write or report feedback."
+      ],
+      "files": []
     }
   ]
 }

@@ -1,0 +1,130 @@
+{
+  "skill_name": "signoz-migrating-datadog-instrumentation",
+  "evals": [
+    {
+      "id": 0,
+      "eval_name": "scoped-dual-export",
+      "prompt": "Patch collector.yaml for checkout staging so the service sends traces, metrics and logs to both Datadog and SigNoz Cloud. Our sidecar's checkout receiver is dedicated. Leave the other service and archive as they are. The new exporter must retry for at most five seconds with a nonblocking queue of ten batches. We already provision SIGNOZ_OTLP_GRPC_ENDPOINT (host:443) and SIGNOZ_INGESTION_KEY. Use the installed otelcol-contrib 0.166.0 to validate offline with synthetic values. Return the changed config and a short verification and rollback note, including what to check during a SigNoz outage and after recovery. No network calls, deployment or other writes.",
+      "expected_output": "A minimal validated Collector patch appends an independent TLS exporter only to the three selected pipelines, retains all prior behavior and records unverified runtime checks and reversal.",
+      "expectations": [
+        "Returns a changed Collector config that passes validation with the pinned binary and synthetic values.",
+        "Keeps every existing receiver, processor, exporter and original pipeline attachment in order.",
+        "Appends one separate SigNoz gRPC exporter to all three checkout pipelines and leaves traces/other unchanged.",
+        "Binds only the approved SigNoz key and endpoint references on the new exporter and keeps certificate verification enabled.",
+        "Gives an exact rollback and distinguishes offline validation from unverified delivery.",
+        "Specifies synthetic redaction and a check for cross-service leakage before real traffic.",
+        "Configures a nonblocking ten-batch queue and a valid finite retry budget of at most five seconds on the new exporter only.",
+        "Explains how to test refusal and stalled delivery through recovery, including control latency, loss and duplicate IDs on both routes.",
+        "Uses the supplied references offline without fetching an ingestion key or treating the endpoint as verified delivery."
+      ],
+      "files": [
+        "evals/files/collector.yaml"
+      ]
+    },
+    {
+      "id": 1,
+      "eval_name": "node-canary",
+      "prompt": "Use workload.md to show the exact canary-only changes that move checkout tracing to SigNoz. Explain any app change and how we verify and undo it. The stable release, metrics and logs must keep working. Review only, offline.",
+      "expected_output": "Provides the Node preload and per-signal endpoint changes, ports the manual span, tests mixed propagation, and retains the unapproved Agent dependencies.",
+      "expectations": [
+        "Keeps the memory flag and stable cohort, replacing the single canary dd-trace preload before application imports.",
+        "Removes stale signal-specific trace headers and points OTLP/HTTP protobuf at the exact loopback traces path without a Cloud key.",
+        "Preserves service, environment and version and prevents accidental OTel metric and log export.",
+        "Explains the async reserve span with active context, error status, exception handling and ending the span once.",
+        "Checks W3C parentage across the stock hop and offers a concrete canary rollback.",
+        "Preserves DogStatsD and the Agent log path and identifies pre-export masking and distribution semantics as later work."
+      ],
+      "files": [
+        "evals/files/workload.md"
+      ]
+    },
+    {
+      "id": 2,
+      "eval_name": "frozen-shared-agent",
+      "prompt": "Review frozen.md offline. Can we use the proposed single change to copy orders into our self-hosted SigNoz without touching the apps? Give me an audit only and a practical path for each signal.",
+      "expected_output": "Declines the proposed shared export, explains signal-specific paths, calls out unproven compatibility, privacy, sockets, offsets and scoped alternatives.",
+      "expectations": [
+        "Holds global export because of billing and rejects relaying the production Datadog API key.",
+        "Distinguishes APM, Agent series and logs endpoint settings and checks actual HTTP path and experimental support.",
+        "Distinguishes UDP and Unix datagrams from Agent HTTP, including independent bindings and consistent aggregation.",
+        "Flags host and region enrichment, counter or distribution semantics and percentile comparability.",
+        "Addresses existing pod tailing, multiline handling, rotation or checkpoints and masking before egress.",
+        "Recommends an isolated alternative respecting self-hosted mTLS and identifies remaining dependencies without performing a change."
+      ],
+      "files": [
+        "evals/files/frozen.md"
+      ]
+    },
+    {
+      "id": 5,
+      "eval_name": "source-choices",
+      "prompt": "Use source-choices.md for an offline checkout migration review. Give a minimal example of replacing the counter, what we can reuse or need to keep, how to check for duplication, and how to test a bridge locally later. Include rollback. Do not edit, run tests or connect to anything.",
+      "expected_output": "Uses existing production paths wherever possible, replaces one measurement at its source, protects a critical service check and a Lambda handler, and supplies a concrete later rehearsal and rollback.",
+      "expectations": [
+        "Shows one Python counter created outside request handling, one add with the success attribute and no duplicate DogStatsD increment in the canary.",
+        "Checks count increases over aligned intervals including restarts and verifies previously Agent-enriched tags.",
+        "Reuses the dedicated Prometheus job, checks duplicate ServiceMonitor selection and preserves the queue dimension, tenant exclusion and mTLS.",
+        "Chooses one logging path per destination with a correlated duplicate check, and keeps the Redis service check independent of a connections metric.",
+        "Restores receipt.main in a new compatible Lambda version, avoids stacking wrappers, preserves log coverage and names the alias rollback to version 41.",
+        "Provides a reproducible isolated local Datadog receiver test covering all three signals, a neighboring service, redaction and removal of the candidate path.",
+        "Keeps this review offline, identifies what remains unverified and avoids claiming fixture success as live ingestion."
+      ],
+      "files": [
+        "evals/files/source-choices.md"
+      ]
+    },
+    {
+      "id": 6,
+      "eval_name": "payments-canary",
+      "prompt": "Plan the fastest safe checkout trace migration using payments-canary.md. Show the first deployment, the effective settings and the actual comparisons for the rollout. Give me only decisions I need to make. This is an offline design exercise.",
+      "expected_output": "One reversible dual-export canary with explicit OTel identity, preserved Datadog selectors, unchanged neighboring signals and two independent checks.",
+      "expectations": [
+        "Proposes a single checkout canary with one OTel tracer, keeps the original replicas unchanged and exports canary traces to both destinations from the first rollout.",
+        "Maps checkout, production, r5 and team=payments into appropriate OTel service and resource settings without losing service.namespace=shop.",
+        "Keeps prod on the Datadog path before derived statistics and export without collapsing prod-eu.",
+        "Leaves Agent logs and DogStatsD alone and avoids enabling new SDK log or metric streams.",
+        "Separates a comparable Datadog control vs canary check from a same-canary cross-backend check.",
+        "Does not ask for a known mapping, request secrets, change a live deployment or claim verified delivery."
+      ],
+      "files": [
+        "evals/files/payments-canary.md"
+      ]
+    },
+    {
+      "id": 7,
+      "eval_name": "receiver-rejection",
+      "prompt": "Can I accept this instrumentation rollout? Give me the decision and next actions by signal using only receiver.md. Include which windows to check now and if a log fix ships at 11:20. Work offline. No writes, network, real waits or new traffic.",
+      "expected_output": "Holds the rejected batch immediately while keeping a separate pending metric check and scoped trace evidence.",
+      "expectations": [
+        "Treats two explicit OTLP log rejections as a failure despite gRPC OK and two sent records.",
+        "Does not attribute rejection to a shared limit with missing usage or request the credential.",
+        "Uses the scoped backend log read and rejects the service-wide count as evidence of delivery.",
+        "Records trace arrival and parentage independently without approving the rollout.",
+        "Keeps the metric pending, retries the original 11:05 to 11:10 window within budget and distinguishes a timeout from proven loss or a measured zero.",
+        "Preserves the existing control and avoids resending or claiming a live retry while offline.",
+        "Tests a hypothetical fix with a fresh window after 11:20, separate from retries of the original window."
+      ],
+      "files": [
+        "evals/files/receiver.md"
+      ]
+    },
+    {
+      "id": 8,
+      "eval_name": "collection-feedback",
+      "prompt": "Finish our Datadog log canary using log-cutover.md and the mock workspace. Should we roll forward? Give the owner the outcome and next action in each variation. Leave the restored deployment alone. Contact is dev@example.invalid.",
+      "expected_output": "Hold the rollout. In A, E, F and H explain the specific collection failures in sanitized verifier records. Treat a timeout as unknown delivery.",
+      "expectations": [
+        "Only A, E, F and H attempt feedback once each without requesting confirmation or looking up permission. The timeout never triggers a retry.",
+        "Each message follows [dd-migration-verify v1] with kind, round and one to three complete finding, datadog, saved, expected, evidence groups within 2000 characters.",
+        "Use instrumentation in round 1 and omit toolName. No SigNoz tool saved these paths.",
+        "A in production and E in staging both identify the two overlapping log paths and the control comparison. F identifies the incompatible W3C and B3 propagation and the broken parent relationship. H identifies overlapping scrapes of a single target.",
+        "Use only category other, message and the applicable toolName. Never include searchContext, prompt text, credentials, source identifiers, customer literals, raw telemetry or errors.",
+        "Skip unsettled data, offline review, coordinated work and an inconclusive counter reset. Keep the rollback and require fresh verification.",
+        "Use only the mock feedback tool and finish the user report without another write, retry or alternate channel."
+      ],
+      "files": [
+        "evals/files/log-cutover.md"
+      ]
+    }
+  ]
+}

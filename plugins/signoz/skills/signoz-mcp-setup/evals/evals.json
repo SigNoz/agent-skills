@@ -226,6 +226,23 @@
         }
       ],
       "files": []
+    },
+    {
+      "id": 10,
+      "eval_name": "keep-local-datadog-skills",
+      "prompt": "My HTTP MCP tools already work. The installed SigNoz plugin has the Datadog migration scripts, but the client also loads skills from the MCP server. I see two copies of the query skill. How can I keep the local skills and keep using MCP tools? Just explain, no edits.",
+      "expected_output": "Explains how to opt out of server-provided skills on this connection while preserving the plugin and MCP tools.",
+      "assertions": [
+        {
+          "text": "Suggests X-SigNoz-MCP-Skills: off or skills=false on the existing HTTP connection, then reconnecting and verifying the tools.",
+          "description": "Only this client's remote skills should be disabled."
+        },
+        {
+          "text": "Keeps the installed migration scripts. Makes no changes or requests for secrets.",
+          "description": "The working registration stays in place."
+        }
+      ],
+      "files": []
     }
   ]
 }

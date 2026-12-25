@@ -7,6 +7,7 @@ description: >
   user asks "show me error rates", "query logs for timeout errors",
   "what's the p99 latency for the cart service", "how many requests hit
   the payment endpoint", "find slow traces", "errors in the last hour",
+  "show this trace waterfall", "plot log volume", "show this agent conversation",
   "which agent runs cost the most", "LLM token usage by model",
   "LLM calls from agent runs with many tool calls", "why does AI
   Observability show no data", "who deleted the checkout dashboard",
@@ -18,18 +19,8 @@ description: >
 
 ## Prerequisites
 
-This skill calls SigNoz MCP server tools heavily (`signoz_execute_builder_query`,
-`signoz_query_metrics`, `signoz_search_logs`, `signoz_search_traces`,
-`signoz_aggregate_logs`, `signoz_aggregate_traces`, `signoz_get_field_keys`,
-`signoz_get_field_values`, `signoz_list_metrics`, `signoz_list_services`,
-`signoz_get_service_top_operations`, `signoz_get_service_map`,
-`signoz_get_trace_details`,
-`signoz_get_ai_pricing`, `signoz_list_ai_attribute_mappings`,
-`signoz_test_ai_attribute_mapping`). Before
-running the workflow, confirm the `signoz_*` tools are available. If they
-are not, run `signoz-mcp-setup` first to initialize or repair the MCP connection.
-Do not fall back to raw HTTP calls or fabricate query results without the MCP
-tools.
+Confirm SigNoz MCP is connected. Use `signoz-mcp-setup` for a missing
+connection. Never substitute raw HTTP calls or fabricate results.
 
 ## When to use
 
@@ -41,6 +32,11 @@ Do NOT use when:
 ## Instructions
 
 ### Step 1: Determine the signal type
+
+For a specific AI conversation [use the thread view](references/ai-queries.md#one-agent-conversation).
+For a requested waterfall use `signoz_render_trace` with `traceId` and any
+selected `spanId`. For analysis or when rendering is unavailable use
+`signoz_get_trace_details`. For a saved panel use `signoz-explaining-dashboards`.
 
 Map the user's intent to the right signal:
 
@@ -304,6 +300,9 @@ dry-run such as `heatmap`.
 
 ### Step 4: Execute the query
 
+- For a requested chart use `signoz_render_chart` when available with the
+  selected `queryTool` and its `queryArguments`. It runs the query.
+  For analysis alone or without rendering, call the query tool directly.
 - Always pass `searchContext`: the user's original request, verbatim.
 - Respect the requested range; otherwise use 1h. Prefer a relative `timeRange`
   (`"1h"`, `"24h"`). For a fixed window pass `start`, and `end` only together

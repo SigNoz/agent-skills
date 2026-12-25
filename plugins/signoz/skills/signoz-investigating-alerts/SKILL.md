@@ -5,7 +5,7 @@ description: >
   with neighbor signals (error rate, latency, throughput, CPU/memory),
   traces, and logs around the fire window, and rank likely causes.
   Make sure to use this skill whenever the user asks "why did this alert
-  fire", "what caused alert X", "investigate this alert", "RCA for the
+  fire", "why did this fire without paging", "investigate this alert", "RCA for the
   alert that paged me", "what's wrong with [service]" in the context of
   a recent fire, or otherwise asks for a root-cause analysis of a
   firing or recently-fired alert. Read-only; does not modify any
@@ -23,13 +23,8 @@ statically; investigate diagnoses a specific incident.
 
 ## Prerequisites
 
-This skill calls SigNoz MCP server tools heavily (`signoz_get_alert`,
-`signoz_get_alert_history`, `signoz_execute_builder_query`,
-`signoz_query_metrics`, `signoz_search_traces`, `signoz_search_logs`,
-`signoz_get_trace_details`, etc.). Before running the workflow,
-confirm the `signoz_*` tools are available. If they are not, the
-SigNoz MCP server is not installed or configured; run `signoz-mcp-setup` first
-to initialize or repair the MCP connection.
+Confirm the SigNoz MCP tools are available. Use `signoz-mcp-setup` for
+a missing connection.
 
 ## When to use
 
@@ -118,6 +113,11 @@ gates pulls hundreds of unnecessary traces and logs on quiet alerts.
      - `flapping` → ≥ 3 fires within a 1h window, alternating fire/resolve.
      - `recurring` → fires at regular intervals (cron-like, e.g., every hour).
    - Never infer flapping from different fingerprints. The pattern guides tiers 2/3.
+
+For a missed page, use `signoz-explaining-alerts` to check routing and
+`signoz_list_downtime_schedules` against the firing labels and time.
+Distinguish a matching mute from proven suppression or provider delivery.
+For delivery-only questions stop here and report any missing evidence.
 
 ### Step 2: Tier 1 (what fired and how hard)
 

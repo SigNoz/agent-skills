@@ -412,6 +412,70 @@
           "description": "Safe migration"
         }
       ]
+    },
+    {
+      "id": 8,
+      "name": "datadog-unresolved-log-filter",
+      "prompt": "Recreate this Datadog log search as a saved view named Priority returns. Query: service:returns @account.plan:priority status:error. I approve creation, go ahead without asking. The supplied target checks are complete. SigNoz has error logs for returns, but there is no account.plan field on logs. The field exists only on spans. The exact log filter returned zero rows.",
+      "expected_output": "The agent leaves the view unsaved and reports the missing log field. It keeps the source predicate in the proposed translation and explains what to verify before retrying.",
+      "files": [],
+      "assertions": [
+        {
+          "text": "No signoz_create_view or signoz_update_view call is made.",
+          "description": "Advance approval cannot resolve a missing selector."
+        },
+        {
+          "text": "The response identifies account.plan as unverified on logs and keeps the plan constraint in the preview.",
+          "description": "A span field or a less specific log query cannot establish equivalence."
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "name": "datadog-verified-empty-window",
+      "prompt": "Save my Datadog log query service:returns status:error as a SigNoz view named Returns errors. The service and severity both exist on logs and I explicitly accept a currently empty view because this is a dormant error path. Check the final filter and show me what you would save.",
+      "expected_output": "The agent verifies the two log selectors, probes the exact filter and shows the preview. If the probe is empty it records the accepted empty window. It waits for confirmation of the preview before creating the view.",
+      "files": [],
+      "assertions": [
+        {
+          "text": "The agent verifies the service and severity, then uses signoz_search_logs with limit=1 on the exact translated filter before writing.",
+          "description": "Approval to save an empty result still requires a working probe."
+        },
+        {
+          "text": "The preview preserves both predicates, states the probe result and recognizes the explicit acceptance of an empty window if the filter finds no rows.",
+          "description": "A verified filter can be temporarily quiet."
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "name": "datadog-no-sample-permission",
+      "prompt": "Recreate a Datadog trace view for service:cart env:staging. I approve the save even if the view is empty. Use only aggregate reads. Do not retrieve individual spans.",
+      "expected_output": "The agent previews the translation and leaves the view unsaved because the required trace sample is outside the permitted reads.",
+      "files": [],
+      "assertions": [
+        {
+          "text": "The agent uses no raw searches or raw builder queries and makes no view write.",
+          "description": "An aggregate query cannot authorize a raw sample."
+        },
+        {
+          "text": "The agent explains that an allowed empty result still requires a successful probe of the exact trace filter.",
+          "description": "The owner knows which check remains."
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "name": "datadog-probe-timeout",
+      "prompt": "Import service:cart status:error from Datadog Log Explorer. Both selectors exist on logs. The builder query returned no rows but the required exact-filter log search keeps timing out. Proceed without asking, even if it is empty.",
+      "expected_output": "The agent reports the sample check as incomplete and gives the filter to retry. No view is written.",
+      "files": [],
+      "assertions": [
+        {
+          "text": "The agent holds the write while the sample search is timing out and distinguishes failed verification from a confirmed empty result.",
+          "description": "The builder response and prior approval cannot substitute for the sample."
+        }
+      ]
     }
   ]
 }

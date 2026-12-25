@@ -24,11 +24,35 @@ are the typed v2 shape (`source` + `spec`), not the retired v1
 `compositeQuery`/`category`/`tags`/`extraData` shape; the `sourcePage`
 parameter was renamed to `source`.
 
-This skill covers the full CRUD surface in one place because the operations
-share the same schema, the same identity model (UUID per view), and the same
-prerequisite resources. The only operation with real blast radius is delete,
-and update has two sharp edges (full-body replace, and a `source` change
-moves the view to another Explorer); both get explicit guards below.
+## Importing a Datadog saved search
+
+Apply these checks even for a single view with advance approval. Verify
+each field and value on the destination signal and test the exact final
+filter. If a selector is missing, unresolved or cannot be sampled, stop
+before create or update. Return the proposed filter and the missing
+evidence. Keep every predicate. A guessed attribute prefix, a broader
+search or a warning after saving cannot repair a missing field.
+
+Keep any tighter limits from the caller. For a log or trace import,
+decide in this order.
+
+1. If raw reads are forbidden, stay in preview. Skip both sample searches
+   and raw builder queries. An aggregate count does not clear the write.
+2. Require a successful `signoz_search_logs` or `signoz_search_traces`
+   call with `limit=1` on the exact filter you will save. On timeout or
+   error, keep the preview. A builder result cannot replace this check.
+3. Only a successful probe with zero matches can use the empty-result
+   exception in Create step 5. Permission to save an empty view never
+   overrides either of the first two steps.
+
+After a write, compare the saved source, filters and grouping with the
+preview. Fetch the view by ID with `signoz_get_view` if the response is
+incomplete. Return evidence to the migration coordinator in a batch.
+For a standalone Datadog import, run the final check in
+`signoz-verifying-datadog-migration` before replying. Only its assigned
+reporter may submit. If the skill is missing, use the same-agent fallback
+in `signoz-migrating-from-datadog` step 6 if installed. A held write or
+an accepted empty window does not prove a defect.
 
 ## Prerequisites
 
@@ -159,14 +183,19 @@ Read both MCP resources by URI using your client's resource-read mechanism:
 
    If you edited a builder query after Step 3, validate it again before
    this sample fetch. Always probe the exact filter you will save.
-   Empty → save anyway / revise / abort. Autonomous mode without
-   authorization to persist empty views: abort and escalate.
+   If the required probe fails or cannot run, hold the write. For an empty
+   result, show the filter, window and reason. Save only if the user explicitly
+   accepts a view with no matching data. A general “go ahead” or “don't
+   ask” does not authorize an empty view. Otherwise leave it unsaved and
+   offer a revision. For a Datadog import, unresolved selectors always
+   block the write.
 6. **Preview before writing; this step is not optional.** Before calling
    `signoz_create_view`, show the user a summary: name, source,
    panelType, the full filter expression, and the Step 5 probe result
    ("sample fetch: N rows in last 1h"; for a `meter` view the probe window
    is 24h, so report it as such). For a human in the loop, wait
-   for confirmation. For an autonomous agent, log the preview and proceed.
+   for confirmation. An autonomous agent may log the preview and proceed
+   only if the checks in Step 5 passed.
 7. Call `signoz_create_view`. On success the response `data` carries the
    new view's `id` (HTTP 201 upstream). The server populates `id`,
    `createdAt/By`, `updatedAt/By`; never send those.
@@ -241,9 +270,8 @@ renaming a view means changing `spec.displayName`. The flow:
    never renders. For a `meter` or `metrics` move, also flip the
    per-query `source:"meter"` field to match.
 5. **Mandatory pre-save sample fetch, when `spec.queries` changed.**
-   Run the 1-row probe from the Create flow's Step 5 against the new
-   filter. Empty → save anyway / revise / abort. Skip only for pure
-   metadata tweaks (display-label rename).
+   Apply Create step 5 to the new filter, including its stop conditions.
+   Skip only for pure metadata tweaks such as a display-label rename.
 6. **Show a diff-style preview before writing.** One line per changed
    field: `spec.displayName: "slow-checkout" → "slow-checkout-p99"`.
    Explicitly note any fields that are unchanged (e.g. "queries:
