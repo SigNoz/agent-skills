@@ -154,11 +154,11 @@ get it.
    each tier and the no-data alert. Flag group labels you do not know and
    policies you cannot read.
 
-A shared policy also routes other services' alerts. Get a separate approval of the
-exact name, expression, and ordered channels before you create or change one, and
-create no alert that depends on it until the saved policy is verified. Read
-`references/shared-policy-changes.md` before such a write, and when an earlier
-write is still unverified.
+A shared policy also routes other services' alerts. Get a separate approval of
+the exact name, expression, and ordered channels before you create, change, or
+delete one, and create no alert that depends on it until the saved policy is
+verified. Read `references/shared-policy-changes.md` before such a write, and
+when an earlier write is still unverified.
 
 ## 6. Dashboards
 
@@ -221,10 +221,11 @@ The last-hour breach count from that skill cannot grade a 6h or 3d window: zero
 breaches there does not mean that the alert is tuned.
 
 Before you test delivery, check `signoz_list_downtime_schedules` for a window
-that covers the rule, its labels, and the time, and test outside it. An empty
-rule list covers every rule. Leave inhibition rules to the user in the SigNoz
-UI. Create a maintenance window with `signoz_create_downtime_schedule` only when
-the user asks for one and confirms its time and rules.
+that covers the rule, its labels, and the time, or ask the operator when you
+cannot read it, and test outside the window. An empty rule list covers every
+rule in the label scope. Leave inhibition rules to the user in the SigNoz UI.
+Create a maintenance window with `signoz_create_downtime_schedule` only when the
+user asks for one and confirms its time and rules.
 
 ## 9. Hand off
 

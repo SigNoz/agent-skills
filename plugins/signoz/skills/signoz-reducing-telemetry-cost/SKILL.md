@@ -25,10 +25,11 @@ call any cut safe.
 If the `signoz_*` tools are unavailable, run `signoz-mcp-setup` first. If one
 tool is missing, report that gap and continue with the rest.
 
-For a question about one ingestion limit, read `references/ingestion-limits.md` and
-follow it instead of the steps below. Otherwise always start with step 1. A full investigation then runs steps 2 to 4 for every
-signal that has Cost Meter data, the most expensive first. A question about one
-signal runs only that signal's step. Logs and traces also need step 5.
+To check or change an ingestion limit, read `references/ingestion-limits.md` and
+follow it instead of the steps below. Otherwise always start with step 1. A full
+investigation then runs steps 2 to 4 for every signal that has Cost Meter data,
+the most expensive first. A question about one signal runs only that signal's
+step. Logs and traces also need step 5.
 
 Before you name an env var, config key, flag, or snippet in any recommendation,
 check it in the documentation of that library or of the OpenTelemetry Collector:
@@ -74,19 +75,21 @@ check it, say that it is unconfirmed, and do not present it as a step to apply.
    key before any change to the signal, but only when that environment has its
    own key: a limit on a shared key drops production data.
 7. **Find ingestion keys at their limit.** SigNoz drops such a key's data for
-   that signal until the limit resets; a daily limit resets at midnight UTC.
-   Group each signal's size and count queries by the ingestion-key field from
-   item 6 (for example `signoz.workspace.key.id`), read every key's hourly
-   values, and check each suspect with `references/ingestion-limits.md`. Never
-   list or read ingestion keys: those tools return the credentials.
-   - Hourly values alone only suggest a daily limit: on two or more days, every
+   that signal until the limit resets; a daily limit resets at midnight UTC. If
+   item 6 returned an ingestion-key field (for example
+   `signoz.workspace.key.id`), group each signal's size and count queries by it
+   and read every key's hourly values. Check each suspect, and every key whose
+   public ID you already know, with `references/ingestion-limits.md`. Never list
+   or read ingestion keys: those tools return the credentials.
+   - Hourly values only suggest a daily limit: on two or more days, every
      service on the key stops in the same hour, data returns at the same hour,
      and the volume in between is the same each day to within one hour's volume
-     (a raised limit shows as a step to a new level). Report this as suspected
-     throttling until the configured limit or exporter rejections confirm it. A
-     key that stops on schedule while its daily volume varies is not at a limit.
-   - For each confirmed or suspected key, report the signal, the volume it
-     reaches each day, and the hours without data. A cut on that key first
+     (a raised limit shows as a step to a new level). A configured limit near
+     that volume supports it. Report suspected throttling until exporter
+     rejections or other drop evidence from those hours confirm it. A key that
+     stops on schedule while its daily volume varies is not at a limit.
+   - For each such key, report the signal, the volume it reaches each day, and
+     the hours without data. If the limit does bind, a cut on that key first
      refills the lost hours, so report it as hours of data regained, never as a
      cost cut. Do not estimate the dropped volume from the accepted data.
    - Shares measured over cut-off hours are skewed: use the hours before the

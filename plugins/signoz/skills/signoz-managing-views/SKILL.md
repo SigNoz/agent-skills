@@ -19,10 +19,11 @@ checks below catch both before the view reaches the shared list.
 
 If the `signoz_*` tools are unavailable, run `signoz-mcp-setup` first.
 
-## Create
+**Before you create or update a view from a Datadog saved search**, read
+`references/datadog-import.md`. Its checks hold even when the user approved the
+write in advance.
 
-For a Datadog saved search, read `references/datadog-import.md` first. Its checks
-hold even when the user approved the write in advance.
+## Create
 
 1. **Resolve `source`**, the Explorer the view belongs to. If the request does
    not settle it, ask: filter text alone does not identify an Explorer. Usage or
@@ -47,11 +48,12 @@ hold even when the user approved the write in advance.
    which rolls up hourly. A PromQL or SQL envelope has no filter to probe: step
    5 shows whether it returns data.
 
-   If the check fails or cannot run, do not save. If nothing comes back, show
-   the filter and the window, ask whether to save anyway, revise, or stop, and
-   end your turn. Only an explicit yes to an empty view counts: "go ahead" or
-   "don't ask" does not. An unattended run does not save an empty view unless it
-   was told to.
+   If the check fails or cannot run, do not save. If it returns nothing, and the
+   user has not already accepted an empty view in plain words, show the filter
+   and the window, ask whether to save anyway, revise, or stop, and end your
+   turn. "Go ahead" or "don't ask" does not accept an empty view. An unattended
+   run without that acceptance does not save. For a PromQL or SQL envelope,
+   apply this to the result of step 5.
 5. **Run the queries you will save** with `signoz_execute_builder_query`, taking
    `start` and `end` from the Unix-ms window that step 4's result, or any call
    with `timeRange`, reports. Give each standalone builder query and formula

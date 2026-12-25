@@ -17,8 +17,8 @@ the caller set.
       must succeed on the exact filter you will save. After a timeout or an error,
       stay in preview: a builder result does not replace this check.
    3. Only a successful search with zero matches can use the empty-view exception
-      in Create step 4. Permission to save an empty view never overrides the first
-      two rules.
+      in Create step 4. Permission to save an empty view never overrides the
+      checks above.
 3. **Compare after the write.** Check the saved source, filters, and grouping
    against the preview, with `signoz_get_view` if the response is incomplete.
 4. **Hand over the evidence.** In a full migration, return it to the coordinator in
