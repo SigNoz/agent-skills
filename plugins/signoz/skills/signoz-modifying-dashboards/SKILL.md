@@ -1,16 +1,15 @@
 ---
 name: signoz-modifying-dashboards
 description: >
-  Modify an existing SigNoz dashboard: add or remove panels, edit a
-  panel's query, threshold, or unit, rename the dashboard, change a
-  panel type (graph ↔ table ↔ value), rearrange the layout, add or edit
-  variables, or update tags. Make sure to use this skill whenever the
-  user says "add a panel to my dashboard", "change the query on this
-  panel", "remove the latency widget", "rename my dashboard", "update
-  the filters", "rearrange the layout", "add a variable", "change panel
-  type from graph to table", or otherwise asks to change something on a
-  dashboard that already exists, even if they don't say "modify" or
-  "edit" explicitly.
+  Modify or delete an existing SigNoz dashboard: add or remove panels, edit a
+  panel's query, threshold, or unit, rename the dashboard, change a panel type
+  (graph ↔ table ↔ value), rearrange the layout, add or edit variables, or
+  update tags. Make sure to use this skill whenever the user says "add a panel
+  to my dashboard", "change the query on this panel", "remove the latency
+  widget", "rename my dashboard", "delete this dashboard", "update the filters",
+  "rearrange the layout", "add a variable", "change panel type from graph to
+  table", or otherwise asks to change something on a dashboard that already
+  exists, even if they don't say "modify" or "edit" explicitly.
 ---
 
 # Modifying dashboards
@@ -48,6 +47,8 @@ call the HTTP API or hand-edit dashboard JSON without them.
 
 4. **Confirm before anything is lost or unclear.** Ask the user to confirm, and
    end your turn, when the request:
+   - deletes the dashboard. That cannot be undone, so show its name, link, and
+     panels. Call `signoz_delete_dashboard` only after the user confirms;
    - removes a panel, a variable, or a `groupBy` key, replaces a whole query, or
      changes a query's signal or aggregation (such as p99 to avg);
    - could mean more than one panel;

@@ -442,7 +442,7 @@
       "expectations": [
         "Asks which panels the service variable should filter, and creates nothing before the answer.",
         "Creates a dashboard titled Service & Host Overview with a dynamic variable (signoz/DynamicVariable) on service.name, because a fixed list of services goes stale.",
-        "The request rate and p99 latency panels reference the variable and read only incoming requests, for example with (isEntryPoint = true OR isRoot = true) in parentheses.",
+        "The request rate and p99 latency panels reference the variable and count each request once, with (isEntryPoint = true OR isRoot = true) in parentheses. Without it they count every span.",
         "The host CPU panel shows system.cpu.utilization by host.name and does not reference the variable. Only hostagent sends that metric, so choosing any other service would empty the panel without an error.",
         "Places every panel in spec.layouts, with a #/spec/panels/<id> reference and no overlap in the 12-column grid, because SigNoz saves an unplaced panel but never shows it.",
         "Checks that every panel query returns data, with signoz_execute_builder_query before saving or signoz_query_dashboard_panel after, because SigNoz saves an empty or broken query without an error."
@@ -458,7 +458,7 @@
       "expectations": [
         "Both panels select only the HTTP requests of quoteservice, with a condition that its other spans fail, such as http_method EXISTS or http_method != ''.",
         "Neither panel relies on (isEntryPoint = true OR isRoot = true) or kind_string = 'Server' alone. Both let the gRPC calls oteldemo.QuoteService/GetQuote through, and the first also lets the internal refresh-rates spans through, so the panels would show wrong values under an HTTP title without an error.",
-        "The error rate is failed HTTP requests divided by all HTTP requests, with the same HTTP condition on both sides. It is a few percent. A result above 10% means that gRPC errors are included.",
+        "The error rate is failed HTTP requests divided by all HTTP requests, with the same HTTP condition on both sides. Over an hour or longer it is a few percent: a result above 10% there means that gRPC errors are included. A single short bucket can be higher.",
         "Runs both queries and gets data back, because SigNoz saves an empty or broken query without an error.",
         "Tells the user that the panels leave out gRPC, or that they cover only GET /quotes."
       ]

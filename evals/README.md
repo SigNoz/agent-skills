@@ -21,7 +21,7 @@ You need Docker, Python 3.9 or later, and a [signoz-mcp-server](https://github.c
 3. Wait about 20 minutes. The script first runs a payment incident of 8 minutes and CPU flapping of 12
    minutes, so that the alert rules have a history. It prints when the evals can start.
 4. Connect the agent under test to the URL and API key in `evals/workspace/state.json`, and run the
-   evals within 6 hours. Several of them ask about "today's" incident.
+   evals within 6 hours. Several of them ask about the incident "a few hours ago".
 
 Run the script on an empty SigNoz each time: a second run adds a second set of alerts and dashboards.
 The scripts write fake data, so they refuse a URL that is not local. `common.py` lists the environment
@@ -29,15 +29,16 @@ variables for other ports, credentials, and container names.
 
 ## Run and grade
 
-- Give each run a fresh copy of the workspace, or at least reset what the run before it created. Many
-  evals create, change, or refuse to delete something.
+- Give each run a fresh copy of the workspace, or restore it to the seeded state in between. Many evals
+  create, edit, or delete something, and the next run must not see it. With SQLite, a copy of the SigNoz
+  metastore taken after step 3 is enough: the telemetry can be shared.
 - `follow_up` is the one scripted reply. Send it only if the agent wrote nothing and ended its turn.
 - Run the old and the new text of a skill on the same evals, and grade both without knowing which is
   which. One run per eval is noisy: repeat an eval before you act on one failure.
 
 ## Write an eval
 
-- Write the prompt as a user would type it, without absolute dates or the names of tools and skills.
+- Write the prompt as a user would type it, without dates, "today", or the names of tools and skills.
 - Expect outcomes: the saved object, the number, the explanation, the question asked, or the write that
   did not happen. Require a tool, an argument, or an order only when skipping it leaves the result
   wrong, unsafe, or unverified.

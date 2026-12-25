@@ -110,7 +110,7 @@
         "Describes both panels: CPU Usage (pod CPU in the shop namespace, by service) and Errored Spans (a count of spans with an error, by service).",
         "Answers that Errored Spans does not show the number of failed requests, because its filter is only `has_error = true` and it counts every errored span.",
         "Explains the effect: one failed request can record an errored server span and errored client spans in the same service, so the chart counts it more than once.",
-        "Says how to count failed requests, with a filter such as `isEntryPoint = true OR isRoot = true` or `kind_string = 'Server'`.",
+        "Says how to count failed requests, by adding `(isEntryPoint = true OR isRoot = true)` to the filter. `kind_string = 'Server'` may narrow that further, but alone it can count nested server spans of one request.",
         "Changes nothing on the dashboard."
       ]
     },

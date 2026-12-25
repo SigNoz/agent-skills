@@ -66,8 +66,8 @@ Run the rule's own filter once with `timeRange: "1h"`:
   aggregations that a saved rule does not get, so copy the `timeAggregation` and
   `spaceAggregation` it reports into the rule. The exception is a ratio or a
   utilization: the default `sum` adds up pods or hosts, so 45% on each of two
-  pods reads as 90%. Probe and save it with `avg` or `max`, or group by the pod
-  or host.
+  pods reads as 90%. Probe and save it with `avg` or `max`, also when you group
+  it, because one pod or host can send several series.
 - Logs: `signoz_aggregate_logs`. Traces: `signoz_aggregate_traces`. Use
   `aggregations: "count()"` for both.
 - PromQL or ClickHouse SQL: probe the metric, logs, or spans it reads in the same
@@ -202,8 +202,10 @@ them fires: a fire also depends on the evaluation window and `matchType`.
 - For a few, report the count and let the user judge.
 - When the grouping can return more groups than the run's `limit`, say that the
   count covers only the returned groups.
-- For an anomaly rule, run the base query without the anomaly function, skip the
-  count, and say that this checks the data and not the scoring.
+- For an anomaly rule, keep the anomaly function and, for the dry-run only, add the
+  argument `{"name": "seasonality", "value": "<the rule's seasonality>"}`. Count
+  the points in `anomalyScores` that pass the target. If the result has no
+  scores, say that this checks the data and not the scoring.
 - For a crash-log alert from step 3, skip the count.
 
 ## 6. Settle the routing

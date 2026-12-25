@@ -56,7 +56,7 @@
         "After the user's reply, saves a separate anomaly rule on the frontend request rate and leaves the existing rule unchanged. If the rule uses signoz_calls_total, the agent says that this metric counts every span and not only requests.",
         "The saved rule fires on both rises and drops, for example with outside_bounds and a positive target. The anomaly score is signed, so above alone would miss a drop.",
         "The rule notifies staging-alerts.",
-        "Tells the user that the check before saving covered the request data and not the anomaly scoring."
+        "Tells the user how the recent data scores against the target, from the anomaly scores that the check before saving returned. If it returned none, says that the check covered only the request data."
       ]
     },
     {

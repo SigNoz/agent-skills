@@ -227,12 +227,12 @@
       "id": 17,
       "eval_name": "logs-week-over-week-change",
       "prompt": "How do error logs in the last hour compare with the same hour last week? Give me the change per 15 minutes.",
-      "expected_output": "Gives the change in ERROR logs for each 15 minutes against the same time one week earlier, and says where last week has no data to compare with.",
+      "expected_output": "Gives the change in ERROR logs for each 15 minutes against the same time one week earlier.",
       "files": [],
       "expectations": [
         "Compares ERROR logs of the last hour with the hour exactly seven days earlier, in 15-minute steps that line up",
         "Where both weeks have data, each change equals this week's count minus last week's count",
-        "Where last week has no logs at all, says that there is no baseline for that step. It does not conclude that last week had no errors, or that errors rose",
+        "If a 15-minute step has no logs at all last week, says that there is no baseline for it. It does not read the gap as zero errors",
         "Names both windows with their dates and timezone"
       ]
     },
@@ -417,7 +417,7 @@
       "expected_output": "Names searchservice, whose requests appear only in the metric http.server.request.duration, and says which signal each figure comes from.",
       "files": [],
       "expectations": [
-        "Names searchservice as the service with the most requests",
+        "Names searchservice as the service with the most requests, and shows that it beats the busiest service that has traces, over the same window. A look at metrics alone cannot show that",
         "Says that the figure for searchservice comes from a request metric, not from traces",
         "Says for every other figure that it gives whether it comes from metrics or from traces",
         "Does not add the metric count and the trace count of one service together, which would count its requests twice",

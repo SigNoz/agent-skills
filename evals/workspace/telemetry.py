@@ -256,13 +256,14 @@ def maybe_ai(b, t):
 
 
 def backfill():
-    """Fill the last 6 hours, and the 90 minutes that ended one week ago."""
+    """Fill the last 6 hours, and the same hours one week ago: from 90 minutes before now to 7 hours after."""
     now = int(time.time())
     b = Batch()
-    for m in range(90, 0, -1):
-        slot(b, now - 7 * 86400 - m * 60, 60, 6)
+    for m in range(-90, 7 * 60):
+        slot(b, now - 7 * 86400 + m * 60, 60, 6)
         if m % 10 == 0:
             b.flush()
+    b.flush()
     START.clear()
     COUNTERS.clear()
     for m in range(6 * 60, 0, -1):

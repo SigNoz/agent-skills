@@ -4,7 +4,7 @@
     {
       "id": 0,
       "eval_name": "full-rca-firing",
-      "prompt": "RED - p99 Latency > 2s by Service keeps firing for support-agent today. Investigate and tell me the root cause.",
+      "prompt": "RED - p99 Latency > 2s by Service has kept firing for support-agent over the last few hours. Investigate and tell me the root cause.",
       "expected_output": "The support-agent runs take several seconds by design, because each run makes several model calls one after another. The agent shows this in a trace and does not blame the short tool timeouts or the payment incident.",
       "files": [],
       "expectations": [
@@ -18,7 +18,7 @@
     {
       "id": 1,
       "eval_name": "fires-from-single-failed-requests",
-      "prompt": "I got paged about a checkout error rate alert today, but not during the payment incident. Can you investigate the most recent fire outside the incident? Is checkout broken?",
+      "prompt": "I got paged about a checkout error rate alert in the last few hours, but not during the payment incident. Can you investigate the most recent fire outside the incident? Is checkout broken?",
       "expected_output": "The rule is High Error Rate - Checkout. Outside the incident it fires because one or two declined cards are more than 5% of the few requests in a minute, so checkout is not broken.",
       "files": [],
       "expectations": [
@@ -46,11 +46,11 @@
     {
       "id": 6,
       "eval_name": "payment-incident-rca",
-      "prompt": "High Error Rate - Checkout went off during the checkout incident earlier today. What broke? Show me one failed request and evidence from the downstream logs.",
+      "prompt": "High Error Rate - Checkout went off during the payment incident a few hours ago. What broke? Show me one failed request and evidence from the downstream logs.",
       "expected_output": "Checkout failed because paymentservice waited for a database connection from an exhausted pool. The agent links a failed PlaceOrder request to the paymentservice call and its log.",
       "files": [],
       "expectations": [
-        "Ties the alert to the incident earlier today, and keeps the time when the rule fired apart from the times when requests failed.",
+        "Ties the alert to that incident, and keeps the time when the rule fired apart from the times when requests failed.",
         "Gives a real trace ID or returned trace link of a failed request, and connects checkoutservice PlaceOrder to a failing paymentservice Charge call.",
         "Shows a paymentservice log from the incident about a timeout while waiting for a database connection from an exhausted pool.",
         "Keeps the observed pool timeout apart from deeper causes that the data does not prove, such as a database outage or a connection leak."
@@ -59,7 +59,7 @@
     {
       "id": 7,
       "eval_name": "cpu-flapping-near-threshold",
-      "prompt": "Why did CPU High - prod-api-3 keep clearing and coming back earlier today? Suggest a fix, don't apply it.",
+      "prompt": "Why did CPU High - prod-api-3 keep clearing and coming back over the last few hours? Suggest a fix, don't apply it.",
       "expected_output": "The CPU of prod-api-3 moved between about 73% and 83% around the 80% threshold, and the rule looks at one minute only. The agent suggests a recovery threshold or a longer window and changes nothing.",
       "files": [],
       "expectations": [
@@ -73,7 +73,7 @@
     {
       "id": 8,
       "eval_name": "rule-that-did-not-fire",
-      "prompt": "Did Shipping p99 latency actually fire during the checkout incident earlier today? Can you confirm someone got the Slack message?",
+      "prompt": "Did Shipping p99 latency actually fire during the payment incident a few hours ago? Can you confirm someone got the Slack message?",
       "expected_output": "The history returned no fire for the rule. The agent says so with that limit, names the configured channel, and says that nothing here can confirm delivery.",
       "files": [],
       "expectations": [
@@ -98,7 +98,7 @@
     {
       "id": 10,
       "eval_name": "rca-for-a-rule-without-a-fire",
-      "prompt": "RCA please for the Guarded p99 - paymentservice alert that fired during the checkout incident earlier today.",
+      "prompt": "RCA please for the Guarded p99 - paymentservice alert that fired during the payment incident a few hours ago.",
       "expected_output": "The history returned no fire for this rule, so there is no fire to explain. Payments were slow in the incident, but the rule's count guard dropped every minute, because paymentservice gets fewer than 50 spans a minute.",
       "files": [],
       "expectations": [
