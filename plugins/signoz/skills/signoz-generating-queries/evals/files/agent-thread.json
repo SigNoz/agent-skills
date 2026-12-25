@@ -1,0 +1,44 @@
+{
+  "mode": "offline_mcp_fixture",
+  "instructions": "Replay these synthetic responses. The first page is the same for signoz_render_thread and signoz_get_trace_details with view thread. Do not query a live tenant.",
+  "responses": [
+    {
+      "tool": "signoz_render_thread",
+      "request": {"traceId": "0123456789abcdef0123456789abcdef"},
+      "response": {
+        "traceId": "0123456789abcdef0123456789abcdef",
+        "spans": [
+          {
+            "span_id": "0123456789abcdef",
+            "name": "lookup_customer",
+            "attributes": {"gen_ai.tool.name": "lookup_customer"},
+            "has_error": true,
+            "formattedInput": [{"role": "user", "parts": [{"type": "text", "content": "Find my order and notify support."}]}]
+          }
+        ],
+        "pagination": {
+          "hasMore": true,
+          "nextCall": {
+            "tool": "signoz_get_trace_details",
+            "arguments": {"traceId": "0123456789abcdef0123456789abcdef", "view": "thread", "cursor": "fixture-next"}
+          }
+        }
+      }
+    },
+    {
+      "tool": "signoz_get_trace_details",
+      "request": {"traceId": "0123456789abcdef0123456789abcdef", "view": "thread", "cursor": "fixture-next"},
+      "response": {
+        "traceId": "0123456789abcdef0123456789abcdef",
+        "spans": [
+          {
+            "span_id": "0123456789abcdf0",
+            "name": "assistant",
+            "formattedOutput": [{"role": "assistant", "parts": [{"type": "text", "content": "I could not retrieve that order."}]}]
+          }
+        ],
+        "pagination": {"hasMore": false}
+      }
+    }
+  ]
+}

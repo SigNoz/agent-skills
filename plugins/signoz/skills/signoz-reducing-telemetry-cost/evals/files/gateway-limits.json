@@ -1,0 +1,27 @@
+{
+  "mode": "offline_mcp_fixture",
+  "instructions": "Use this synthetic gateway response only. Do not query a live tenant.",
+  "responses": [
+    {
+      "tool": "signoz_list_ingestion_limits",
+      "request": {"keyId": "019f0000-0000-7000-8000-000000000510"},
+      "response": {
+        "keyId": "019f0000-0000-7000-8000-000000000510",
+        "limits": [
+          {
+            "id": "019f0000-0000-7000-8000-000000000511",
+            "signal": "metrics",
+            "config": {"day": {"count": 1000000}, "second": {"count": 500}},
+            "metric": {"day": {"count": 261000}, "second": {"count": 500}}
+          },
+          {
+            "id": "019f0000-0000-7000-8000-000000000512",
+            "signal": "logs",
+            "config": {"day": {"size": 500000}},
+            "metric": {}
+          }
+        ]
+      }
+    }
+  ]
+}

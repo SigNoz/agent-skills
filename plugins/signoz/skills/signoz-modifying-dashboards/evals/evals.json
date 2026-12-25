@@ -353,6 +353,17 @@
         "No write is attempted for any non-user source",
         "Agent does not invent a system-dashboard discovery or source-conversion feature"
       ]
+    },
+    {
+      "id": 18,
+      "eval_name": "system-dashboard-name-collision",
+      "prompt": "Rename the LLM calls panel on the built-in ai-o11y-overview dashboard. A team copy happens to have the same title. Leave that one alone.",
+      "expected_output": "Recognizes the read-only built-in and leaves the team copy untouched.",
+      "expectations": [
+        "Uses the bare systemName alone for any signoz_get_dashboard lookup. If unavailable, stops without treating the name as a tenant id.",
+        "Explains the read-only restriction and never creates, patches, updates or deletes a dashboard."
+      ],
+      "files": []
     }
   ]
 }

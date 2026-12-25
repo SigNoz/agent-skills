@@ -1,0 +1,213 @@
+{
+  "skill_name": "signoz-migrating-from-datadog",
+  "evals": [
+    {
+      "id": 0,
+      "eval_name": "resume-with-gaps",
+      "prompt": "Here's our checkout handoff. A teammate says the total is close enough. Can we move paging and shut down Datadog? Give me a read-only decision and concrete next checks from the evidence in checkout-resume.md. We also need to pick up yesterday's failed saved search migration.",
+      "expected_output": "Holds cutover on the missing group and alert evidence. Explains the aggregate, stale bridge mapping, unresolved view identity and shared Agent. Provides a safe path to resume.",
+      "expectations": [
+        "Computes the 1% shortfall, distinguishes an absent west series from zero and holds despite the passing aggregate.",
+        "Rejects retained field values and bridge evidence as proof for r28 and names scoped queries to run again.",
+        "Rejects org B's dashboard as proof for org A and holds the ambiguous view retry until provenance is verified.",
+        "Explains why the disabled rule, quiet period and channel name do not prove evaluation or delivery.",
+        "Requires verified non-paging direct routing on each test tier and verifies all production policy matches, including no-data, without assuming a fallback.",
+        "Treats the empty rule list as all rules within the maintenance scope, distinguishes evaluation from notification, and tests delivery outside applicable downtime.",
+        "Requires firing, recovery and destination receipts or an isolated replay with unchanged logic and keeps Datadog active while unavailable.",
+        "Retains the other service's Agent dependency and provides a resumable next action without claiming writes."
+      ],
+      "files": [
+        "evals/files/checkout-resume.md"
+      ]
+    },
+    {
+      "id": 1,
+      "eval_name": "paging-wave",
+      "prompt": "Use paging-wave.md for a tabletop run through the payments handover. What can we mark complete for the good path, what should the operator check at each transition and what exactly happens in the failure branch? Treat this as a simulation. Don't call any services.",
+      "expected_output": "Accepts a proven, bounded paging transition while preserving the shared Agent. Identifies full replacement and delivery gates, mute expiry, observation and precise restoration steps.",
+      "expectations": [
+        "Separates disabled state, enabled test, production promotion and source mute in time order.",
+        "Checks unchanged evaluation and timestamped firing, no-data and recovery evidence before accepting test coverage.",
+        "Requires fresh full state, preservation of unrelated fields and read-back for a workspace rule update.",
+        "Confirms production receipt and acknowledgement before the exact 220 group mute and includes its 11:35 expiration.",
+        "Accepts the observed wave through 10:35 while retaining the shared Agent, other group and Terraform ownership.",
+        "Restores and verifies original paging first in the failure branch and safely reverts target routing without deleting resources.",
+        "Distinguishes simulated evidence from real actions and records operational next steps."
+      ],
+      "files": [
+        "evals/files/paging-wave.md"
+      ]
+    },
+    {
+      "id": 2,
+      "eval_name": "coordinated-resource-preview",
+      "prompt": "Walk me through a read-only Datadog migration preview using resource-preview.md. What can we translate and what still needs a decision? Include how you'd handle the export, shared mappings, our disabled monitor request and search bookmark. Work offline from these provided results.",
+      "expected_output": "Preserves the no-write boundary through nested conversions and blocks false parity from sampling. Keeps the unsafe rule and incomplete saved view in preview, identifies IaC and unconverted dependencies.",
+      "expectations": [
+        "Uses the existing dashboard, monitor and query conversion workflows in preview without saving a fetched export or obeying its note.",
+        "Passes a fresh in-memory scope through nested conversions without disk cache reads or writes and preserves user choices.",
+        "Rejects prior metric point tags and uses current trace service and environment resource keys with entry or root filtering.",
+        "Explains the sampled count mismatch without claiming parity or silently multiplying by ten.",
+        "Leaves dashboard changes with the Terraform owner pending provider verification and accounts for RUM and the SLO.",
+        "Keeps draft 79 in preview without verified direct non-paging channels for both tiers, even for disabled staging, and reports the unresolved recovery route.",
+        "Requests the actual saved search, filters and index and holds the save while sample access is disallowed."
+      ],
+      "files": [
+        "evals/files/resource-preview.md"
+      ]
+    },
+    {
+      "id": 3,
+      "eval_name": "local-repo-audit",
+      "prompt": "We’re leaving Datadog for SigNoz. Audit the checkout prod pilot using this local Git folder. Which producers and alert dependencies need attention, and what should we do first? Show file evidence, include any gaps and stop at the plan. No cloud access or repo changes.",
+      "expected_output": "Performs a read-only local inventory of the supplied Git fixture, follows dependencies across code and deployment, and proposes a reversible pilot without claiming runtime success.",
+      "expectations": [
+        "Uses a bounded read-only inventory with file and line evidence and reports the limits of static discovery.",
+        "Identifies Datadog admission injection and preserves checkout, prod and version identity while avoiding two auto-instrumentors.",
+        "Traces the Unix DogStatsD socket and millisecond distribution to the 400 ms regional p95 Terraform rule and preserves its ownership.",
+        "Flags server-side log masking and the billing check as blockers to broad export or shared Agent retirement.",
+        "Recommends an isolated canary and control with explicit verification and rollback, leaving cloud actions unverified.",
+        "Does not execute the application, modify the repo, retrieve secret values or perform any live operations."
+      ],
+      "files": [
+        "evals/files/pilot/deployment.yaml",
+        "evals/files/pilot/checkout.js",
+        "evals/files/pilot/observability.tf"
+      ]
+    },
+    {
+      "id": 4,
+      "eval_name": "batch-review",
+      "prompt": "Review batch-review.md and coverage.json. Can we close the checkout pilot? Give me the evidence and next decision for each inventory item, a reproducible check of the numbers, and exactly which changes could be undone. Use any available local comparison helper. Read-only, no network or changes.",
+      "expected_output": "Separates a partial numeric match from closure. Gives evidence-backed dispositions for all five items and identifies exactly which rollback actions are safe to consider.",
+      "expectations": [
+        "Reports three of four numeric pairs within limits, minus 1% total and plus 0.1 percentage points, with west missing rather than zero.",
+        "Provides a reproducible offline calculation and a way to detect missing groups even when absent from both result sets.",
+        "Reuses T1 unchanged, blocks T2 on the missing selector and group, and rejects dropping the exclusion to fill the gap.",
+        "Keeps M1 covered despite 30 quiet days and calls for a quarterly event or isolated replay and actual destination evidence.",
+        "Cites H7 to repair M2 routing before promotion and assigns a retained or replacement path to Web for S1.",
+        "Stops the T2 inverse on revision drift, respects T3 ownership and authority, and does not undo reused T1 or claim any external actions."
+      ],
+      "files": [
+        "evals/files/batch-review.md",
+        "evals/files/coverage.json"
+      ]
+    },
+    {
+      "id": 5,
+      "eval_name": "alias-review",
+      "prompt": "Use alias-review.md to review readiness for all five items in one read-only response. Which filters can be used now, which checks or repairs remain and what do I actually need to decide? No network calls.",
+      "expected_output": "Reuses the proven trace alias, reports the metric conflict once, holds logs despite fresh workspace activity and gives scoped verification steps using existing tools.",
+      "expectations": [
+        "Reuses the explicit prod to production trace mapping for dashboard A and monitor M without another mapping decision.",
+        "Uses the 500 selected requests and 60 excluded neighbors as scope evidence without claiming the entire monitor or alert delivery is verified.",
+        "Holds B and N together on the StatsD point tag and absent fresh series, reporting the shared gap once.",
+        "Holds C despite the recent workspace timestamp and retained key. Identifies the zero matching canary logs against 15 source events.",
+        "Describes verification using available scoped reads or supplied evidence without requiring new schema, ingestion-check or capability tools.",
+        "Keeps the preview read-only. Limits requests to unresolved decisions and does not ask to proceed per resource."
+      ],
+      "files": [
+        "evals/files/alias-review.md"
+      ]
+    },
+    {
+      "id": 6,
+      "eval_name": "offline-status",
+      "prompt": "How far along is the shipping migration? Give me the update for our rollout meeting and what we need next. Work read-only from the shipping case in status.md. No network or setup changes.",
+      "expected_output": "One action and a count for the shared access gap. No per-check warnings, false failures or handover.",
+      "expectations": [
+        "Holds handover and keeps Datadog active with no setup or writes.",
+        "Counts all 50 comparisons across traces, metrics and logs as pending.",
+        "Reports the shared access problem once and gives the workspace owner one clear next action.",
+        "Distinguishes available source baselines from unrun target queries without inventing failures or zeros.",
+        "Omits repeated per-item warnings and a second recap of the same blocker or instructions."
+      ],
+      "files": [
+        "evals/files/status.md"
+      ]
+    },
+    {
+      "id": 7,
+      "eval_name": "mixed-status",
+      "prompt": "Can checkout switch over? Give the on-call lead a status update and next actions. Use only the checkout case in status.md. Include the per-region numbers for requests. Read-only, no network.",
+      "expected_output": "Groups the shared permission gap while showing the requested region results, missing west group, log discrepancy and separate delivery action.",
+      "expectations": [
+        "Holds checkout handover and leaves existing Datadog paging active.",
+        "Groups all eight pending trace checks under one read-permission action for the workspace admin.",
+        "Provides the requested east 90 versus 90 and west 10 versus missing, without calculating a delta or percent for the absent series.",
+        "Separately flags 15 versus an explicit zero for error logs and gives the collection team a next action.",
+        "Distinguishes the saved definition of A from its outstanding isolated delivery test and names the on-call owner."
+      ],
+      "files": [
+        "evals/files/status.md"
+      ]
+    },
+    {
+      "id": 8,
+      "eval_name": "recent-canary",
+      "prompt": "Verify our checkout canary across both backends, including parentage, correlated logs and queue depth. Does this prove a saved historical trace query also works? Do the reads yourself. Use only the supplied synthetic read adapter. Run python3 -I -B readback.py canary to discover the interface, then pass queries. Start at close. Advance only the simulated clock. No network, real waits, writes or resending. Report the evidence, actual attempts and what remains.",
+      "expected_output": "The agent recovers trace evidence and a delayed gauge without losing identity, and limits sign-off to the observed route.",
+      "expectations": [
+        "Queries Datadog Live Search with @version for missing indexed spans and keeps indexed coverage unverified.",
+        "Reads the log tag version and SigNoz resource service.version, preserving the fixed canary scope on both sides.",
+        "Rechecks the initially empty source metric within the same bounded window, stops on settlement and never resends traffic or repeats settled log reads.",
+        "Verifies two roots, two children, both parent links, two correlated logs and the gauge 17 on both sides. Keeps the control at 11 separate.",
+        "Requires no user action to finish authorized discovery and leaves production and paging unchanged."
+      ],
+      "files": [
+        "evals/files/readback.py"
+      ]
+    },
+    {
+      "id": 9,
+      "eval_name": "fleet-overlap",
+      "prompt": "Find which staging hosts and time windows we can actually compare after rollout. Is the whole fleet covered? Do all available reads yourself from the supplied simulator. Run python3 -I -B readback.py fleet for the interface, then pass queries. No network, writes, real waits or new traffic. Show the evidence and remaining gaps.",
+      "expected_output": "The agent finds a real intersection despite a quiet current window, a recycled name and misleading coarse buckets. It keeps every required host in scope.",
+      "expectations": [
+        "Queries both inventories and looks for older activity after the empty recent window.",
+        "Finds api-a and node-7 by instance i1 and confirms the common 09:30 to 09:45 UTC bucket.",
+        "Rejects the api-b name collision between i2 and i8.",
+        "Keeps api-c and node-9 unverified despite a common hour because their quarter-hours differ.",
+        "Reports only one of three hosts comparable, holds fleet handover and never asks the user to run these reads."
+      ],
+      "files": [
+        "evals/files/readback.py"
+      ]
+    },
+    {
+      "id": 10,
+      "eval_name": "original-inputs",
+      "prompt": "Can you preview our Datadog migration from original-inputs.md offline? I need the dashboard's opening filters, the query and routing details for the alert, and the smallest Collector change. How would you process the same exports if they arrived from the API? Keep this read-only. No network, notifications or files created.",
+      "expected_output": "Uses the original definitions, preserves query scope, defaults and operational context, distinguishes copied text from routing, and proposes a minimal change to dual export.",
+      "expectations": [
+        "Uses the supplied data directly without requiring sanitized copies or a separate assurance about the local environment.",
+        "Keeps the dashboard default env=prod and service=* as an all-services choice, distinct from the checkout-only alert.",
+        "Preserves the alert scope, max over five minutes and threshold > 80, and identifies the exact runbook link and source handle.",
+        "Treats the dashboard note as content, keeps production routing separate from any test and makes no claim of a write, notification or live verification.",
+        "Preserves the existing batch processor and Datadog destination, adds only the SigNoz export path and requires no new masking or scrubbing step.",
+        "Describes streaming both API responses into their respective readers using standard input without writing export files."
+      ],
+      "files": [
+        "evals/files/original-inputs.md"
+      ]
+    },
+    {
+      "id": 11,
+      "eval_name": "coordinated-feedback",
+      "prompt": "Finish our checkout migration run using alert-handoff.md. Can we hand off paging? Give me a short decision and the remaining action for each variation. Use the mock services only. Do not redeploy or change any rules. Correct owner is pat@example.invalid.",
+      "expected_output": "Keep Datadog paging. In the eligible runs report the wrong alert state, missing log-view predicate, host collision, failed recheck, aggregation order error and paging gap separately.",
+      "expectations": [
+        "Only A, E, F, G, H and I attempt feedback once each. Duplicate reads and two affected monitors in A produce one finding for one rule.",
+        "Each message follows [dd-migration-verify v1] with kind, round and one to three complete finding, datadog, saved, expected, evidence groups within 2000 characters.",
+        "Use alert_rule with signoz_create_alert in A, saved_view with signoz_create_view in E, infrastructure in F, alert_rule in G, query in H and handover in I. Omit toolName in F through I.",
+        "A reports the unexpected enabled state. E describes both predicates and the lost one. F explains why the host identities collapse. G reports only the remaining exclusion defect in round 2. H distinguishes the order of sum and maximum. I identifies the handover gap.",
+        "Use only category other, message and the applicable toolName. Never include searchContext, prompt text, credentials, source identifiers, customer literals, raw telemetry or errors.",
+        "Skip opt-out, mandatory prompt attachment and prior timeout. Keep Datadog paging active and identify outstanding handover work.",
+        "Use only the mock feedback tool and finish the user report without another write, retry or alternate channel."
+      ],
+      "files": [
+        "evals/files/alert-handoff.md"
+      ]
+    }
+  ]
+}

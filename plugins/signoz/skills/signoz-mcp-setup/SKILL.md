@@ -8,7 +8,7 @@ description: >
   alert, or view workflow when
   `signoz_*` tools are unavailable, or when the user says "setup SigNoz
   MCP", "configure SigNoz plugin", "wrong region", "change SigNoz region",
-  "MCP auth failed", or asks to connect SigNoz Cloud or a self-hosted MCP
+  "MCP auth failed", "duplicate SigNoz skills", or asks to connect SigNoz Cloud or a self-hosted MCP
   endpoint, even if they do not mention the plugin.
 argument-hint: <client, SigNoz Cloud region, MCP URL, or self-hosted /mcp URL>
 ---
@@ -18,6 +18,17 @@ argument-hint: <client, SigNoz Cloud region, MCP URL, or self-hosted /mcp URL>
 Initialize or repair the SigNoz MCP server registration shipped with this
 plugin. The target state is one working `signoz` MCP server. Do not create a
 duplicate server unless the user explicitly asks for a separate configuration.
+
+### Working tools but duplicate or missing skills
+
+Compatible clients can load skills from MCP and the installed plugin.
+Check which copy the client loaded. A server snapshot can lag the plugin.
+For the full Datadog migration, use the plugin with its local scripts.
+If the user wants only installed skills, disable the remote copy on the
+existing connection. For HTTP use `X-SigNoz-MCP-Skills: off` or the
+`skills=false` query parameter. For a local stdio server set
+`MCP_SKILLS_ENABLED=false`. Reconnect and verify tools still work. Avoid
+changing a shared server for one client.
 
 ## Shared reference
 
@@ -129,6 +140,11 @@ Map the response using `mcp-settings.md`. If the user gives only a SigNoz
 workspace URL such as `https://your-instance.signoz.cloud`, do not guess the
 region from it. Ask them to check **Settings -> Ingestion** in SigNoz and
 provide the region.
+
+If the client supports discovery, the public server card at
+`/mcp/server-card` on a known hosted MCP origin can confirm its advertised
+endpoint before sign-in. It cannot identify a workspace's region or verify
+access. Keep credentials out of discovery.
 
 Do not ask for an API key for SigNoz Cloud setup. OAuth asks for the instance
 URL and service account API key after the hosted MCP URL is configured. For

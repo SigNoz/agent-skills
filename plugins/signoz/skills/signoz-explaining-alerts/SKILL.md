@@ -7,7 +7,8 @@ description: >
   knows whether the alert has been active. Make sure to use this skill
   whenever the user asks "what does this alert do", "explain alert X",
   "walk me through this rule", "how does my [Y] alert work", "is this
-  alert configured correctly", "who would this alert page", or asks for
+  alert configured correctly", "who would this alert page", "is this
+  alert muted for maintenance", or asks for
   an interpretation of an existing rule. Use `signoz-investigating-alerts`
   to diagnose a specific firing incident.
 argument-hint: <alert name or rule id>
@@ -257,8 +258,15 @@ alert with `nodata="true"`, the rule labels and `alertname` set to
 labels.
 
 Explain `notificationSettings.groupBy` (bundling) and `renotify` (interval
-and states). Silences or inhibition can suppress sends. Never send a test
-or change routing to explain a rule.
+and states). For a mute or missed notification, page
+`signoz_list_downtime_schedules` if available. For past or future events
+include inactive schedules. Match time, timezone, recurrence, rule ID and
+alert labels against each scope. Empty `alertIds` includes all rules in
+scope. Check details with `signoz_get_downtime_schedule` as needed.
+Downtime can mute sends while evaluation continues. A matching window
+alone cannot prove suppression. Other silences or inhibition may also
+apply. Report missing evidence. Never send a test or change routing to
+explain a rule.
 
 **4. Notable concerns**: flag *only* what's non-default and worth the
 user's attention. Don't list every absent field; focus on the

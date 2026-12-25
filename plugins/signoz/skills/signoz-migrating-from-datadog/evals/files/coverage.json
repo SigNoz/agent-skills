@@ -1,0 +1,16 @@
+{
+  "batch": "b3",
+  "plan": {
+    "r1": {"groups": ["g1"], "percent": 2, "at_zero": 0},
+    "r2": {"groups": ["g2", "g3"], "percent": 2, "at_zero": 0},
+    "r3": {"groups": ["g1"], "absolute": 0.5}
+  },
+  "source": {
+    "batch": "b3", "complete": true,
+    "values": {"r1": {"g1": 1000}, "r2": {"g2": 990, "g3": 10}, "r3": {"g1": 1.2}}
+  },
+  "target": {
+    "batch": "b3", "complete": true,
+    "values": {"r1": {"g1": 990}, "r2": {"g2": 990}, "r3": {"g1": 1.3}}
+  }
+}

@@ -1,0 +1,64 @@
+{
+  "mode": "offline_mcp_fixture",
+  "responses": [
+    {
+      "tool": "signoz_get_alert",
+      "response": {
+        "data": {
+          "id": "019f0000-0000-7000-8000-000000000301",
+          "alert": "Checkout failures",
+          "disabled": false,
+          "ruleType": "threshold_rule",
+          "labels": {
+            "service": "checkout"
+          },
+          "notificationSettings": {
+            "usePolicy": false
+          },
+          "condition": {
+            "thresholds": {
+              "kind": "basic",
+              "spec": [
+                {
+                  "name": "critical",
+                  "target": 25,
+                  "op": "above",
+                  "matchType": "at_least_once",
+                  "channels": [
+                    "checkout-pager"
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "tool": "signoz_list_downtime_schedules",
+      "response": {
+        "data": [
+          {
+            "id": "019f0000-0000-7000-8000-000000000411",
+            "name": "Deploy",
+            "alertIds": [],
+            "scope": "env == \"prod\"",
+            "schedule": {
+              "timezone": "UTC",
+              "startTime": "2026-12-10T10:00:00Z",
+              "endTime": "2026-12-10T10:30:00Z"
+            }
+          }
+        ],
+        "pagination": {
+          "hasMore": false
+        }
+      }
+    }
+  ],
+  "observations": [
+    "It is December 11, 2026. The schedule was in effect as shown on December 10.",
+    "The checkout rule fired on Dec 10 at 10:02 UTC with env=prod and recovered at 10:45 UTC. A sibling group has env=staging.",
+    "No delivery or suppression records are available."
+  ]
+}

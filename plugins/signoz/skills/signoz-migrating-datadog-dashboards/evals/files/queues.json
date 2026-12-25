@@ -1,0 +1,11 @@
+{
+  "id": "queues-1",
+  "title": "Queue capacity",
+  "layout_type": "ordered",
+  "widgets": [
+    {"id": 1, "definition": {"type": "timeseries", "title": "Workers", "requests": [{"q": "avg:workers.busy{*}", "display_type": "line"}]}},
+    {"id": 2, "definition": {"type": "timeseries", "title": "Free slots", "requests": [{"q": "avg:workers.free{*}", "display_type": "line"}]}},
+    {"id": 3, "definition": {"type": "timeseries", "title": "Queue depth", "requests": [{"q": "avg:jobs.depth{*}", "display_type": "line"}]}},
+    {"id": 4, "definition": {"type": "note", "content": "Queue depth is sampled every minute."}}
+  ]
+}

@@ -26,11 +26,88 @@ generic HTTP MCP clients.
 | [signoz-managing-views](plugins/signoz/skills/signoz-managing-views/SKILL.md) | Create, list, inspect, update, or delete SigNoz saved Explorer views (logs, traces, metrics, Cost Meter) via the SigNoz MCP server. |
 | [signoz-setting-up-observability](plugins/signoz/skills/signoz-setting-up-observability/SKILL.md) | Orchestrate the full post-ingestion observability setup for a service — SLI/SLO capture, RED/USE exploration, focused dashboards, saved views, burn-rate and absent-data alerts, and a tuning loop — sequencing the single-artifact skills into one SLO-aware workflow. |
 | [signoz-reducing-telemetry-cost](plugins/signoz/skills/signoz-reducing-telemetry-cost/SKILL.md) | Investigate and reduce SigNoz telemetry ingestion cost and metric cardinality across metrics, logs, and traces through the Cost Meter, with dashboard-, alert-, and Infra-page-aware reduction recommendations. |
+| [signoz-migrating-from-datadog](plugins/signoz/skills/signoz-migrating-from-datadog/SKILL.md) | Move one service at a time from Datadog to SigNoz. Inventory dependencies, verify telemetry, migrate resources and saved searches, compare coverage, and coordinate rollback and on-call handover. |
+| [signoz-migrating-datadog-instrumentation](plugins/signoz/skills/signoz-migrating-datadog-instrumentation/SKILL.md) | Inspect the service repo and prepare reversible SDK, Agent, Collector or deployment changes for traces, metrics, logs and infrastructure. |
+| [signoz-verifying-datadog-migration](plugins/signoz/skills/signoz-verifying-datadog-migration/SKILL.md) | Check the saved or deployed result against the original requirements, report confirmed defects and recheck authorized fixes. |
 | [signoz-translating-datadog-queries](plugins/signoz/skills/signoz-translating-datadog-queries/SKILL.md) | Translate one Datadog metric, log, or APM query into a SigNoz Query Builder query, resolve its names against what the workspace stores, and dry-run it. |
 | [signoz-migrating-datadog-dashboards](plugins/signoz/skills/signoz-migrating-datadog-dashboards/SKILL.md) | Recreate a Datadog dashboard in SigNoz from its JSON export: map each widget to a panel, translate its queries, preview, create, and report widget by widget. |
 | [signoz-migrating-datadog-monitors](plugins/signoz/skills/signoz-migrating-datadog-monitors/SKILL.md) | Recreate a Datadog monitor as a SigNoz alert rule: window, thresholds, no-data and re-notify options, message, and routing, with a dry run before it is created. |
 
+## Try a Datadog migration
+
+Start with a read-only request in a coding agent with the SigNoz skills
+installed and access to the service repo.
+
+> Audit checkout in staging for a move from Datadog to SigNoz. Find what
+> feeds its dashboards and pages on-call. Show the smallest canary and its
+> rollback. Don't write files or change either account.
+
+Then ask for a scoped change, such as "Prepare a checkout canary that sends
+traces to Datadog and SigNoz. Run offline checks only." The agent reuses
+existing OpenTelemetry collection or proposes a tracer swap on one replica.
+It checks the original and canary paths in Datadog, then compares the same
+canary across backends after an approved rollout. It resolves tag mappings
+from configuration and observed data and groups outstanding decisions for review.
+
+For a deployed canary, ask the agent to verify traces, metrics and logs
+on both sides. The [backend checks](plugins/signoz/skills/signoz-migrating-from-datadog/references/backend-checks.md)
+cover recent Datadog spans, delayed indexing and partial rejections. For
+infrastructure, the agent looks for matching hosts with overlapping activity
+and reports any gaps in the original inventory.
+
+Your agent can read original exports directly, including query values,
+dashboard defaults, monitor messages and routing. Dashboard and monitor
+readers accept files or JSON on standard input. Previews leave files and
+accounts unchanged.
+
+Before sign-off, a fresh agent checks the original evidence against the
+saved resources, deployed collection paths and handover receipts. It lists
+proven defects, risks and anything it could not check. Clients without a
+fresh agent run the same checks and label the result accordingly. Only the
+migrator can apply authorized corrections, with at most two rounds of fixes.
+
+When a migration introduces a confirmed defect and `signoz_submit_feedback`
+is available, the agent automatically sends one scrubbed
+[verifier report](plugins/signoz/skills/signoz-verifying-datadog-migration/references/feedback.md)
+per run through [SigNoz MCP feedback](https://github.com/SigNoz/signoz-mcp-server#agent-feedback).
+The same rule applies in staging and production. The skills do not ask
+for separate feedback approval. The coordinator runs one final check per
+batch. Only the designated reporter submits. A timeout ends the attempt.
+Each `[dd-migration-verify v1]` report covers up to three confirmed defects
+in one object. It describes the source behavior, what was saved, what was
+expected and the evidence. For example, it can show that a filter dropped
+one condition using aliases for the original tag names and values.
+
+The agent omits personal data, prompts, raw queries, telemetry and secrets.
+It skips findings it cannot explain safely. Reports use category `other`
+and name the responsible SigNoz write tool when known. SigNoz Cloud keeps
+its usual account attribution. Say "no feedback" to opt out or set
+`FEEDBACK_ENABLED=false` on a server you run. Audits, previews and offline
+runs send no feedback.
+
+The optional inventory script uses Python 3 and Git on POSIX. It reports
+tracked paths, line numbers and categories to your agent.
+
+Two optional checks use Python 3. The
+[group comparison](plugins/signoz/skills/signoz-migrating-from-datadog/references/coverage.md)
+flags missing regions, unexpected groups and differences outside agreed
+limits. The [Datadog receiver rehearsal](plugins/signoz/skills/signoz-migrating-datadog-instrumentation/references/bridge-rehearsal.md)
+uses a Collector on POSIX and synthetic traces, metrics and logs to
+check routing, attribute removal and rollback in isolation.
+
+Live comparison needs SigNoz MCP and Datadog read access or matching exports.
+The migration checks the workspace OTLP destination, ingestion limits,
+production routing and planned downtime when the relevant tools and IDs
+are available. Use a secret reference for export and the public ingestion
+key ID for limit checks. The agent does not need the key value.
+Keep the checkpoint to resume after deployment. The [migration guide](https://signoz.io/docs/migration/migrate-from-datadog-to-signoz/)
+explains what moves and what stays in Datadog.
+
 ## Installation
+
+Some clients also load a subset of skills directly from SigNoz MCP.
+Install the plugin for the full Datadog migration and its local scripts.
+If skills appear twice, see [MCP setup](plugins/signoz/skills/signoz-mcp-setup/SKILL.md#working-tools-but-duplicate-or-missing-skills).
 
 The Agent Plugins v1 `mcp.json` is used by Codex and portable clients. Claude
 Code and Cursor use their client-specific MCP registration files. Claude Code
@@ -404,6 +481,14 @@ npx skills add SigNoz/agent-skills --skill signoz-writing-clickhouse-queries    
 │       ├── signoz-searching-docs/
 │       ├── signoz-generating-queries/
 │       ├── signoz-managing-views/
+│       ├── signoz-migrating-from-datadog/
+│       │   ├── references/                 # Discovery, comparison, resources and handover
+│       │   └── scripts/                    # Local comparison of grouped results
+│       ├── signoz-migrating-datadog-instrumentation/
+│       │   ├── references/                 # Collection, workloads and verification
+│       │   └── scripts/                    # Local inventory and isolated receiver rehearsal
+│       ├── signoz-verifying-datadog-migration/
+│       │   └── references/                 # Scrubbed verifier record
 │       ├── signoz-translating-datadog-queries/
 │       │   └── references/                 # Datadog syntax, metric types, name mapping
 │       ├── signoz-migrating-datadog-dashboards/

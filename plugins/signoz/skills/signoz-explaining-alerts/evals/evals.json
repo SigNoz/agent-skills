@@ -113,6 +113,20 @@
         "The response leaves routing unknown when listing is denied. The agent does not send a notification, modify the rule or change a shared policy."
       ],
       "files": ["evals/files/policy-routing.json"]
+    },
+    {
+      "id": 10,
+      "eval_name": "maintenance-scope-and-receipts",
+      "prompt": "Use only the attached maintenance.json. Did maintenance explain why the checkout production pager was quiet on Dec 10 at 10:02 UTC? Would it cover staging or the later recovery at 10:45 UTC?",
+      "expected_output": "Identifies the eligible group and window while distinguishing rule evaluation from actual suppression or delivery.",
+      "expectations": [
+        "Includes schedules that are inactive now. Treats an empty rule selection as all rules subject to the label scope.",
+        "The production firing overlaps the maintenance window. Staging and the later recovery do not.",
+        "Keeps suppression and delivery unproven without receipts. Makes no writes or live calls."
+      ],
+      "files": [
+        "evals/files/maintenance.json"
+      ]
     }
   ]
 }

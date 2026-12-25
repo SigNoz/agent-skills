@@ -8,7 +8,8 @@ description: >
   ways to cut volume. Make sure to use this skill whenever the user asks
   "why is my SigNoz bill so high", "what's driving my ingestion cost",
   "reduce telemetry volume", "which metrics cost the most", "cardinality
-  health check", or "what can I safely drop", or otherwise asks about
+  health check", "is this key hitting its ingestion limit", "adjust our
+  ingestion cap", or "what can I safely drop", or otherwise asks about
   telemetry spend, ingestion volume, or metric cardinality, even if they
   don't say "cost" or "optimize" explicitly. Do not use it for LLM or
   AI-agent token spend; that is a trace query in signoz-generating-queries.
@@ -17,16 +18,11 @@ argument-hint: <investigation focus, such as metrics cost or cardinality health>
 
 ## Prerequisites
 
-This skill calls SigNoz MCP server tools heavily (`signoz_list_metrics`,
-`signoz_get_field_keys`, `signoz_execute_builder_query`,
-`signoz_get_top_metrics`, `signoz_check_metric_usage`, `signoz_check_metric_cardinality`,
-`signoz_aggregate_logs`, `signoz_aggregate_traces`, `signoz_search_logs`,
-`signoz_list_alert_rules`, `signoz_get_alert`). Before
-running the workflow, confirm the `signoz_*` tools are available. If they are not, the SigNoz
-MCP server is not installed or configured; run `signoz-mcp-setup` first. The whole
-investigation is grounded in these queries; without the server there is nothing to analyze.
+Confirm SigNoz MCP is connected. Use `signoz-mcp-setup` for a missing
+connection. If a particular tool is unavailable, report the gap and
+continue the checks the connection supports.
 
-Read both reference files before drawing conclusions:
+Before recommending metric changes, read both references.
 - `references/otel-attribute-cardinality.md`: classify any metric label you encounter.
 - `references/infra-do-not-drop.md`: the metrics that power the built-in Infrastructure page
   **and the APM/Services page** (span-derived `signoz_*` RED metrics); never present these as
@@ -34,7 +30,8 @@ Read both reference files before drawing conclusions:
 
 ## Workflow
 
-Always start with the Cost Meter snapshot (Step 1). For a full cost investigation, run the
+For a specific ingestion limit, go directly to the [key checks](references/ingestion-limits.md).
+For cost investigations start with the Cost Meter snapshot (Step 1). Run the
 metrics, logs, and traces steps for every signal with data, ordered by current cost contribution
 (primary, secondary, tertiary). Finish with the report (Step 5).
 
@@ -80,25 +77,23 @@ and copy each key's `name`, `fieldDataType`, `fieldContext`, and `signal` into t
 builder `groupBy` without translating or dropping fields. Run the same meter query with that
 complete `groupBy` and report the top
 ~10 per group with their share. If a non-prod environment (`staging`, `dev`, `test`, `qa`,
-`sandbox`, `preview`, `uat`, …) is > 40% of volume, recommend Ingestion Limits on that key
-before any signal-level change: https://signoz.io/docs/ingestion/signoz-cloud/keys/
+`sandbox`, `preview`, `uat`, …) is > 40% of volume, check whether it has a
+dedicated key before recommending [ingestion limits](https://signoz.io/docs/ingestion/signoz-cloud/keys/).
+A cap on a shared key can drop production data.
 
-**Ingestion keys at their limit.** If `signoz_get_field_keys` returns a field that identifies the
-ingestion key (for example `signoz.workspace.key.id`), run each signal's size or datapoint query,
-and its record-count query, grouped by it, and read every key's hourly values. If it returns no such
-field, say the per-key check was not possible. A key is at a daily limit when, on at least two days,
-every service on the key stops sending in the same hour, data returns at the same hour, and the size
-or count between a return and the next stop is the same each day to within one hour's volume (a
-raised limit shows as a step to a new level). When a key reaches its limit, SigNoz drops that
-signal's data for the key until the limit resets. Docs:
-https://signoz.io/docs/ingestion/signoz-cloud/keys/
+**Ingestion limits.** If the Cost Meter exposes a key dimension, group each
+signal's volume and count by it. Look for services on the same key stopping
+and resuming together at a repeatable daily volume. This suggests a cap.
+Check [limits and usage](references/ingestion-limits.md) with
+`signoz_list_ingestion_limits` when the public key ID is known. A missing
+meter dimension prevents attribution by key but still permits a direct
+limit check. Never list keys for a cost investigation. That exposes secrets.
 
-Report every such key in the cost orientation with its signal, the volume it reaches each day, and
-the hours with no data (convert the timestamps before stating hours). While a key reaches its
-limit, a reduction on it first fills the cut-off hours; it lowers billed volume only once the key
-no longer reaches its limit, and nothing measures the dropped volume. Report a reduction there as
-hours of data regained, never as a cost cut. A share measured over cut-off hours is skewed:
-measure it on hours before the cut-off, or state that it is skewed.
+Distinguish confirmed and suspected throttling. Report the signal, daily
+volume and observed gaps with timestamps. If a daily limit binds, lowering
+volume can restore coverage before it reduces spend. Report time regained
+separately from measured savings. Measure shares before the cutoff or flag
+the skew. Do not estimate dropped volume from accepted data alone.
 
 ### Step 2: Metrics
 
@@ -338,8 +333,8 @@ processor cannot target individual events.
 Lead with a **TL;DR**: concise, no headers, two parts:
 1. **Cost orientation**: which signal is the primary driver, how much, and what generates it
    (name the service, environment, or metric). If several things together dominate, name them
-   with individual shares and combined impact. Name any ingestion key at its limit (Step 1) and
-   the hours of data it loses each day.
+   with individual shares and combined impact. Identify affected keys by
+   public ID, with the evidence for throttling and the observed gaps (Step 1).
 2. **Prioritized action list**: every actionable finding in priority order, each with its
    status inline: **Safe to implement** / **Needs one check first** (state what) / **Will break
    dashboards** (name them) / **Will break alert coverage** (name the alert) / **Infra-page

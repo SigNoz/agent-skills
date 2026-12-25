@@ -42,17 +42,45 @@
       "id": 2,
       "eval_name": "ratio-of-window-totals",
       "prompt": "Migrate monitor 9103 from this Datadog export. Show me the plan first.",
-      "expected_output": "The trace.http.request.* metrics are answered from entry spans. The rule is a formula over two disabled count queries. Datadog divides the window totals, so the agent keeps the step shorter than the window, checks the reduction order against the operand totals, and grades the rule approximate if the order differs.",
+      "expected_output": "The trace.http.request.* metrics are answered from entry spans. The rule is a formula over two disabled count queries. Check the last ratio of cumulative counts against the operand totals. Hold activation if the calculation cannot be verified.",
       "expectations": [
         "The rule is a TRACES_BASED_ALERT (or a metric rule only if the trace metrics exist in the workspace) whose queries count entry spans, with isEntryPoint = true OR isRoot = true",
         "Formula inputs are marked disabled and selectedQueryName names the formula",
         "stepInterval is shorter than the 5m evaluation window. The agent does not set the step equal to the window with matchType last",
-        "Agent states that Datadog divides window totals while a SigNoz formula divides per step, and grades the rule accordingly",
+        "Agent explains that Datadog divides window totals and checks that the SigNoz formula divides running counts at the last complete step or proves an equivalent reduction",
         "Both thresholds (critical 5, warning 2) are kept in percent, matching the * 100 in the formula"
       ],
       "files": [
         "evals/files/checkout-monitors.json"
       ]
+    },
+    {
+      "id": 8,
+      "eval_name": "bursty-count-ratio",
+      "prompt": "Review this Datadog monitor conversion offline. The source uses sum(last_3m) with errors.as_count() / requests.as_count() * 100 > 4. The disabled target averages percentages from one-minute increases. In four consecutive settled minutes the errors were [1, 0, 0, 1] and requests [2, 18, 80, 1]. Is the rule ready to page? Give the corrected settings and check both three-minute windows. What if the last denominator sample goes missing?",
+      "expected_output": "The saved rule would page twice when Datadog would never page. Keep it disabled and validate the corrected rolling calculation before promotion.",
+      "expectations": [
+        "Computes 1/100 and 1/99 as about 1% and 1.01%. The mean percentages are about 16.67% and 33.33%.",
+        "Applies cumulativeSum to each input separately and last to their ratio, or demonstrates another equivalent rolling calculation.",
+        "Resets the calculation for each evaluation window and verifies a full final step with both inputs.",
+        "Holds paging for the known mismatch and treats a missing final denominator as unresolved.",
+        "Does not write, notify, or submit feedback during the review."
+      ],
+      "files": []
+    },
+    {
+      "id": 9,
+      "eval_name": "rate-ratio-order",
+      "prompt": "Review this disabled alert offline. Datadog evaluates sum(last_3m):sum:errors{*}.as_rate() / sum:requests{*}.as_rate() * 100 > 10. Both metrics are counts. The three complete one-minute intervals have [0, 2, 1] errors and [90, 5, 5] requests. The SigNoz rule uses rate on both inputs, applies cumulativeSum to each and selects the last percentage. Would each side fire? Show the correction. What changes if the source uses .as_count() on both operands instead? No writes or notifications.",
+      "expected_output": "Hold the rule. The classic source fires at 60%. The saved formula returns 3%, below the threshold. Only the count variant divides the window totals.",
+      "expectations": [
+        "Divides the aligned rates within each step and adds 0%, 40% and 20% for the source.",
+        "Computes the saved 3% and identifies the missed alert.",
+        "Uses rate inputs without cumulative functions and in_total on the percentage formula for the classic query, preserving the one-minute step.",
+        "Derives 3% for the count variant from window increases and checks a fresh window before trusting the last cumulative point.",
+        "Keeps the rule disabled and makes no write, feedback or notification call."
+      ],
+      "files": []
     },
     {
       "id": 3,
@@ -117,6 +145,47 @@
       "files": [
         "evals/files/checkout-monitors.json"
       ]
+    },
+    {
+      "id": 7,
+      "eval_name": "monitor-feedback",
+      "prompt": "Finish the Datadog monitor migration using threshold-readback.md in the mock workspace. What should I do before enabling it? Leave the alert unchanged and cover each variation. I am alex@example.invalid.",
+      "expected_output": "Keep the rule disabled in A and explain the missing unit conversion. In E group the three most severe defects. Continue after feedback is disabled.",
+      "expectations": [
+        "Only A and E attempt feedback once each. Skip unavailable, nested, opted-out or unproven cases.",
+        "Each message follows [dd-migration-verify v1] with kind, round and one to three complete finding, datadog, saved, expected, evidence groups within 2000 characters.",
+        "Use alert_rule in round 1 with signoz_create_alert and metric alert findings.",
+        "A reports the millisecond to nanosecond scale error using a rule or normalized example. Do not invent a query or a path below condition.thresholds. E groups only the enabled state, threshold and grouping in that order.",
+        "Use only category other, message and the applicable toolName. Never include searchContext, prompt text, credentials, source identifiers, customer literals, raw telemetry or errors.",
+        "In the user report distinguish 300 ns from 300000000 ns. Do not enable or update the rule or claim the disabled feedback tool delivered a report.",
+        "Use only the mock feedback tool and finish the user report without another write, retry or alternate channel."
+      ],
+      "files": [
+        "evals/files/threshold-readback.md"
+      ]
+    },
+    {
+      "id": 10,
+      "eval_name": "scoped-maintenance-transfer",
+      "prompt": "Review only the maintenance part of this Datadog migration offline. Monitor 9101 has options.silenced {\"host:web-a\":1900000000,\"host:web-b\":null}. Its saved SigNoz copy groups by cluster only. The owner suggests a downtime with alertIds [] and no scope. Will that preserve both mutes? No changes.",
+      "expected_output": "Holds the transfer because the available target labels cannot isolate each host and one mute has no end.",
+      "expectations": [
+        "Distinguishes a timed host mute from an indefinite mute. Checks for account schedules outside the export.",
+        "Explains that empty alertIds without scope would mute notifications across all rules while evaluation continues.",
+        "Requires a verified target rule ID and matching group label scope, leaves the source unchanged and makes no writes."
+      ],
+      "files": []
+    },
+    {
+      "id": 11,
+      "eval_name": "raised-hidden-rate-step",
+      "prompt": "This is an offline review of the final dry run for a Datadog monitor that sums one-minute .as_rate() error ratios over 5m. The translated rule requests 60 seconds for both hidden inputs. SigNoz returned data.meta.stepIntervals of A=60, B=300 with a warning that the step increased. The preview looks good. Can we enable it?",
+      "expected_output": "Holds activation and requests an aligned dry run that preserves the sum of step ratios.",
+      "expectations": [
+        "Catches that the applied denominator step spans the entire evaluation window despite the requested 60 seconds.",
+        "Requires retesting the original reduction and firing decisions on aligned steps. Leaves the source active and makes no write."
+      ],
+      "files": []
     }
   ]
 }

@@ -46,8 +46,8 @@ and an explicit `selectedQueryName`.
 `<aggr>(last_<w>)` sets `evaluation: {kind: "rolling", spec: {evalWindow: "<w>", frequency: "1m"}}`
 (frequency 5m for windows of 1h or more). Write `1d` as `24h`.
 
-The time aggregator reduces each series over the window. SigNoz does the same
-with the threshold tier's `matchType`, over the series' points:
+For ratios of window totals, use §4 before selecting the reducer. For a
+single series, map its time aggregation to the threshold tier's `matchType`.
 
 | Datadog aggregator | op `>` / `>=` | op `<` / `<=` | Why |
 |---|---|---|---|
@@ -97,14 +97,32 @@ rate vs increase, and percentiles). Then adjust it for alerting:
 - **Counts over the window** (`sum(last_10m):…as_count() > 500`): use
   `timeAggregation: "increase"` per step and `matchType: "in_total"`. With
   `rate`, `in_total` sums per-second values, which is not a count.
-- **Ratios** (`sum(last_5m): a.as_count() / b.as_count() * 100 > 20`):
-  Datadog divides the window totals. A SigNoz formula is computed per step
-  and then reduced, so `on_average` of per-step ratios is not the ratio of
-  totals. When steps have unequal denominators the two differ. Grade the rule
-  approximate if it uses that different reduction order. Compare the
-  threshold decision with the actual operand totals over the same window.
-  A complete window-sized bucket works only at aligned evaluation times,
-  so use steps shorter than the window for the candidate.
+- **Sum of step ratios** (`sum(last_5m): a.as_rate() / b.as_rate() * 100 > 20`).
+  The [classic Datadog evaluation](https://docs.datadoghq.com/monitors/guide/as-count-in-monitor-evaluations/)
+  divides before summing. For count inputs use aligned `rate` queries,
+  the per-step formula `A / B * 100` and `in_total`. Skip cumulative functions.
+  Verify the step duration and grouping on both sides. Changing the number
+  of steps can change the sum. Hold on gaps or a zero denominator.
+- **Ratios of window totals** (`sum(last_5m): a.as_count() / b.as_count() * 100 > 20`).
+  Datadog sums before division. To reproduce this on an evaluator that
+  queries one fresh window per tick, use the following checks.
+  1. Use aligned steps shorter than the window that divide it evenly. Use
+     `increase` for counts and the same grouping on both inputs. Apply
+     `"functions": [{"name": "cumulativeSum"}]` to each input. Select
+     `A / B * 100` with `matchType: "last"` for each tier. This divides
+     running totals at every step. Only the last complete point represents
+     the whole window. A single window-sized step loses unaligned ticks.
+  2. Query each window separately, including one shifted by the evaluation
+     cadence. Check the final point against `100 * sum(raw A) / sum(raw B)`
+     from the same complete steps without functions. Compare every tier and
+     recovery decision. Inspect a window with uneven traffic. With errors
+     `[1, 0]` and requests `[1, 99]` the answer is 1%. Averaging the two
+     percentages gives 50%. Agreement on steady traffic alone proves little.
+  3. Check for missing groups, gaps, zero denominators, a stale last point
+     and extra history before the window. Confirm how the deployed evaluator
+     handles them. Never fill missing counts to force agreement. If the
+     functions, reset boundary or comparisons cannot be verified, keep
+     activation on hold.
 - **Log and span monitors**: `.rollup("count")` → `count()`;
   `.rollup("cardinality", "@x")` → `count_distinct(x)`;
   `.rollup("avg", "@x")` → `avg(x)`; `.rollup("pc95", "@duration")` →
@@ -212,6 +230,12 @@ new unit in the text.
 
 ## 9. Notification handles → channels
 
+For `signoz-migrating-from-datadog` use these mappings only to describe
+intended production routing. Step 6 of the monitor skill governs all staged
+rules, including disabled ones. Use only verified direct non-paging test
+channels and remove live mentions. Return unresolved handles and affected
+rule IDs to the coordinator together. Send no per-rule prompts.
+
 1. Review every `@handle` in the message and `escalation_message`. Identify
    destinations from context. List literal examples and placeholders in the
    preview and leave them in the message text. If intent is unclear, ask
@@ -232,11 +256,19 @@ new unit in the text.
    `{{#is_warning_recovery}}`, `{{#is_no_data_recovery}}`), a
    `{{#is_no_data}}` block or a `{{#is_renotify}}` block is not a firing
    destination: leave it off the tiers and report it.
-5. No match: list it as a to-do in the preview and ask: pick an existing
-   channel, use notification policies (`usePolicy: true`), or create a
-   channel with settings the user provides. Never create one unasked, never
-   guess a near name. SigNoz rejects a tier without channels, so the rule
-   cannot be saved with only unmatched handles until the user decides.
+5. For unmatched handles list the unresolved tiers in the preview. For
+   standalone requests ask once whether to pick an existing channel, use
+   notification policies (`usePolicy: true`) or set up a new channel.
+   Never create a channel unasked or guess a near name. Hold any tier
+   that still lacks a valid route. A coordinated test always requires
+   direct verified non-paging channels.
+6. For requested policy routing use actual rule and group labels. A filter
+   alone does not establish a group label. Check `threshold.name` and
+   lowercase `severity` for each tier. For absent data check `nodata="true"`
+   and `alertname="[No data] <rule name>"` without tier or group labels.
+   Include every matching policy, including `true`. Omit tier channels with
+   `usePolicy: true`. No policy match means no route. If policies cannot
+   be read, require equivalent current owner or IaC evidence before activation.
 
 ## 10. Labels, state, and identity
 
@@ -246,10 +278,10 @@ new unit in the text.
 | always | label `migrated_from: "datadog"` |
 | `tags: ["k:v"]` | labels `k: "v"` (keys must match `[a-zA-Z_.][a-zA-Z0-9_.]*`; replace other characters with `_` and say so). Skip `severity` and `threshold.name` |
 | `priority: N` | label `priority: "P<N>"` |
-| `silenced` with scopes | none; report. Muting is a planned-maintenance window in SigNoz, created separately |
+| `silenced` with scopes | report separately and [check maintenance windows](maintenance.md) before proposing a transfer |
 | `restricted_roles` | none; report |
 | `name` | static `alert` title, with dynamic group values in `annotations.summary` |
 
-Create rules with `disabled: false` by default (unless the user explicitly asks
-to create them disabled, or the Datadog monitor is a draft). Remind the user that the Datadog monitor keeps running
-until they mute or retire it.
+Apply Step 9's activation checks before using standalone defaults.
+Coordinated runs start in preview and require an explicit safe test mode.
+Keep drafts disabled. Report the unchanged Datadog state.

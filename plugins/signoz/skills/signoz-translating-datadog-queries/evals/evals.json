@@ -98,6 +98,18 @@
       "files": []
     },
     {
+      "id": 8,
+      "eval_name": "renamed-database-span-attribute",
+      "prompt": "Translate the Datadog span search service:catalog @db.system:postgresql into a per-minute count. Work offline with these complete results. Both db.system and db.system.name list postgresql workspace-wide. For catalog over the same ten minutes the old key matches no spans, the new key matches 80 database client spans, and 75 of those have parents. No matching span carries conflicting values. Which filter should we use? How many matches did the check find?",
+      "expected_output": "Preserve catalog and the database predicate, using db.system.name for the verified population. Count all 80 spans.",
+      "expectations": [
+        "Uses the service-scoped counts to reject the old key alone.",
+        "Keeps service.name and db.system.name with the original values and uses a 60-second step.",
+        "Counts all matching spans without restricting to entry or root spans or counting the two keys twice."
+      ],
+      "files": []
+    },
+    {
       "id": 7,
       "eval_name": "unsupported-data-source-stops",
       "prompt": "Translate this Datadog RUM query: @type:view @application.id:abc, p75 of @view.loading_time",
@@ -105,6 +117,18 @@
       "expectations": [
         "The result is graded unsupported",
         "Agent does not call signoz_execute_builder_query with an invented query"
+      ],
+      "files": []
+    },
+    {
+      "id": 9,
+      "eval_name": "equal-histogram-means",
+      "prompt": "Translate avg:worker.reserve.avg{*} offline. The DogStatsD histogram averages 25 ms. A complete search finds neither its base name nor suffixes on the target. A different OTLP route emits app.response.sum and app.response.count. A sample there also averages 25 ms. No mapping or shared producer is known. Can we use those series for the migrated panel? Give the next checks. Do not call live tools.",
+      "expected_output": "Hold the translation until the source identity and matching histogram operands are verified.",
+      "expectations": [
+        "Rejects the unrelated histogram despite the same mean and unit.",
+        "Checks the source route, naming and histogram retention before running a replacement.",
+        "Describes the matching sum and count with aligned aggregations and groups and explains the weighting caveat."
       ],
       "files": []
     }

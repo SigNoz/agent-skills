@@ -424,9 +424,15 @@ What this orchestration layer adds on top of that skill:
   (`mutationCommitted: true`), its outcome is unknown, or missing access
   or tools prevented the attempt. Include the policy name, any returned
   ID, target channels and what remains to verify.
+  For an approved rollback of a newly created policy, check for drift
+  and routes other alerts would lose. Use `signoz_delete_notification_policy`
+  only for the confirmed policy ID and verify removal. Keep reused policies
+  and channels intact.
 - **Batch + sequence.** Confirm each route before creating its alerts, then
-  batch by routing tier. Leave inhibition rules and maintenance windows for
-  the operator in the SigNoz UI or Terraform.
+  batch by routing tier. Before testing delivery, check for overlapping
+  `signoz_list_downtime_schedules` by rule ID, labels and time or confirm
+  with the operator. An empty rule list covers every rule in scope. Test
+  outside the mute. Leave inhibition rules and maintenance windows intact.
 
 ## Phase 9: Hand off
 

@@ -5,7 +5,8 @@ description: >
   language: the panels, queries, variables, and what to watch for on
   each. Make sure to use this skill whenever the user asks "explain this
   dashboard", "what does my [X] dashboard show", "walk me through the
-  panels", "what should I watch for on this dashboard", or "help me
+  panels", "show this saved panel", "explain the built-in AI overview",
+  "what should I watch for on this dashboard", or "help me
   understand this dashboard", or otherwise asks for an interpretation of
   a dashboard's contents, even if they don't say "explain" explicitly.
   Also use it when someone is onboarding to a service and wants to
@@ -38,9 +39,13 @@ Do NOT use when:
 
 ### Step 1: Identify the target dashboard
 
-Use a supplied id or a dashboard resource that includes its id directly.
-Resolve every name-only request to an id; never pass a dashboard name to
-`signoz_get_dashboard`.
+For a built-in dashboard use its bare `systemName` (for example,
+`ai-o11y-overview`). Tenant listings exclude system dashboards. Never
+derive this name from a title or use the stored `signoz---` prefix.
+If the definition name is unknown, ask for it. If this client lacks
+`systemName`, report the gap instead of substituting a tenant copy.
+
+For a tenant dashboard use the supplied UUID or resolve its title:
 
 1. Call `signoz_list_dashboards`, narrowing with the `filter` argument. Read
    `signoz://dashboard/list-filter-guide` before writing a filter longer than
@@ -63,9 +68,9 @@ Resolve every name-only request to an id; never pass a dashboard name to
 
 ### Step 2: Fetch the dashboard and read the guides it needs
 
-1. Call `signoz_get_dashboard` with the dashboard id. This is **mandatory**;
-   you need the complete JSON to explain the dashboard accurately. Never guess
-   from the title or the list row.
+1. For an explanation, call `signoz_get_dashboard` with exactly one of
+   `id` or `systemName`. For just a saved panel or its current values,
+   [run the panel](#show-a-saved-panel) directly when identified.
 2. Read `signoz://dashboard/widgets-instructions` before interpreting the
    panels. It says what each panel kind draws, how each kind shows legends
    and thresholds, and which query kinds each accepts. Take the meaning of a
@@ -91,6 +96,17 @@ input schema, which describes the same shape the fetched dashboard uses.
 From the response, read the dashboard's title, description, and tags; its
 variables; each panel's plugin kind, title, and query; and each Grid in
 `spec.layouts`, whose title names a section and whose items place panels.
+
+### Show a saved panel
+
+Only when the user asks to see a panel or its values, use
+`signoz_query_dashboard_panel` with either `dashboardId` or `systemName`,
+the panel key or unambiguous title, and the requested window and variables.
+Use saved defaults unless overridden. Resolve duplicate titles by ID.
+If a selection is missing, obtain it before querying. Keep the filter.
+If the tool or panel kind is unavailable, inspect the saved query and
+run it with the same scope only if you can reproduce its bindings.
+For a values-only request, report the result and stop.
 
 ### Step 3: Build the explanation
 

@@ -46,8 +46,11 @@ Do NOT use when:
 
 ### Step 1: Identify the target dashboard
 
-Use an id supplied directly or by dashboard resource context. A name is not an
-id; resolve every name-only request:
+Built-in dashboards are read-only. For a lookup use the bare `systemName`
+alone. If `signoz_get_dashboard` lacks that parameter, stop. Never put a
+system name in `id` or select a similarly titled tenant dashboard instead.
+
+For tenant dashboards use the supplied id or resolve a name:
 
 1. Call `signoz_list_dashboards`, narrowing with the `filter` argument. Read
    `signoz://dashboard/list-filter-guide` before writing a filter longer than
@@ -78,11 +81,9 @@ Read from the response the panel ids in `spec.panels`, each Grid in
 `spec.layouts` with its items, the variables, and each panel's query. Each
 Grid is one section with its own items.
 
-The fetched `source` is `user`, `system`, or `integration`. Only `source=user`
-dashboards are mutable. If it is `system` or `integration`, explain that it is
-immutable and stop. The list excludes system rows, but a known system id can
-still be fetched. Do not search for a special system discovery tool or attempt
-to change `source`.
+Only `source=user` dashboards are mutable. Stop on `readOnly: true`,
+`system` or `integration`. Offer a separate user-owned copy through
+`signoz-creating-dashboards` if desired. Never change `source` in place.
 
 ### Step 3: Plan the modification
 

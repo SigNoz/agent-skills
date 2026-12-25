@@ -77,9 +77,9 @@ Details and the Datadog mapping: [`metric-types.md`](metric-types.md).
 
 - Queries aggregate **spans**. There are no per-operation trace metrics like
   Datadog's `trace.<operation>.hits`; the equivalent is a span aggregation.
-- A service's *requests* are its entry spans. Filter
-  `isEntryPoint = true OR isRoot = true`, otherwise every internal and client
-  span is counted too. This is the scope Datadog trace metrics use.
+- For service entries filter `(isEntryPoint = true OR isRoot = true)`.
+  Roots can be of any kind. For inbound calls add `AND kind_string = 'Server'`.
+  This includes gRPC. For HTTP only, verify the HTTP operation or attributes.
 - Errors are `has_error = true`. Duration is `duration_nano` (nanoseconds).
   The span name is `name`. The span kind is `kind_string`
   (`Server`, `Client`, `Internal`, `Producer`, `Consumer`).
@@ -122,8 +122,9 @@ Negative operators also match records where the field is missing.
    interpolated from bucket bounds, so grade it approximate. An exponential
    histogram has no percentiles in SigNoz: grade `unsupported`, say why, and offer
    `X.sum / X.count` for the average.
-2. **Entry-span scope.** `trace.*` metrics come from entry spans only. Without
-   `isEntryPoint = true OR isRoot = true`, SigNoz counts every span.
+2. **Span scope.** Match the source operation. Unfiltered SigNoz queries
+   count every span. An entry filter can exclude the very client spans a
+   database or outbound operation measures.
 3. **Long windows read rollups.** Small differences over 30 days are expected.
    Do not fail a check on them alone.
 4. **Dropped labels.** A label dropped by a reduction rule is not in the series.
