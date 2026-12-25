@@ -159,8 +159,9 @@ index.
 | `lower(body) ILIKE '%x%'` | no | sometimes; use `LIKE` |
 | `body LIKE`, `hasToken(body, ...)`, `position(body, ...)`, `positionCaseInsensitive(body, ...)` | no | no |
 
-Rewrite `hasToken(body, 'Foo')` to `hasToken(lower(body), 'foo')`, and the other
-predicates in the last row to `lower(body) LIKE '%foo%'`. Write the literal in
+Rewrite `hasToken(body, 'Foo')` to `hasToken(lower(body), 'foo')`,
+`position(...) > 0` to `lower(body) LIKE '%foo%'`, and `body LIKE 'Foo%'` to
+`lower(body) LIKE 'foo%'` with the pattern's own wildcards. Write the literal in
 lower case, and escape `%` and `_` in it. The rewritten form ignores case. When
 the user needs an exact-case match, keep the original condition too:
 `lower(body) LIKE '%foo%' AND body LIKE '%Foo%'`.

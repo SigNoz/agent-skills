@@ -115,9 +115,11 @@ OAuth, skip the login and check `/mcp`.
 With the plugin installed as an Agent Plugins v1 package, follow [that
 section](#agent-plugins-v1-package), unless step 3 rules out `mcp.json` or the
 user asks for the native config: then leave `mcp.json` unchanged and use the
-native config below. If the user says that an earlier setup added a duplicate
-native `signoz` entry by accident, remove only that entry. Two registrations
-alone do not prove that one is an accident.
+native config below. If `mcp.json` holds a working URL, first have the user
+disable that server in VS Code, or queries can still reach its workspace. If the
+user says that an earlier setup added a duplicate native `signoz` entry by
+accident, remove only that entry. Two registrations alone do not prove that one
+is an accident.
 
 The native config is `.vscode/mcp.json` in the workspace, or the user file that
 **MCP: Open User Configuration** opens:
