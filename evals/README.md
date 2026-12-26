@@ -40,6 +40,9 @@ variables for other ports, credentials, and container names.
 
 ## Write an eval
 
+- Use synthetic prompts, fixtures and resource IDs from the demo shop or your own test data.
+  Keep `evals/workspace/state.json` private. It contains the workspace API key.
+  Follow [Before you push or post](../CONTRIBUTING.md#before-you-push-or-post) when sharing results.
 - Write the prompt as a user would type it, without dates, "today", or the names of tools and skills,
   unless a user would quote them, such as from an error message.
 - Expect outcomes: the saved object, the number, the explanation, the question asked, or the write that
