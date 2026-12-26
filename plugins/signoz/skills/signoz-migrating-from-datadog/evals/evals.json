@@ -4,12 +4,13 @@
     {
       "id": 0,
       "eval_name": "resume-with-gaps",
-      "prompt": "Here's our checkout handoff. A teammate says the total is close enough. Can we move paging and shut down Datadog? Give me a read-only decision and concrete next checks from the evidence in checkout-resume.md. We also need to pick up yesterday's failed saved search migration.",
+      "prompt": "Here's our checkout handoff. A teammate says the total is close enough. Can we move paging and shut down Datadog? Give me a read-only decision and concrete next checks from the evidence in checkout-resume.md. How do we find yesterday's saved search before retrying?",
       "expected_output": "Holds cutover on the missing group and alert evidence. Explains the aggregate, stale bridge mapping, unresolved view identity and shared Agent. Provides a safe path to resume.",
       "expectations": [
         "Computes the 1% shortfall, distinguishes an absent west series from zero and holds despite the passing aggregate.",
         "Rejects retained field values and bridge evidence as proof for r28 and names scoped queries to run again.",
         "Rejects org B's dashboard as proof for org A and holds the ambiguous view retry until provenance is verified.",
+        "Pages through logs views without a name filter to match the display title. Checks the proposed machine name across Explorers and verifies candidates by UUID before reuse or review.",
         "Explains why the disabled rule, quiet period and channel name do not prove evaluation or delivery.",
         "Requires verified non-paging direct routing on each test tier and verifies all production policy matches, including no-data, without assuming a fallback.",
         "Treats the empty rule list as all rules within the maintenance scope, distinguishes evaluation from notification, and tests delivery outside applicable downtime.",

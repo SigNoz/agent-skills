@@ -38,20 +38,10 @@ final verification. Never create a second monitor or forward suggested feedback.
 - The source monitor, by one of:
   - a Datadog MCP connection or API access, to read it by id; or
   - the JSON export (Datadog monitor → *Export*, or `GET /api/v1/monitor/<id>`).
-- `signoz-translating-datadog-queries` for the query. This skill decides the
-  rule; that skill decides the query.
 
-## When to use
-
-- Moving one Datadog monitor, or a short list of them, to SigNoz.
-- Explaining what a Datadog monitor type or option becomes in SigNoz.
-
-Do NOT use when:
-
-- There is no Datadog source → `signoz-creating-alerts`.
-- The task is a dashboard → `signoz-migrating-datadog-dashboards`.
-- The task is explaining or debugging an existing SigNoz alert →
-  `signoz-explaining-alerts`, `signoz-investigating-alerts`.
+For a new rule without a Datadog source use `signoz-creating-alerts`.
+For an existing SigNoz alert use `signoz-explaining-alerts` or
+`signoz-investigating-alerts`.
 
 ## What must not be guessed
 
@@ -112,18 +102,31 @@ sections below for the source class and settings present.
 
 | Class | Next |
 |---|---|
-| metric, trace metric, logs, traces, exceptions, llm | Steps 4–10 |
+| metric, trace metric, logs, traces | Steps 4–10 |
+| LLM Observability, error occurrence counts | Specialist branch in Step 4, approximate at best |
+| first-seen issues (`.new()`) | unsupported. Recurring exceptions would trigger a count alert. Stop here. |
 | change, anomaly | Steps 4–10, graded approximate at best |
 | unsupported (composite, service check, forecast, outliers, SLO, RUM, synthetics, events, processes...) | report why and list every source setting |
 
 ### Step 4: Translate the query
 
-Load `signoz-translating-datadog-queries` once for the inner metric query,
-log search, or span search. Pass the monitor context so it hands back the
-translation for this skill to dry-run. Read §4 of the mapping before
-handing the query to Step 7. Read §5 for change or §6 for anomaly. Send
-discovery, the applicable guide reads, and the independent checks in
-Steps 6 and 8 together when their arguments are ready.
+For LLM Observability or error occurrence counts, load the
+`signoz-creating-alerts` skill and follow its Step 4 for query construction
+only. Keep approval, routing and writes in this migration.
+
+- For LLM Observability, read `signoz://ai/query-builder-guide`. Check that
+  the selected attributes and aggregation count the same calls, spans or
+  traces as Datadog.
+- For error occurrences, read `signoz://dashboard/clickhouse-schema-for-traces`
+  and count exception records with SQL. Verify the source, filters and
+  grouping. Errored spans and distinct issues count different things.
+
+For other monitors, load `signoz-translating-datadog-queries` once for the
+inner metric query, log search or span search. Pass the monitor context.
+
+For all supported queries, read §4 of the mapping before Step 7. Read §5
+for change or §6 for anomaly. Send discovery, applicable guide reads and
+the independent checks in Steps 6 and 8 together when their arguments are ready.
 
 Apply the translator's verified environment mappings without asking again.
 When the current and legacy keys cover complementary parts of the same
@@ -206,9 +209,10 @@ or the reader's `source_read_at_ms` if still recent enough for the check.
 When a fresh clock is needed, call `date +%s` by itself alongside the last
 independent reads. Round its seconds down to the evaluation minute,
 multiply by 1000, and subtract the final evaluation window in milliseconds
-when filling the arguments. Omit `limit` and `order` unless top-N is part
-of the source. If MCP adds bounds, report the limit and that any excluded
-groups remain untested.
+when filling the arguments. Keep display limits and ordering out of saved
+rules. If MCP caps a preview, report the cap and hold activation until
+all required groups have been checked. For deliberate top-N alerting, apply the
+[ranking replay](references/monitor-mapping.md#4-the-query) before enabling.
 
 Use steps shorter than the evaluation window for every input. Check
 applied metric steps in `data.meta.stepIntervals` and result notes,
@@ -284,6 +288,8 @@ conflicts to the coordinator in a batch. Hold the affected rule.
 Never enable a rule with unverified reduction order or changed threshold
 decisions. Only save a known mismatch as a disabled draft if the user
 explicitly accepts that mismatch. Record it as blocked for promotion.
+If a dry run is unavailable, mark the rule unvalidated and hold coordinated
+creation. Only a standalone caller may explicitly accept an unvalidated rule.
 Keep Datadog drafts (`source_fields.draft_status` of `draft`) disabled in
 all modes. For other rules that pass these checks, standalone creates use
 `disabled: false` unless the user asks for disabled. In coordinated runs require a
@@ -356,9 +362,6 @@ once. When creation was preauthorised, use one report after read-back.
   their effect, never dropped silently.
 - **No write before the preview is accepted,** unless the caller authorised
   creation in advance (Step 8).
-- **Check the dry run.** If unavailable, mark the rule unvalidated and hold
-  coordinated creation. Only a standalone caller can explicitly accept an
-  unvalidated rule.
 - **Thresholds follow units.** Never copy a number across a unit change.
 - **Do not improve the monitor.** Migrate what is there; suggestions (a
   better window, a missing no-data alert) go in the report.

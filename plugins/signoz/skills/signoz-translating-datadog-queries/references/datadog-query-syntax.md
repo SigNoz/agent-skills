@@ -83,7 +83,7 @@ are the canonical wire values (SigNoz also accepts them in lower case and stores
 | `cutoff_min(q, v)`, `cutoff_max(q, v)` | `cutoffmin`, `cutoffmax` with `v` | none |
 | `default_zero()` | `fillzero` for gaps in returned time series | approximate. Datadog can interpolate gauges before filling. SigNoz does not create a missing series |
 | `exclude_null()` | filter `<group key> EXISTS` | none |
-| `top(q, N, 'mean'\|'max'\|…, 'desc')` | `order` by the aggregation + `limit: N` | approximate: SigNoz ranks by the query's own aggregation over the whole window, not by a separate ranking statistic |
+| `top(q, N, 'mean'\|'max'\|…, 'desc')` | For display, `order` by the aggregation + `limit: N`. For monitors pass the ranking to the alert replay. | approximate if the window or ranking statistic differs |
 | `round()`, `ceil()`, `floor()`, `pow()` | none (`ceil` and `floor` are not formula functions) | drop if only cosmetic and say so, else unsupported |
 | `integral()`, `dt()`, `throughput()` | none | unsupported |
 | `autosmooth()`, `weighted()`, `moving_rollup()` | none | drop smoothing, approximate |

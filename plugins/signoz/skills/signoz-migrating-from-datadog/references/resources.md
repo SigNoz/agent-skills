@@ -1,5 +1,13 @@
 # Review a batch and verify each resource
 
+## Contents
+
+- [Find existing resources](#find-existing-resources)
+- [Preview the batch](#preview-the-batch)
+- [Write and verify approved changes](#write-and-verify-approved-changes)
+
+## Find existing resources
+
 1. Bind each source to its site, organization, type, ID and revision. Resolve
    target workspace, environment and ownership. Pipe API JSON to the reader
    via stdin. Preserve literals, defaults, notes, messages, links and handles.
@@ -14,12 +22,18 @@
    | --- | --- | --- |
    | Dashboard | `signoz_list_dashboards` by `datadog_id` or title | `signoz_get_dashboard` |
    | Rule | `signoz_list_alert_rules` by `datadog_monitor_id` or name | `signoz_get_alert` |
-   | Explorer view | `signoz_list_views` by source and display name, then check machine name across the workspace | `signoz_get_view` by UUID |
+   | Explorer view | Load the `signoz-managing-views` skill and follow Find for title matches. Check the proposed machine name across all Explorers. | `signoz_get_view` by UUID |
+
+   For a title, page through `signoz_list_views` for the source without a
+   `name` filter and match `spec.displayName`. The filter searches machine
+   names, so a miss cannot rule out an earlier import.
 
    Reconcile with the checkpoint, IaC or owner. A name or Datadog ID can
    collide across organizations. Reuse a verified equivalent. Show drift as
    a diff and require update authority. Hold ambiguous matches, lost provenance
    or a timed-out create until reconciled. Never invent a suffix to retry.
+
+## Preview the batch
 
 3. Preview each supported item against fresh evidence. Resolve a shared
    mapping once per metric or signal, field context, route and revision.
@@ -52,8 +66,8 @@
      monitor preview. Separate proposed production and active test routing.
      Report missing handles and unsupported timing or evaluation semantics.
      A preview never authorizes creation, activation or delivery.
-   - For saved searches load `signoz-managing-views`. Get query, index, scope,
-     grouping, sort, columns and settings from authorized tools, IaC, exports
+   - For saved searches get the query, index, scope, grouping, sort,
+     columns and settings from authorized tools, IaC, exports
      or full Explorer parameters. A view link alone lacks the definition.
      Translate Datadog expressions as above. For native settings use
      `signoz-generating-queries` with MCP. Without MCP keep the preview
@@ -61,6 +75,8 @@
      display differences. Preview a stable, approved DNS-1123 machine name
      using the team's convention, Explorer source and display name. Record
      the source-to-name association before writing. Do not add invented tags.
+
+## Write and verify approved changes
 
 4. For requested writes, ask once about missing authority. Skip blocked items.
    Replace "Preview only" with the exact approved action, item ID and mode.
