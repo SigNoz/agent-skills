@@ -66,8 +66,9 @@ METRIC_RE = re.compile(
 )
 MOD_RE = re.compile(r"\.(\w+)\(([^)]*)\)")
 FUNC_RE = re.compile(r"\b([a-z_][a-z0-9_]*)\s*\(")
-VAR_RE = re.compile(r"\$([A-Za-z_][\w]*)(\.value)?")
-SEARCH_KEY_RE = re.compile(r"(?<![\w.@$])(-?)(@?[A-Za-z_][\w.\-]*):")
+VAR_RE = re.compile(r"\$([A-Za-z_][\w.\-]*)")
+QUOTED_RE = re.compile(r'"(?:\\.|[^"\\])*"')
+SEARCH_KEY_RE = re.compile(r"(?<![\w.@$:/\-])(-?)(@?[A-Za-z_][\w.\-]*):")
 
 MODIFIER_NAMES = {"as_count", "as_rate", "rollup", "fill"}
 
@@ -132,13 +133,25 @@ def parse_metric_string(text):
 
 
 def template_vars(text):
+    """Variable references as written, such as `host.value`; see declared_variable."""
     return sorted({m.group(1) for m in VAR_RE.finditer(text or "")})
+
+
+def declared_variable(reference, declared):
+    """The dashboard variable a reference names.
+
+    Names can hold `-` and `.`, so `$Client-IP.value` is `Client-IP`, while
+    `$env-web` is `env` followed by text unless `env-web` is declared.
+    """
+    names = [n for n in declared if re.match(re.escape(n) + r"(?![\w])", reference)]
+    return max(names, key=len) if names else re.match(r"\w+", reference).group()
 
 
 def search_keys(text):
     """Attribute and tag keys in a log or span search string."""
     keys = []
-    for neg, key in SEARCH_KEY_RE.findall(text or ""):
+    unquoted = QUOTED_RE.sub('""', text or "")  # quoted text holds no keys
+    for neg, key in SEARCH_KEY_RE.findall(unquoted):
         if key.lower() in {"http", "https"}:
             continue
         if key not in keys:
@@ -493,6 +506,12 @@ def read_dashboard(doc):
         "widgets": [],
     }
     walk(doc.get("widgets"), [], out)
+    declared = [v["name"] for v in variables if v["name"]]
+    for w in out["widgets"]:
+        for q in w["queries"]:
+            if q.get("template_variables"):
+                q["template_variables"] = sorted(
+                    {declared_variable(r, declared) for r in q["template_variables"]})
     out["summary"] = summarise(out)
     # Put scope risks before the large widget list. The summary groups by
     # title, which can hide distinct panels with the same display name.
