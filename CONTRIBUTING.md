@@ -7,7 +7,28 @@ Thanks for contributing! This guide covers the essentials for adding or updating
 1. Fork and clone the repository.
 2. Create a feature branch from `main`.
 3. Make your changes following the conventions below.
-4. Open a pull request.
+4. Run the relevant checks and open a pull request using the [PR template](.github/pull_request_template.md).
+
+## Before you push or post
+
+This repository is public. Keep customer PII, customer and workspace identifiers, credentials,
+and sensitive internal service details out of it. These include names, email addresses, tenant
+URLs, resource IDs, internal service names, hosts, cluster IDs, deployment details and production
+usage figures. Never paste customer messages, real user prompts, session links, production queries,
+logs or traces. Report exposures privately and keep the evidence in a restricted issue.
+
+- **Before pushing**, check the branch name and every outgoing commit's message and patch.
+  Review code comments, skill examples, eval prompts, fixtures, docs and generated files.
+  Replace local paths that reveal usernames with repository-relative paths.
+  Deleting sensitive data in a later commit leaves it in history.
+- **Before posting**, check PR titles and descriptions, issues, discussions, review comments,
+  screenshots, recordings and attachments. Open each linked artifact and inspect the original,
+  including unlisted Gists.
+- **Use synthetic data** in examples and [evals](evals/README.md#write-an-eval). Replace both
+  the host and the resource ID in example URLs. If a screenshot or recording contains sensitive
+  data, redact it irreversibly and check the exported copy before uploading.
+- **Before merging**, review the final squash message. GitHub uses the PR title and body as
+  the default commit message in this repository.
 
 ## Adding a New Skill
 
@@ -97,8 +118,25 @@ Repository maintainers must enable **Settings → Actions → General → Allow 
 
 **You do not need to manually bump versions**: after your PR is merged to `main`, the workflow opens or refreshes a follow-up version-bump PR.
 
+## Commits and pull requests
+
+- Use Conventional Commits for commit subjects and PR titles, such as
+  `fix(alerts): preserve the selected time range`. Mark breaking changes with `!` after the
+  type or scope. Omit the commit body when the subject suffices. Otherwise explain the decision briefly.
+- Keep one concern per PR. Remove unused headings and placeholder comments from the template.
+  Explain the problem, what changed and how you verified it in a few bullets. Skip boilerplate,
+  a recap of the diff and conversations with an agent. Update the description as the change evolves.
+- Link public follow-ups to their issues. Use `Closes owner/repo#123` only in the PR body for
+  issues the change resolves. Keep private ticket links and details out of public text.
+  Include breaking changes and migration steps under Additional Information.
+- Make review fixes in new commits. Merge `main` into a published branch to update it.
+  Reserve rebases for stacked PRs. Fix generated files at their source.
+- For agent-assisted changes, end the PR body with the model and the coding tool used.
+
 ## Pull Request Checklist
 
+- [ ] Checked outgoing commits, public text, media and links for [sensitive data](#before-you-push-or-post)
+- [ ] Included validation commands and results in the PR description, with before-and-after eval results for skill rule changes
 - [ ] Skill follows the [Agent Skills specification](https://agentskills.io/specification)
 - [ ] `name` in SKILL.md frontmatter matches the directory name
 - [ ] `README.md` updated if a new skill was added
