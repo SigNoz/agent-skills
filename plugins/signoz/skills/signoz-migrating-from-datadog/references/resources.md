@@ -1,5 +1,13 @@
 # Review a batch and verify each resource
 
+## Contents
+
+- [Find existing resources](#find-existing-resources)
+- [Preview the batch](#preview-the-batch)
+- [Write and verify approved changes](#write-and-verify-approved-changes)
+
+## Find existing resources
+
 1. Bind each source to its site, organization, type, ID and revision. Resolve
    target workspace, environment and ownership. Pipe API JSON to the reader
    via stdin. Preserve literals, defaults, notes, messages, links and handles.
@@ -24,6 +32,8 @@
    collide across organizations. Reuse a verified equivalent. Show drift as
    a diff and require update authority. Hold ambiguous matches, lost provenance
    or a timed-out create until reconciled. Never invent a suffix to retry.
+
+## Preview the batch
 
 3. Preview each supported item against fresh evidence. Resolve a shared
    mapping once per metric or signal, field context, route and revision.
@@ -65,6 +75,8 @@
      display differences. Preview a stable, approved DNS-1123 machine name
      using the team's convention, Explorer source and display name. Record
      the source-to-name association before writing. Do not add invented tags.
+
+## Write and verify approved changes
 
 4. For requested writes, ask once about missing authority. Skip blocked items.
    Replace "Preview only" with the exact approved action, item ID and mode.
