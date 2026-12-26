@@ -14,7 +14,11 @@
    | --- | --- | --- |
    | Dashboard | `signoz_list_dashboards` by `datadog_id` or title | `signoz_get_dashboard` |
    | Rule | `signoz_list_alert_rules` by `datadog_monitor_id` or name | `signoz_get_alert` |
-   | Explorer view | `signoz_list_views` by source and display name, then check machine name across the workspace | `signoz_get_view` by UUID |
+   | Explorer view | Load the `signoz-managing-views` skill and follow Find for title matches. Check the proposed machine name across all Explorers. | `signoz_get_view` by UUID |
+
+   For a title, page through `signoz_list_views` for the source without a
+   `name` filter and match `spec.displayName`. The filter searches machine
+   names, so a miss cannot rule out an earlier import.
 
    Reconcile with the checkpoint, IaC or owner. A name or Datadog ID can
    collide across organizations. Reuse a verified equivalent. Show drift as
@@ -52,8 +56,8 @@
      monitor preview. Separate proposed production and active test routing.
      Report missing handles and unsupported timing or evaluation semantics.
      A preview never authorizes creation, activation or delivery.
-   - For saved searches load `signoz-managing-views`. Get query, index, scope,
-     grouping, sort, columns and settings from authorized tools, IaC, exports
+   - For saved searches get the query, index, scope, grouping, sort,
+     columns and settings from authorized tools, IaC, exports
      or full Explorer parameters. A view link alone lacks the definition.
      Translate Datadog expressions as above. For native settings use
      `signoz-generating-queries` with MCP. Without MCP keep the preview

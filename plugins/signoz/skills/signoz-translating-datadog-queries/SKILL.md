@@ -31,20 +31,10 @@ untested queries unverified.
 A Datadog connection is optional. Use it for metric metadata when the
 source reading needs confirmation. Reuse each result for the same metric.
 
-## When to use
-
-- A Datadog metric, log, or span query needs a SigNoz equivalent.
-- A migration skill (`signoz-migrating-datadog-dashboards`,
-  `signoz-migrating-datadog-monitors`) hands over one query.
-- The user asks how a Datadog metric type, tag, or facet maps to SigNoz.
-
-Do NOT use when:
-
-- The user wants a whole dashboard moved → `signoz-migrating-datadog-dashboards`.
-- The user wants a SigNoz query with no Datadog source → `signoz-generating-queries`.
-- The telemetry is not in SigNoz yet and the question is how to send it →
-  `signoz-migrating-datadog-instrumentation`. Explain the gap first.
-  A translation request alone gives no permission to edit collection.
+For a whole dashboard use `signoz-migrating-datadog-dashboards`. For a
+native SigNoz query use `signoz-generating-queries`. If telemetry is
+missing, explain the gap first. Suggest `signoz-migrating-datadog-instrumentation`
+for collection changes. A translation request alone gives no permission to edit.
 
 ## The two rules that decide most translations
 
@@ -155,8 +145,9 @@ is absent, divide the increases of the matching sum and count with identical
 groups and steps. Explain how weighting can change the result. Without
 those series, describe the missing inputs and hold the query. Do not run
 an unrelated metric as a diagnostic. Equal units or values cannot prove a
-rename. For a percentile, check explicitly for buckets or a stored quantile.
-Min, max, sum and count cannot recover a percentile. Offer a verified mean
+rename. For a percentile, look for an explicit bucket series, a retained
+delta exponential histogram or a matching stored quantile. Min, max, sum
+and count alone cannot recover a percentile. Offer a verified mean
 or maximum only as a labeled alternative. If the entire family is absent,
 ask how it was collected and whether the destination kept its histogram.
 See [metric types](references/metric-types.md).
@@ -270,7 +261,7 @@ and unavailable, flag the difference. Map the remaining query parts below.
 | Space aggregator prefix (`avg:`, `sum:`, `max:`, `min:`) | `spaceAggregation` over equivalent contributors |
 | Rollup method (explicit `.rollup(method, s)` or the type default) | Preserve the counter operation above and check any additional rollup. For other metrics choose `timeAggregation` for the **SigNoz** type. |
 | Rollup interval | `stepInterval` (metrics minimum is 60 s) |
-| Percentile aggregator (`p95:`) on a distribution | `spaceAggregation: p95` on the `<name>.bucket` histogram, empty `timeAggregation` |
+| Percentile aggregator (`p95:`) on a distribution | Use the discovered histogram and the [percentile checks](references/metric-types.md#aggregation-mapping) for the source rollup. |
 | `{a:x,b:y}` | `filter.expression`: `a = 'x' AND b = 'y'` with resolved keys |
 | `by {tag}` | `groupBy` with the field descriptor returned by discovery |
 | Formula `query1 / query2` | `builder_formula` over named builder queries (`A / B`) |
@@ -342,20 +333,20 @@ Always `approximate`, never `exact`:
 
 ### Step 6: Dry-run
 
-For a monitor, hand the resolved builder query to the monitor skill's
-Step 7. Leave `limit` and `order` unset unless the source is top-N. That
-step tests the final alert query and window.
+For a monitor, hand the query to the monitor skill's Step 7 without
+display limits or ordering. If the alert itself ranks groups, also pass
+the ranking statistic, direction, group count and window for replay.
 
 For a dashboard, hand the resolved builder query to the dashboard skill's
 Step 6. That step tests the finished panel using its final request type,
 limits, order and variable wiring.
 
-For a standalone translation, dry-run the final query using
-`signoz_execute_builder_query` or the matching signal-specific query tool
-with absolute Unix-ms `start` and `end` over the last 30–60 minutes. Use
-an available recent timestamp or run `date +%s` once alongside discovery.
-Multiply the returned seconds by 1000 and subtract the window in
-milliseconds when filling the arguments. Use the request type the result
+For a standalone translation, dry-run the final query over the requested
+window or the last hour with the matching signal tool or
+`signoz_execute_builder_query`. To convert a relative window for the
+builder, copy Unix-ms `start` and `end` from the `window queried` note of
+an earlier call with the matching `timeRange`. If needed, run a scoped
+signal query with that `timeRange` first. Use the request type the result
 needs, such as `time_series` or `scalar` with `reduceTo`. For ClickHouse SQL,
 keep the unquoted placeholders and bind discovered values in `query.variables`.
 For builder queries, replace each `$variable` with one discovered value in
@@ -422,11 +413,7 @@ each fact once next to the executed query object.
   translated, say so and lower the grade.
 - **Never return an untested query as verified.** If the dry run could not
   run, say that instead.
-- **Never prescribe configuration you have not verified.** When data is
-  missing or lacks percentiles, say what is missing and why (for example,
-  "stored as an exponential histogram, so SigNoz keeps only count, sum, min
-  and max"). Name a fix only at the level you can back up ("send explicit
-  bucket histograms"). Do not invent collector or agent settings.
+- Explain any missing data and recommend only verified collection changes.
 - **Read-only.** This skill creates nothing. Saving a panel or alert belongs
   to the dashboard and monitor skills.
 - **One query per invocation.** A formula counts as one query; a dashboard

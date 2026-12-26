@@ -32,8 +32,8 @@ and an explicit `selectedQueryName`.
 | `query alert` with `outliers(` | none | unsupported |
 | `log alert` | `LOGS_BASED_ALERT`, `threshold_rule` | exact for counts |
 | `trace-analytics alert` | `TRACES_BASED_ALERT`, `threshold_rule` | approximate unless the span populations and aggregation semantics match |
-| `error-tracking alert` counting errors | `EXCEPTIONS_BASED_ALERT` | approximate; `.new()` (first-seen issue) is unsupported |
-| `llm-observability alert` | `AI_TRACES_BASED_ALERT` | approximate; check that the attributes exist |
+| `error-tracking alert` counting occurrences | `EXCEPTIONS_BASED_ALERT` with exception SQL | approximate. First-seen issues (`.new()`) are unsupported |
+| `llm-observability alert` | `AI_TRACES_BASED_ALERT` with `builder_ai_query` | approximate. Check what each row counts |
 | `service check` | none. If the check is agent liveness (`datadog.agent.up`), offer an absent-data rule on a metric that host always sends, filtered to that host because absent-data is rule-wide (§7) | unsupported (offer is approximate) |
 | `process alert` | none, unless host metrics carry process data; then a metric rule | unsupported |
 | `event alert` | none, unless the events are ingested as logs | unsupported |
@@ -87,12 +87,14 @@ thresholds are unchanged.
 
 ## 4. The query
 
-Translate the metric query, log search, or span search with
-`signoz-translating-datadog-queries` (it decides metric names, tag keys,
-rate vs increase, and percentiles). Then adjust it for alerting:
-
-- **No `limit`, no `order`** on alert queries, including formula inputs.
-  A top-N silently stops evaluating the other groups.
+- Omit `limit` and `order` on ordinary alert queries, formulas and their
+  inputs. A descending display limit can hide every group below a threshold.
+- Only reproduce a top-N selection if the source alert deliberately ranks
+  groups. Match its statistic, direction, N and window separately from the threshold reducer.
+  Replay windows where group membership changes. Compare selected groups,
+  firing and recovery on both sides. If the selection cannot be reproduced
+  or verified, keep Datadog active and block activation. Evaluating all
+  groups also changes a ranked alert.
 - **Formula inputs are `disabled: true`;** `selectedQueryName` is the formula.
 - **Counts over the window** (`sum(last_10m):…as_count() > 500`): use
   `timeAggregation: "increase"` per step and `matchType: "in_total"`. With

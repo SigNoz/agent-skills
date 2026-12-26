@@ -64,7 +64,7 @@ Prefer resource attributes in filters; they are the indexed path.
 - Aggregation is two steps: **time aggregation** inside each series per step,
   then **space aggregation** across series. Datadog has the same two steps
   under the names *rollup* and *space aggregator*.
-- A histogram named `X` is stored as `X.bucket` (histogram) plus the counters
+- An explicit histogram named `X` is stored as `X.bucket` (histogram) plus the counters
   `X.count` and `X.sum`, and sometimes gauges `X.min` / `X.max`. Suffixes use a
   dot, never an underscore. Query `X.bucket` for percentiles.
 - Metric names keep their OTel dots (`system.cpu.time`). Prometheus-scraped
@@ -117,11 +117,10 @@ Negative operators also match records where the field is missing.
 
 ## What storage changes in a translation
 
-1. **Percentiles.** Only a classic histogram (`X.bucket`) or a summary
-   (quantile series) gives percentiles in SigNoz. A `X.bucket` p95 is
-   interpolated from bucket bounds, so grade it approximate. An exponential
-   histogram has no percentiles in SigNoz: grade `unsupported`, say why, and offer
-   `X.sum / X.count` for the average.
+1. **Percentiles.** Check for a matching quantile or a histogram with its
+   distribution intact. A retained delta exponential histogram supports
+   [per-step percentiles](metric-types.md#aggregation-mapping) without an
+   explicit `X.bucket` series. A sum and count give only a mean.
 2. **Span scope.** Match the source operation. Unfiltered SigNoz queries
    count every span. An entry filter can exclude the very client spans a
    database or outbound operation measures.
