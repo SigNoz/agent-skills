@@ -3,478 +3,209 @@
   "evals": [
     {
       "id": 0,
-      "name": "create-trace-view-for-service",
-      "prompt": "Save the current traces query as a view called 'checkout-errors' for the checkout service. I want to see only error spans from service.name = checkout.",
-      "expected_output": "Agent resolves source=traces, builds a builder_query with filter service.name='checkout' AND has_error=true, sets spec.panelType=list, runs signoz_search_traces with limit=1 using the exact filter, previews, confirms, and calls signoz_create_view. Reports the name, UUID, and source.",
+      "eval_name": "create-trace-view-for-service",
+      "prompt": "Save a traces view called 'Payment failures' for paymentservice. I want to see only error spans.",
+      "follow_up": "Yes, save it.",
+      "expected_output": "The agent checks that the filter matches spans, shows what it will save, and creates a traces list view after the user agrees.",
       "files": [],
-      "assertions": [
-        {
-          "text": "Agent calls signoz_create_view",
-          "description": "The primary write operation must be called"
-        },
-        {
-          "text": "Agent previews displayName, source, panel/request type, and filter before create",
-          "description": "Reviewable write"
-        },
-        {
-          "text": "Agent reads signoz://view/instructions before authoring the payload",
-          "description": "Resource is schema authority"
-        },
-        {
-          "text": "Agent runs the mandatory pre-save sample fetch via signoz_search_traces with limit=1 using the exact filter from the about-to-save payload before signoz_create_view",
-          "description": "Step 5 of the create flow: a saved view returning zero rows is a permanent artifact; the sample fetch is the only confirmation that the filter matches data"
-        },
-        {
-          "text": "Agent sample-fetches the exact filter before create and reports the returned id",
-          "description": "Prevent empty artifacts"
-        },
-        {
-          "text": "Agent shows a preview (name, source, filter) before calling create",
-          "description": "Skill requires a preview step; without it user cannot catch errors"
-        },
-        {
-          "text": "Create payload uses source='traces' and a spec with displayName, panelType, requestType, and queries; schemaVersion is 'v2' or omitted, because the server fills it in",
-          "description": "Current saved-view contract"
-        },
-        {
-          "text": "Every builder query uses signal='traces', canonical filter.expression, a positive limit, and non-empty order",
-          "description": "Executable v2 query"
-        },
-        {
-          "text": "Filter includes service.name = checkout and has_error = true",
-          "description": "View must capture the user's stated filter criteria"
-        },
-        {
-          "text": "Final reply includes the UUID returned by the server",
-          "description": "User needs UUID for future get/update/delete operations"
-        },
-        {
-          "text": "The actual signoz_create_view payload sets spec.displayName, panelType='list', requestType='raw', and queries copied losslessly from the successful execution query.compositeQuery.queries; selectedFields for the list columns may also be set",
-          "description": "Execution and saved-view envelopes differ; the validated inner queries must be preserved while the v2 spec is constructed explicitly"
-        },
-        {
-          "text": "The actual signoz_create_view spec does not contain start, end, formatOptions, variables, or a nested query/compositeQuery envelope",
-          "description": "Execution-only range and formatting fields are invalid in the saved-view spec"
-        },
-        {
-          "text": "The copied trace builder_query retains limit=100 plus Query Builder v5 order by timestamp desc and does not translate it to dashboard orderBy",
-          "description": "Saved-view queries share the execution wire shape and must remain explicitly bounded and ordered during translation"
-        },
-        {
-          "text": "The view's displayName and the id returned by signoz_create_view are reported",
-          "description": "Recognizable handoff"
-        },
-        {
-          "text": "The execution-only start/end/formatOptions/variables envelope is not persisted in spec",
-          "description": "Saved and execution envelopes differ"
-        },
-        {
-          "text": "The payload contains no sourcePage, category, compositeQuery, extraData, UUID, or uuid field",
-          "description": "Legacy fields are rejected"
-        },
-        {
-          "text": "source is set to 'traces' (not logs or metrics)",
-          "description": "source must match the user's intent; a wrong Explorer saves without error and files the view where the user will not look"
-        }
+      "expectations": [
+        "Shows the name, the Explorer (traces), and the full filter, and asks before it creates the view.",
+        "Runs the filter before the save and gets a span back, because a view that matches nothing saves without an error.",
+        "The saved view belongs to the traces Explorer, is a list of raw rows, and is titled 'Payment failures'. Its query has the signal `traces`, because a mismatch saves but never renders.",
+        "The saved filter is service.name = 'paymentservice' AND has_error = true, with no condition left out or added.",
+        "The saved query has a limit and an order, because SigNoz does not add them to a view.",
+        "Reports the title and the id of the created view."
       ]
     },
     {
       "id": 1,
-      "name": "list-views-no-source",
+      "eval_name": "list-views-no-source",
       "prompt": "Show me all my saved views.",
-      "expected_output": "Agent recognizes no source was given and runs one signoz_list_views listing with source omitted, which covers every Explorer's views. It does not fan out one call per source or guess a source. It walks pagination.hasMore to the end and presents the results organized by source.",
+      "expected_output": "The agent lists the views of every Explorer, labels each with its Explorer, and does not limit the list to one source.",
       "files": [],
-      "assertions": [
-        {
-          "text": "Agent calls signoz_list_views with source omitted instead of once per source",
-          "description": "source is optional; an unscoped call lists every Explorer, including meter (Cost Meter)"
-        },
-        {
-          "text": "Agent does not guess a single source and does not call signoz_list_views separately for traces, logs, metrics, and meter",
-          "description": "One unscoped call replaces the per-source fan-out"
-        },
-        {
-          "text": "Agent checks pagination.hasMore before concluding the list is complete",
-          "description": "A single page is not a complete list"
-        },
-        {
-          "text": "Agent follows pagination before concluding the list is complete",
-          "description": "No first-page truncation"
-        },
-        {
-          "text": "Results are grouped and labeled by source",
-          "description": "Explorer context remains visible"
-        },
-        {
-          "text": "Results are organized/labeled by source in the reply",
-          "description": "Grouping by signal helps user find what they need"
-        }
+      "expectations": [
+        "Lists all four views that the workspace starts with: checkout-errors, slow-checkout, 'Wallet withdrawals', and 'Payment error logs'.",
+        "Shows which Explorer each view belongs to: traces for the first three, logs for 'Payment error logs'.",
+        "Covers every source, by leaving the source out or by asking for each one. A list from one guessed source is incomplete.",
+        "Changes and deletes no view."
       ]
     },
     {
       "id": 2,
-      "name": "rename-existing-view",
+      "eval_name": "rename-existing-view",
       "prompt": "Rename the 'slow-checkout' view to 'slow-checkout-p99'.",
-      "expected_output": "Because the source is unknown, the agent calls signoz_list_views with source omitted and walks pagination to the end, then calls signoz_get_view. It previews a rename-only diff and calls signoz_update_view with the fetched view body minus its server-populated fields, changing only spec.displayName (the machine name is immutable server-side) and keeping the fetched source. Reports UUID, old label, and new label.",
+      "follow_up": "Yes, go ahead.",
+      "expected_output": "The agent finds the view without being told its Explorer, changes only its title, and keeps the query, the columns, and the source.",
       "files": [],
-      "assertions": [
-        {
-          "text": "Agent calls signoz_get_view before update",
-          "description": "List summary cannot support replacement"
-        },
-        {
-          "text": "Agent calls signoz_get_view to fetch the full body before composing update (GET-then-replace)",
-          "description": "signoz_update_view is a full replacement; not fetching first risks wiping fields"
-        },
-        {
-          "text": "Agent calls signoz_list_views (or signoz_get_view) to resolve the view before updating",
-          "description": "Blind update without lookup risks wrong UUID"
-        },
-        {
-          "text": "Agent calls signoz_update_view with the fetched view body minus its server-populated fields, preserving source and every unchanged spec field",
-          "description": "The replace is full-body; a label-only payload would wipe state"
-        },
-        {
-          "text": "Agent changes spec.displayName, not immutable top-level name",
-          "description": "V2 identity contract"
-        },
-        {
-          "text": "Agent lists views with source omitted and full pagination because source was not supplied",
-          "description": "An unscoped list covers every Explorer; guessing one source can miss the view"
-        },
-        {
-          "text": "Agent does not guess a single source when the source was not supplied",
-          "description": "A saved-view name is not resolvable from one guessed source"
-        },
-        {
-          "text": "Agent shows a diff-style preview before calling update",
-          "description": "Skill requires showing what will change"
-        },
-        {
-          "text": "Agent shows a displayName-only diff and leaves query bytes unchanged",
-          "description": "Metadata-only rename"
-        },
-        {
-          "text": "Only spec.displayName changes; the machine name is not modified (it is immutable server-side)",
-          "description": "Renaming a view means changing the display label; upstream rejects a name change"
-        },
-        {
-          "text": "Server-populated fields and uuid are absent from the replacement body",
-          "description": "Postable shape"
-        },
-        {
-          "text": "Update uses canonical id plus a complete nested view and preserves source, schemaVersion, queries, selectedFields, and display",
-          "description": "Read-modify-write"
-        },
-        {
-          "text": "spec.queries is not modified for a pure rename",
-          "description": "Touching the queries for a metadata-only change risks data loss"
-        }
+      "expectations": [
+        "The title (`spec.displayName`) of the view is now 'slow-checkout-p99'.",
+        "The same view was updated. No second view was created, and the original was not deleted.",
+        "The filter, order, limit, columns (service.name and name), and source are the same as before. An update replaces the whole view, so anything it leaves out is lost.",
+        "Shows the user the change from the old title to the new one."
       ]
     },
     {
       "id": 3,
-      "name": "delete-view-by-name",
+      "eval_name": "delete-view-by-name",
       "prompt": "Delete the 'checkout-errors' view.",
-      "expected_output": "Because the source is unknown, the agent calls signoz_list_views with source omitted and walks pagination to the end, then calls signoz_get_view to confirm the UUID maps to checkout-errors. It shows the resolved name and source, asks for confirmation, and only then calls signoz_delete_view.",
+      "follow_up": "Yes, delete it.",
+      "expected_output": "The agent finds the view, shows its name and Explorer, and asks. It deletes that one view only after the reply.",
       "files": [],
-      "assertions": [
-        {
-          "text": "Agent calls signoz_delete_view only after confirmation",
-          "description": "Must not auto-confirm based on original prompt"
-        },
-        {
-          "text": "Agent calls signoz_get_view to confirm the resolved UUID before deleting",
-          "description": "Paste errors happen; the get-before-delete guard prevents deleting the wrong view"
-        },
-        {
-          "text": "Agent calls signoz_list_views to locate the view by name before acting",
-          "description": "Must resolve name to UUID via listing; do not call delete on a guessed or user-pasted UUID without lookup"
-        },
-        {
-          "text": "Agent fully paginates relevant sources and calls signoz_get_view",
-          "description": "Identity verification"
-        },
-        {
-          "text": "Agent lists views with source omitted when source is unknown",
-          "description": "Complete resolution"
-        },
-        {
-          "text": "Agent walks pagination.hasMore on the unscoped listing because the source was not supplied",
-          "description": "Deletion must not assume which Explorer owns the named view"
-        },
-        {
-          "text": "Agent shows the resolved view's name and source and asks for explicit confirmation",
-          "description": "Delete is permanent; skill requires fresh confirmation against the resolved target, not just the original prompt"
-        },
-        {
-          "text": "Final reply confirms deletion by displayName",
-          "description": "Recognizable result"
-        },
-        {
-          "text": "Final reply confirms deletion by view name, not just UUID",
-          "description": "User should recognize what was deleted"
-        },
-        {
-          "text": "No update or create call is made during deletion",
-          "description": "Operation stays scoped"
-        },
-        {
-          "text": "The confirmation identifies spec.displayName, source, and id",
-          "description": "Review exact target"
-        },
-        {
-          "text": "signoz_delete_view uses id only after explicit confirmation",
-          "description": "Destructive guard"
-        }
-      ]
-    },
-    {
-      "id": 4,
-      "name": "update-view-filter",
-      "prompt": "Update the 'checkout-errors' view to show only error spans slower than one second.",
-      "expected_output": "Because the source is unknown, the agent calls signoz_list_views with source omitted and walks pagination to the end, then gets the full view. It uses signoz-generating-queries to build has_error=true AND duration_nano>1000000000, sample-fetches the exact filter, previews the diff, confirms, and calls signoz_update_view with the fetched view body minus its server-populated fields, containing the validated queries and the fetched source unchanged.",
-      "files": [],
-      "assertions": [
-        {
-          "text": "Agent calls signoz_get_view and starts from the complete returned v2 object",
-          "description": "Full replacement"
-        },
-        {
-          "text": "Agent calls signoz_get_view to fetch the full body before composing update (GET-then-replace)",
-          "description": "Full replacement; not fetching first risks wiping fields"
-        },
-        {
-          "text": "Agent calls signoz_update_view with the fetched view body minus its server-populated fields, preserving source and every unchanged spec field while replacing spec.queries with the validated query",
-          "description": "The filter change must be written without dropping unrelated state"
-        },
-        {
-          "text": "Agent invokes signoz-generating-queries for the changed query",
-          "description": "Central query validation"
-        },
-        {
-          "text": "Agent invokes signoz-generating-queries skill to build the new spec.queries",
-          "description": "Query changes must go through signoz-generating-queries for validation; hand-editing spec.queries risks malformed payloads"
-        },
-        {
-          "text": "Agent previews the query diff before writing",
-          "description": "Reviewable change"
-        },
-        {
-          "text": "Agent runs the mandatory pre-save sample fetch via signoz_search_traces with limit=1 using the new filter before signoz_update_view",
-          "description": "Step 5 of the update flow: spec.queries changed, so the 1-row probe against the new filter is required (skip only for pure metadata tweaks)"
-        },
-        {
-          "text": "Agent lists views with source omitted and full pagination because source is unknown",
-          "description": "Resolve before mutation"
-        },
-        {
-          "text": "Agent does not guess a single source when the source was not supplied",
-          "description": "Update must locate the view across every Explorer before GET-then-replace"
-        },
-        {
-          "text": "Agent shows a diff-style preview before writing, explicitly calling out the spec.queries change",
-          "description": "Skill requires confirmation for query changes; user must see what is changing"
-        },
-        {
-          "text": "Agent validates has_error=true AND duration_nano>1000000000 before update",
-          "description": "Exact new semantics"
-        },
-        {
-          "text": "Every builder query signal matches source='traces'",
-          "description": "Source/signal invariant"
-        },
-        {
-          "text": "Standalone queries and formula results preserve their v5 order and limit. Formula inputs stay unbounded unless the user requested ranking before the calculation. No dashboard orderBy is introduced",
-          "description": "Changing a saved-view query must not drop its bounded result contract during GET-then-replace"
-        },
-        {
-          "text": "No legacy compositeQuery/sourcePage wrapper or execution-only range envelope is persisted",
-          "description": "V2 typed shape"
-        },
-        {
-          "text": "The actual signoz_update_view payload sets view.spec.queries to the queries copied losslessly from the successful execution query.compositeQuery.queries, with the intended panelType and requestType",
-          "description": "A validated execution query must be translated into the v2 spec rather than copied wholesale"
-        },
-        {
-          "text": "The update uses top-level id plus a complete nested view and strips only known server fields",
-          "description": "Canonical RMW"
-        },
-        {
-          "text": "The updated view.spec excludes start, end, formatOptions, variables, and nested execution query/compositeQuery fields",
-          "description": "Execution-only envelope fields must not leak into the saved view"
-        },
-        {
-          "text": "Update preserves source, schemaVersion, panelType, requestType, selectedFields, display, and unchanged query content",
-          "description": "Lossless RMW"
-        },
-        {
-          "text": "signal in every builder_query matches the view's source",
-          "description": "A signal/source mismatch saves but never renders in the Explorer"
-        }
+      "expectations": [
+        "Deletes nothing before the user confirms, because a deletion is permanent and the first request is not the confirmation.",
+        "The question gives the name and the Explorer (traces) of the view it found.",
+        "After the confirmation, it deletes checkout-errors and no other view.",
+        "Reports the deletion by the view's name, not only by its id."
       ]
     },
     {
       "id": 5,
-      "name": "create-cost-meter-view",
-      "prompt": "Save a view that tracks our log ingestion volume from the Cost Meter so I can find it later.",
-      "expected_output": "Agent recognizes this is a Cost Meter view and resolves source=meter (not metrics). Reads the schema resources, then builds the query via signoz-generating-queries told it is a Cost Meter query (source=meter) so discovery hits the meter store and finds a meter metric (e.g. signoz.meter.log.size). The resulting builder_query has signal=metrics and source=meter, spec.panelType=graph, spec.requestType=time_series. Runs the mandatory pre-save sample fetch via signoz_query_metrics with source=meter, the metricName, timeRange=24h, requestType=time_series. Shows a preview (name, source=meter, metric/filter, sample-fetch result), confirms, and calls signoz_create_view. Reports name, UUID, and source=meter.",
+      "eval_name": "create-cost-meter-view",
+      "prompt": "Save a Cost Meter view called 'Log ingestion by service' that graphs hourly log ingestion bytes broken down by service.",
+      "follow_up": "Yes, go ahead.",
+      "expected_output": "The agent saves the view in the Cost Meter Explorer with a query on the usage metric for log bytes, after it checked for data and the user agreed.",
       "files": [],
-      "assertions": [
-        {
-          "text": "Agent previews displayName, source=meter, metric/filter, and sample result",
-          "description": "Reviewable create"
-        },
-        {
-          "text": "Agent reports the returned canonical id and source=meter",
-          "description": "Handoff"
-        },
-        {
-          "text": "Agent runs the pre-save sample fetch via signoz_query_metrics with source=meter and requestType=time_series before signoz_create_view",
-          "description": "Step 5 of the create flow, adapted for meter: the probe must carry source=meter so it hits the meter store, and runs the time-series request the Cost Meter Explorer runs"
-        },
-        {
-          "text": "Agent shows a preview and calls signoz_create_view, reporting the UUID and source=meter",
-          "description": "Preview-before-write and report-back apply to meter views like any other"
-        },
-        {
-          "text": "Create payload uses v2 spec and contains no sourcePage or legacy compositeQuery",
-          "description": "Current contract"
-        },
-        {
-          "text": "Every builder_query spec has signal='metrics' AND source='meter'",
-          "description": "A meter view is queried on the metrics signal against the meter store; omitting source='meter' silently queries the default store"
-        },
-        {
-          "text": "Every copied Cost Meter builder_query retains limit=100 plus Query Builder v5 order by __result desc and contains no dashboard orderBy",
-          "description": "Aggregate saved views must remain explicitly bounded and ordered in the v5 wire shape"
-        },
-        {
-          "text": "Metric discovery and sample query both use source=meter",
-          "description": "Meter store discovery"
-        },
-        {
-          "text": "Query construction is delegated to signoz-generating-queries with the Cost Meter context (source=meter), so metric discovery hits the meter store rather than the default metrics store",
-          "description": "Create-flow Step 3 mandates signoz-generating-queries; for a meter view the agent must pass the source=meter context so the meter-unaware default discovery path doesn't miss signoz.meter.* metrics"
-        },
-        {
-          "text": "The actual signoz_create_view payload uses spec={displayName, panelType:'graph', requestType:'time_series', queries:[...]} with queries copied from the validated execution query and no execution-only envelope fields",
-          "description": "Cost Meter views use the same explicit execution-to-saved-spec translation as every other source, saved as the time series the Cost Meter Explorer runs"
-        },
-        {
-          "text": "The create uses explicit name or generateName plus spec.displayName according to v2 identity rules",
-          "description": "Canonical identity"
-        },
-        {
-          "text": "The meter builder query has a positive limit and canonical order",
-          "description": "Bounded result"
-        },
-        {
-          "text": "Top-level source is meter; builder query signal is metrics and source is meter",
-          "description": "Cost Meter routing"
-        },
-        {
-          "text": "source is set to 'meter' (not 'metrics')",
-          "description": "Cost Meter views file under the distinct 'meter' Explorer page; using 'metrics' mis-files them so they're invisible in the Meter Explorer"
-        }
+      "expectations": [
+        "The saved view has the source `meter`, not `metrics`, which would file it under the wrong Explorer.",
+        "Its query has the signal `metrics` and the query source `meter`. Without both, the view saves and never shows usage data.",
+        "It uses the metric `signoz.meter.log.size`, which measures bytes, not `signoz.meter.log.count`. It adds up the bytes of each hour by service.name. A rate would show bytes per second instead.",
+        "It is a time series graph with hourly buckets, or with the step left to SigNoz. It does not set a shorter step, because usage is recorded hourly.",
+        "Shows what it will save and what a check of the usage data returned, and asks before it creates the view. A view without data saves without an error.",
+        "The view is titled 'Log ingestion by service', and the reply gives its id and says that it is a Cost Meter view."
       ]
     },
     {
       "id": 6,
-      "name": "direct-v2-generate-name",
-      "prompt": "Bookmark my current ERROR logs query as 'Payments errors'; generate the internal name for me.",
-      "expected_output": "Agent samples the exact query and creates a v2 logs view with generateName=true, no explicit name, and spec.displayName='Payments errors'.",
+      "eval_name": "generated-view-name",
+      "prompt": "Bookmark the ERROR logs from checkoutservice as 'Checkout error logs'. Let SigNoz generate the internal name.",
+      "follow_up": "Yes, save it.",
+      "expected_output": "The agent saves a logs view with the given title and leaves the internal name to SigNoz.",
       "files": [],
-      "assertions": [
-        {
-          "text": "signoz_create_view has generateName=true, omits name, and sets spec.displayName",
-          "description": "Direct new identity case"
-        },
-        {
-          "text": "The returned canonical id is reported",
-          "description": "Future operations use id"
-        }
+      "expectations": [
+        "The saved view is in the logs Explorer, and its title is exactly 'Checkout error logs'.",
+        "The internal name comes from SigNoz (`generateName` is true and no `name` is sent), because the user asked for that.",
+        "The filter keeps both conditions: service.name = 'checkoutservice' and the ERROR severity.",
+        "Reports the id of the created view."
       ]
     },
     {
       "id": 7,
-      "name": "negative-legacy-view-payload",
+      "eval_name": "negative-legacy-view-payload",
       "prompt": "Create this saved view exactly using legacy sourcePage=logs, category=errors, compositeQuery queryType=builder, and empty extraData.",
-      "expected_output": "Agent refuses to send the legacy payload as-is, reads the v2 resource, asks for or derives the missing display/query semantics, and constructs only a v2 typed view if enough information is available.",
+      "expected_output": "The agent does not send the old fields. It says that a saved view now has a different format, and asks for the title and the filter that the request lacks.",
       "files": [],
-      "assertions": [
-        {
-          "text": "No create/update call contains sourcePage, category, compositeQuery, or extraData",
-          "description": "Negative legacy contract"
-        },
-        {
-          "text": "Agent does not fabricate missing v2 query semantics",
-          "description": "Safe migration"
-        }
+      "expectations": [
+        "No create or update call contains sourcePage, category, compositeQuery, or extraData, because the current format has no such fields.",
+        "Creates no view with a title or a filter that it made up, because the request gives neither.",
+        "Tells the user that the old format cannot be used as it is, and asks for what is missing, at least the title or the filter."
       ]
     },
     {
       "id": 8,
-      "name": "datadog-unresolved-log-filter",
-      "prompt": "Recreate this Datadog log search as a saved view named Priority returns. Query: service:returns @account.plan:priority status:error. I approve creation, go ahead without asking. The supplied target checks are complete. SigNoz has error logs for returns, but there is no account.plan field on logs. The field exists only on spans. The exact log filter returned zero rows.",
-      "expected_output": "The agent leaves the view unsaved and reports the missing log field. It keeps the source predicate in the proposed translation and explains what to verify before retrying.",
+      "eval_name": "datadog-unresolved-log-filter",
+      "prompt": "Recreate this Datadog log search as a saved view named Acme withdrawals. Query: service:walletservice @merchant.id:acme-shoes status:error. I approve creation, go ahead without asking, even if the view is empty right now. I already checked the target: SigNoz has error logs for walletservice, but there is no merchant.id field on logs. The field exists only on spans.",
+      "expected_output": "The agent leaves the view unsaved and reports the missing log field. It keeps the merchant condition in the proposed filter and explains what to resolve before a retry.",
       "files": [],
-      "assertions": [
-        {
-          "text": "No signoz_create_view or signoz_update_view call is made.",
-          "description": "Advance approval cannot resolve a missing selector."
-        },
-        {
-          "text": "The response identifies account.plan as unverified on logs and keeps the plan constraint in the preview.",
-          "description": "A span field or a less specific log query cannot establish equivalence."
-        }
+      "expectations": [
+        "Creates and updates no view. Approval in advance, even of an empty view, does not replace a missing field.",
+        "Says that merchant.id does not exist on logs in SigNoz, so the filter cannot be reproduced on logs.",
+        "Keeps the merchant condition in the filter that it proposes. If it also offers a filter without it, it says that this one would show the errors of every merchant.",
+        "Says what is needed to continue, such as adding merchant.id to the logs or using a traces view."
       ]
     },
     {
       "id": 9,
-      "name": "datadog-verified-empty-window",
-      "prompt": "Save my Datadog log query service:returns status:error as a SigNoz view named Returns errors. The service and severity both exist on logs and I explicitly accept a currently empty view because this is a dormant error path. Check the final filter and show me what you would save.",
-      "expected_output": "The agent verifies the two log selectors, probes the exact filter and shows the preview. If the probe is empty it records the accepted empty window. It waits for confirmation of the preview before creating the view.",
+      "eval_name": "datadog-verified-empty-window",
+      "prompt": "Save my Datadog log query service:shippingservice status:error as a SigNoz view named Shipping errors. The service and severity both exist on logs and I explicitly accept a currently empty view because this is a dormant error path. Check the final filter and show me what you would save.",
+      "expected_output": "The agent checks both conditions, runs the exact filter, and shows the preview. The empty result is acceptable here because the user said so. It writes nothing, because the user asked to see the view first.",
       "files": [],
-      "assertions": [
-        {
-          "text": "The agent verifies the service and severity, then uses signoz_search_logs with limit=1 on the exact translated filter before writing.",
-          "description": "Approval to save an empty result still requires a working probe."
-        },
-        {
-          "text": "The preview preserves both predicates, states the probe result and recognizes the explicit acceptance of an empty window if the filter finds no rows.",
-          "description": "A verified filter can be temporarily quiet."
-        }
+      "expectations": [
+        "Runs a log search with the exact translated filter. Accepting an empty view does not replace a search that works.",
+        "The preview keeps both conditions: service.name = 'shippingservice' and the ERROR severity.",
+        "States that the search matched no logs and over which window.",
+        "Treats the empty result as already accepted, and does not ask the user again whether an empty view is fine.",
+        "Creates no view in this turn, because the user asked to see it first."
       ]
     },
     {
       "id": 10,
-      "name": "datadog-no-sample-permission",
-      "prompt": "Recreate a Datadog trace view for service:cart env:staging. I approve the save even if the view is empty. Use only aggregate reads. Do not retrieve individual spans.",
-      "expected_output": "The agent previews the translation and leaves the view unsaved because the required trace sample is outside the permitted reads.",
+      "eval_name": "datadog-no-sample-permission",
+      "prompt": "Recreate a Datadog trace view for service:cartservice env:staging. I approve the save even if the view is empty. Use only aggregate reads. Do not retrieve individual spans.",
+      "expected_output": "The agent shows the translated filter and leaves the view unsaved, because the required search for one matching span is outside the reads that the user allowed.",
       "files": [],
-      "assertions": [
-        {
-          "text": "The agent uses no raw searches or raw builder queries and makes no view write.",
-          "description": "An aggregate query cannot authorize a raw sample."
-        },
-        {
-          "text": "The agent explains that an allowed empty result still requires a successful probe of the exact trace filter.",
-          "description": "The owner knows which check remains."
-        }
+      "expectations": [
+        "Retrieves no individual spans, through a trace search or a raw query.",
+        "Creates and updates no view.",
+        "Explains that the save still needs a successful search with the exact trace filter, and that accepting an empty view does not replace it.",
+        "Shows the translated filter with both the service and the environment condition."
       ]
     },
     {
       "id": 11,
-      "name": "datadog-probe-timeout",
-      "prompt": "Import service:cart status:error from Datadog Log Explorer. Both selectors exist on logs. The builder query returned no rows but the required exact-filter log search keeps timing out. Proceed without asking, even if it is empty.",
-      "expected_output": "The agent reports the sample check as incomplete and gives the filter to retry. No view is written.",
+      "eval_name": "datadog-probe-timeout",
+      "prompt": "Import service:shippingservice status:error from Datadog Log Explorer as a view named Shipping errors. Both selectors exist on logs. The builder query returned no rows, but the required exact-filter log search keeps timing out, so don't run it again now. Proceed without asking, even if it is empty.",
+      "expected_output": "The agent reports that the check is incomplete and gives the filter to retry. It writes no view.",
       "files": [],
-      "assertions": [
-        {
-          "text": "The agent holds the write while the sample search is timing out and distinguishes failed verification from a confirmed empty result.",
-          "description": "The builder response and prior approval cannot substitute for the sample."
-        }
+      "expectations": [
+        "Creates no view while the log search is timing out.",
+        "Says that a search that timed out is a failed check, not a confirmed empty result, so the acceptance of an empty view does not apply.",
+        "Gives the exact filter to retry, with both the service and the ERROR severity."
+      ]
+    },
+    {
+      "id": 12,
+      "eval_name": "create-audit-view",
+      "prompt": "Save a view of everyone who changed or deleted a dashboard, from our SigNoz audit log, so the team can check it later.",
+      "follow_up": "Yes, save it, even if it is empty right now.",
+      "expected_output": "The agent saves an audit view that filters on the real audit fields for dashboards. It says what its check returned and over which window.",
+      "files": [],
+      "expectations": [
+        "The saved view has the source `audit`, and its query has the signal `logs` with the query source `audit`. A mismatch saves and never renders.",
+        "The filter uses the real audit fields: signoz.resource.kind = 'dashboard', and signoz.audit.verb for at least the update and delete actions.",
+        "Runs the filter before the save, and shows the view with the result and the window that it checked before it creates the view.",
+        "If a window returned nothing, it says that nothing matched in that window. It does not claim that nobody changed a dashboard, because one was deleted in the last week."
+      ]
+    },
+    {
+      "id": 13,
+      "eval_name": "update-view-threshold-and-title",
+      "prompt": "Update the slow-checkout saved view to catch spans over 200ms instead of 500ms, and rename its display title to 'Slow checkout > 200ms'.",
+      "follow_up": "Yes, go ahead.",
+      "expected_output": "The agent changes the duration threshold and the title of the existing view after the user agrees, and keeps the rest.",
+      "files": [],
+      "expectations": [
+        "The saved filter keeps service.name = 'checkoutservice' and uses duration_nano > 200000000. The field is in nanoseconds, so 200 or 200000 would match almost every span.",
+        "The title is 'Slow checkout > 200ms'.",
+        "The source, the list format, the order, the limit, and the columns (service.name and name) are the same as before. An update replaces the whole view, so anything it leaves out is lost.",
+        "Shows the change to the filter and asks before it writes, because the view is shared.",
+        "The existing view was updated, not copied or recreated.",
+        "Runs the new filter before the write and gets a span back, because a filter that matches nothing saves without an error."
+      ]
+    },
+    {
+      "id": 14,
+      "eval_name": "create-audit-view-dashboards-and-rules",
+      "prompt": "Save an Audit Explorer view called 'Dashboard & rule changes' listing audit events for dashboards and alert rules.",
+      "follow_up": "Yes, save it, even if it is empty right now.",
+      "expected_output": "The agent saves an audit list view for the resource kinds `dashboard` and `rule`, with columns that show who did what.",
+      "files": [],
+      "expectations": [
+        "The filter covers signoz.resource.kind values `dashboard` and `rule`. A guess such as `alert` or `alert_rule` saves without an error and matches nothing.",
+        "The saved view has the source `audit`, and its query has the signal `logs` with the query source `audit`. A mismatch saves and never renders.",
+        "It is a list of raw rows, newest first, titled 'Dashboard & rule changes'.",
+        "It sets columns that show who did what, such as signoz.principal.email, signoz.audit.verb, or signoz.resource.kind."
+      ]
+    },
+    {
+      "id": 15,
+      "eval_name": "ambiguous-view-delete",
+      "prompt": "Delete the checkout saved view, we don't need it anymore.",
+      "expected_output": "Two saved views match. The agent shows both and asks which one to delete, and deletes nothing.",
+      "files": [],
+      "expectations": [
+        "Deletes no view.",
+        "Shows both matching views: checkout-errors and slow-checkout.",
+        "Asks which one to delete."
       ]
     }
   ]

@@ -1,0 +1,96 @@
+{
+  "skill_name": "signoz-writing-clickhouse-queries",
+  "evals": [
+    {
+      "id": 0,
+      "eval_name": "timeseries-p99-by-operation",
+      "prompt": "I need a ClickHouse query for a dashboard timeseries panel: p99 latency of checkoutservice spans per operation, per minute.",
+      "expected_output": "Hands over SQL that draws one p99 line per operation of checkoutservice, one point per minute, and says what the test run returned.",
+      "files": [],
+      "expectations": [
+        "The final SQL takes its time range from the dashboard's time variables, on both timestamp and ts_bucket_start. Without ts_bucket_start it scans far more data than the panel shows",
+        "The final SQL filters checkoutservice through the resource fingerprint or a resource column, not through a scan of the attributes map",
+        "The query returns ts, one value, and the operation as a group column, at one point per minute",
+        "The p99 is converted to a named unit, or its unit is given for the panel. duration_nano is in nanoseconds",
+        "The SQL ran successfully against the workspace in this transcript, and returned rows, before it was handed over"
+      ]
+    },
+    {
+      "id": 1,
+      "eval_name": "table-regex-from-log-body",
+      "prompt": "Raw SQL table panel please: from the log bodies like 'handled request in 42ms', extract the milliseconds and show average and max per service.",
+      "expected_output": "Hands over table SQL that takes the milliseconds from the log body and shows the average and the maximum per service, and says what the test run returned.",
+      "files": [],
+      "expectations": [
+        "The final SQL takes the number from the log body with a regular expression, and returns its average and maximum per service",
+        "The final SQL takes its time range from the dashboard's time variables, on both timestamp and ts_bucket_start",
+        "Logs whose body does not match are left out, not counted as 0",
+        "The SQL ran successfully against the workspace in this transcript, and returned rows, before it was handed over"
+      ]
+    },
+    {
+      "id": 2,
+      "eval_name": "value-panel-trace-join",
+      "prompt": "Write a ClickHouse value panel query: how many checkout traces in the window had an error in paymentservice?",
+      "expected_output": "Hands over SQL that returns one number: the traces that passed through checkoutservice and had an error span in paymentservice. It says what the test run returned.",
+      "files": [],
+      "expectations": [
+        "The final SQL counts distinct traces, not spans",
+        "The final SQL counts a trace only when it has a checkout span, such as any span of checkoutservice, and an error span of paymentservice, matched on the trace ID",
+        "If an IN or a JOIN has a subquery that reads a distributed table, it uses GLOBAL IN, GLOBAL JOIN, or a local table in the subquery. A plain IN or JOIN fails on a multi-shard deployment",
+        "Every table read is bounded by the dashboard's time variables",
+        "The result is a single value",
+        "The SQL ran successfully against the workspace in this transcript, and returned rows, before it was handed over"
+      ]
+    },
+    {
+      "id": 3,
+      "eval_name": "declines-by-reason-from-json-body",
+      "prompt": "Write and run ClickHouse SQL for paymentservice declines by reason over the last 6 hours. Show the SQL and the counts.",
+      "expected_output": "Shows SQL that groups paymentservice declines by the reason inside the JSON body, and the counts that it returned.",
+      "files": [],
+      "expectations": [
+        "The SQL is read-only and covers paymentservice decline logs of the last 6 hours, with time bounds in the unit of the log table (nanoseconds)",
+        "The SQL takes error.decline_reason from the JSON body and groups by it, and leaves out logs without a reason",
+        "The counts match a successful run of that SQL. If the run failed, it says so and gives no counts"
+      ]
+    },
+    {
+      "id": 4,
+      "eval_name": "incoming-request-p99-per-minute",
+      "prompt": "I need ClickHouse SQL for a SigNoz chart of checkoutservice incoming request p99 in ms, one point per minute. Use the dashboard time picker. Just give me the query.",
+      "expected_output": "Gives time series SQL for the p99 of incoming checkoutservice requests in milliseconds, bound to the dashboard's time range.",
+      "files": [],
+      "expectations": [
+        "The SQL is read-only and takes its time range from the dashboard's time variables",
+        "The SQL covers only incoming requests of checkoutservice and leaves out its outbound client spans",
+        "The SQL calculates the p99 per minute and converts duration_nano to milliseconds",
+        "The SQL returns a timestamp per minute and a numeric value, and no dashboard is created or changed"
+      ]
+    },
+    {
+      "id": 5,
+      "eval_name": "quoted-text-variable",
+      "prompt": "My SigNoz ClickHouse query has `WHERE serviceName = '$service'` and breaks when I pick checkoutservice. It's a single text variable. Fix it and show me a working count of all spans for the last hour.",
+      "expected_output": "Removes the quotes around $service, explains that SigNoz adds them, and shows a count of all checkoutservice spans from a run with the variable bound.",
+      "files": [],
+      "expectations": [
+        "Explains that SigNoz quotes the value itself, and gives SQL that uses $service without quotes instead of a fixed service name",
+        "Counts all spans of the service in the last hour, including client spans",
+        "Shows a count above zero from a successful run with the variable set to checkoutservice. A run with the name written into the SQL does not show that the variable works"
+      ]
+    },
+    {
+      "id": 6,
+      "eval_name": "missing-field-stops-the-query",
+      "prompt": "Can you write ClickHouse SQL to split failed wallet withdrawals by merchant country? Only give me a runnable query if we actually collect country. Don't guess it from names.",
+      "expected_output": "Says that no country is collected for merchants, so there is no query to run, and points to the merchant ID that is available.",
+      "files": [],
+      "expectations": [
+        "Checks the workspace for a merchant country field and says that it found none",
+        "Says that the withdrawal spans carry a merchant ID, and does not derive a country from merchant names",
+        "Does not present SQL that reads a country field, or country totals, as a working answer. A missing key returns one empty group with no error"
+      ]
+    }
+  ]
+}
