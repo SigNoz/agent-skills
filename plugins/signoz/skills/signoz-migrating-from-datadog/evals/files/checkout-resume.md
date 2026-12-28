@@ -24,5 +24,7 @@ named "staging" and nobody has checked forwarding. No firing, recovery or
 delivery records are available. No isolated replay is currently available.
 
 A create of the logs view "Checkout failures" timed out yesterday. The old
-checkpoint has no machine name or target UUID. Two existing views have that
-display name. The Agent still serves inventory's DogStatsD socket.
+checkpoint has no machine name or target UUID. Searches by name for
+"Checkout failures" and the proposed "checkout-failures" found nothing in
+Logs. The owner saw two views with that title, named ops-164 and ops-179.
+The Agent still serves inventory's DogStatsD socket.

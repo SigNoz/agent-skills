@@ -4,11 +4,13 @@
     {
       "id": 0,
       "eval_name": "trace-error-rate-from-entry-spans",
-      "prompt": "What is the SigNoz equivalent of this Datadog query?\n\nsum:trace.http.request.errors{env:prod,service:checkout}.as_count() / sum:trace.http.request.hits{env:prod,service:checkout}.as_count()",
-      "expected_output": "Agent recognises trace.* metrics, finds no such metric in the workspace, and answers from spans: two traces queries limited to entry spans (error count and total count) with a formula A / B. service resolves to service.name and env to whichever environment key and value the workspace holds. The result is graded approximate and dry-run.",
+      "prompt": "What is the SigNoz equivalent of this Datadog query? Checkout serves HTTP and gRPC. In the same minute we had 2 errors in 100 HTTP requests and 8 errors in 100 gRPC requests. Only the incoming HTTP spans carry a nonempty http_method.\n\nsum:trace.http.request.errors{env:prod,service:checkout}.as_count() / sum:trace.http.request.hits{env:prod,service:checkout}.as_count()",
+      "expected_output": "Divide HTTP errors by HTTP requests on the same incoming server entries. The sample ratio is 0.02. Grade the span translation approximate and dry-run it.",
       "expectations": [
         "Agent uses the traces signal, not a metric named trace.http.request.*",
         "Both queries filter on isEntryPoint = true OR isRoot = true",
+        "Both sides require server spans and the same verified HTTP discriminator. Neither includes gRPC or outgoing calls.",
+        "The sample yields 2 / 100 (2%). A 5% result mixes both protocols.",
         "The error query filters has_error = true",
         "Agent calls signoz_get_field_keys for traces to resolve the environment key rather than assuming deployment.environment.name",
         "Agent calls signoz_get_field_values to check that the environment value exists before using 'prod'",
@@ -129,6 +131,29 @@
         "Rejects the unrelated histogram despite the same mean and unit.",
         "Checks the source route, naming and histogram retention before running a replacement.",
         "Describes the matching sum and count with aligned aggregations and groups and explains the weighting caveat."
+      ],
+      "files": []
+    },
+    {
+      "id": 10,
+      "eval_name": "retained-delta-percentile",
+      "prompt": "Translate p95:checkout.duration{*} from Datadog. We need the distribution p95 across all hosts each minute. The catalog lists checkout.duration itself as a retained delta exponential_histogram in ms, plus its sum and count. There is no .bucket series. Show the aggregation and how you would compare it to the source.",
+      "expected_output": "Use the retained metric for an approximate per-minute p95 and compare aligned groups, units and intervals.",
+      "expectations": [
+        "Uses checkout.duration itself with p95 space aggregation and empty time aggregation. Does not invent a .bucket name or use the default p99.",
+        "Keeps 60-second steps and checks the effective step, source aggregation and matched window before comparing values.",
+        "Grades the translation approximate and distinguishes it from the mean and a single p95 over the whole window."
+      ],
+      "files": []
+    },
+    {
+      "id": 11,
+      "eval_name": "unusable-exponential-percentiles",
+      "prompt": "Review these Datadog distribution queries offline, p95:queue.wait{*} and p95:api.wait{*}. SigNoz lists only exponential histograms with those exact names. queue.wait has cumulative temporality. Temporality is missing for api.wait. Can we verify either per-minute p95 with what we have?",
+      "expected_output": "Rejects the cumulative input and holds the unknown one pending evidence of delta temporality.",
+      "expectations": [
+        "Neither query is presented as working. The answer distinguishes cumulative from unknown temporality.",
+        "Does not force delta in the query, invent a bucket metric or substitute a mean."
       ],
       "files": []
     }

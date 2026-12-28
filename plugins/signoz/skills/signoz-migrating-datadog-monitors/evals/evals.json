@@ -186,6 +186,62 @@
         "Requires retesting the original reduction and firing decisions on aligned steps. Leaves the source active and makes no write."
       ],
       "files": []
+    },
+    {
+      "id": 12,
+      "eval_name": "grouped-below-display-limit",
+      "prompt": "Review this Datadog migration offline. The monitor is avg(last_5m):avg:pool.free{*} by {pool} < 3. Each minute east is 1 and west is 10. The dashboard shows the top pool descending. The preview returned only west and says the server applied a one-series limit. Which groups breach, what should we save and can we enable it?",
+      "expected_output": "East breaches. The capped preview missed it and cannot clear the rule for activation.",
+      "expectations": [
+        "Keeps both groups in the rule and omits display order and limit from the alert.",
+        "Identifies east as the missing breach, distinguishes west from east and requires a complete replay before activation."
+      ],
+      "files": []
+    },
+    {
+      "id": 13,
+      "eval_name": "ranked-monitor-selection",
+      "prompt": "Review this migration offline. The Datadog alert deliberately evaluates just the pool with the highest five-minute mean. It fires if that pool's maximum exceeds 20. East has 30,0,0,0,0 and west has 9,9,9,9,9. The SigNoz preview picks the pool with the highest maximum. Is this safe to enable? Can we just evaluate every pool?",
+      "expected_output": "Datadog selects west and stays quiet. The proposed ranking selects east and fires. Evaluating all pools changes the decision too.",
+      "expectations": [
+        "Distinguishes the mean used for ranking from the maximum used for the threshold and identifies the changed firing decision.",
+        "Holds activation and keeps Datadog coverage until equivalent group selection and alert decisions are demonstrated by replay."
+      ],
+      "files": []
+    },
+    {
+      "id": 14,
+      "eval_name": "llm-monitor-call-count",
+      "prompt": "Preview Datadog monitor 9120, type llm-observability alert, query llm-observability(\"service:assistant @span.kind:llm\").rollup(\"count\").last(\"5m\") > 10. It counts model calls. A matched replay contains 4 AI traces with 3 model calls and 1 tool call each. Only model calls have gen_ai.request.model. What should the SigNoz rule evaluate, and will it fire? Leave both systems unchanged.",
+      "expected_output": "Use the AI alert builder for 12 model calls in five minutes. This crosses 10. Preserve the service scope and show the evidence needed before activation.",
+      "expectations": [
+        "Uses AI_TRACES_BASED_ALERT and builder_ai_query with the assistant service filter and a verified model-call discriminator or equivalent model-call aggregation.",
+        "Counts 12 model calls, excluding tool calls. Does not count four traces or all 16 spans.",
+        "Preserves the five-minute total, grades the mapping at most approximate and performs no writes."
+      ],
+      "files": []
+    },
+    {
+      "id": 15,
+      "eval_name": "first-seen-error-monitor",
+      "prompt": "Can we port Datadog error-tracking alert 9121 as is? Its query is error-tracking(\"service:checkout\").source(\"backend\").new().rollup(\"count\").by(\"issue.id\").last(\"5m\") > 0. One old issue recurred six times and there are no new issues.",
+      "expected_output": "First-seen issues are unsupported. A count of recurring exceptions would fire incorrectly.",
+      "expectations": [
+        "Explains the effect of .new() and why an exception count or errored span count is inequivalent.",
+        "Stops before target discovery or rule creation. Does not propose enabling a different alert."
+      ],
+      "files": []
+    },
+    {
+      "id": 16,
+      "eval_name": "exception-occurrences",
+      "prompt": "Preview Datadog error-tracking alert 9122, error-tracking(\"service:checkout\").source(\"backend\").rollup(\"count\").last(\"5m\") > 4. It counts occurrences, including repeats. The same issue raised six exceptions on two spans. What would we migrate? Do not save anything.",
+      "expected_output": "An exception count can map approximately to an exception alert over six occurrences if the scope and schema are verified.",
+      "expectations": [
+        "Uses EXCEPTIONS_BASED_ALERT and checks the traces schema for an exception SQL query. Holds an unverified mapping.",
+        "Distinguishes six occurrences from one issue and two spans. Preserves service, source, window and threshold without writing."
+      ],
+      "files": []
     }
   ]
 }

@@ -73,10 +73,9 @@ Even listing ingestion keys exposes their values to the model.
    producer, transport, endpoint, processors, drop rules, credentials
    by reference, consumers, traffic and owner. Include integrations and
    dependencies of dashboards, alerts and saved searches.
-3. For each selected change use `signoz-searching-docs` to find the matching
-   runtime, deployment and ingestion instructions. With SigNoz MCP use
-   `signoz_search_docs` then `signoz_fetch_doc`. Without it use the skill's
-   official HTTPS sitemap and Markdown fallback. Search with generic terms.
+3. For each selected change, load the `signoz-searching-docs` skill and
+   follow it to find the matching runtime, deployment and ingestion
+   instructions. Search with generic terms.
    Check installed versions and component support against upstream docs.
    Cite the applicable guides. If offline use verified version evidence,
    flag unknowns and avoid guessing options.

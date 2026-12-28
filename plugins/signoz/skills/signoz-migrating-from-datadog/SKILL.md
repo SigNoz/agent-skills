@@ -84,9 +84,10 @@ or status update use the short reply in step 6.
 
 ## 2. Find the dependencies before changing collection
 
-1. Run discovery in `signoz-migrating-datadog-instrumentation` read-only.
-   If the repo is unavailable, use a supplied inventory. For a new export
-   path, check `signoz_get_org_overview` when available. Reconcile
+1. Load the `signoz-migrating-datadog-instrumentation` skill and follow
+   its discovery steps read-only. If the repo is unavailable, use a
+   supplied inventory. For a new export path, check
+   `signoz_get_org_overview` when available. Reconcile
    `data.ingestion.endpoint` and TLS with the approved destination.
    Resolve conflicts before sending data. Pass the finding to the pilot.
    Follow [Datadog discovery](references/discovery.md) for site-specific

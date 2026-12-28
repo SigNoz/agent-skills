@@ -35,16 +35,8 @@ final verification. Never create a second dashboard or forward suggested feedbac
   Use it for query translation. Use this skill for panels, layout and
   final panel validation.
 
-## When to use
-
-- Moving a Datadog dashboard, or a few of its widgets, to SigNoz.
-- Explaining what a Datadog widget becomes in SigNoz.
-
-Do NOT use when:
-
-- There is no Datadog source → `signoz-creating-dashboards`.
-- The task is one query → `signoz-translating-datadog-queries`.
-- The task is a monitor → `signoz-migrating-datadog-monitors`.
+For a dashboard without a Datadog source use `signoz-creating-dashboards`.
+For a single query use `signoz-translating-datadog-queries`.
 
 ## What must not be guessed
 
@@ -307,8 +299,9 @@ omission, record the owner's decision for that specific control and input.
 Never replace a missing selector with an unused variable or raw filter
 interpolation. A working default can hide a broken filter.
 
-Leave `blocked` widgets out by default. Only standalone users may opt into
-panels that show "No data" until telemetry arrives. A coordinated migration
+Report unvalidated panels and leave them and `blocked` widgets out by default.
+Only a standalone user may explicitly accept an unvalidated panel or one
+that shows "No data" until telemetry arrives. A coordinated migration
 requires fresh data for each included panel.
 
 For a preview-only request, show the preview and stop. Return outstanding
@@ -329,13 +322,11 @@ Offer a verified replacement or specify which queries to omit or broaden
 and get a decision first. A coordinated partial write needs approval for
 its exact omissions. Never publish an empty shell of notes or section headers.
 
-Send the complete dashboard once. Never use create calls as validation
-probes. Pass `spec` directly as a nested object, starting with
-`"spec": {"display":`. Never quote or stringify the dashboard body.
-Use `schemaVersion: "v6"` and put the title in `spec.display.name`. Check
-that each panel ID matches exactly one grid item and each grid item names
-an existing panel. Use `[]` / `{}` for empty collections. Omit the top-level
-`name`.
+Follow the create example in `signoz://dashboard/examples`. Pass `spec` as
+a nested object. Never quote or stringify the dashboard body. Check that
+each panel ID matches exactly one grid item and each grid item names an
+existing panel. Send the complete dashboard once. Never use create calls
+as validation probes.
 
 On a validation rejection, inspect the actual tool arguments. If the API
 received a string where it expected an object, check the outer `spec`
@@ -411,8 +402,6 @@ window), and adjusting the result (`signoz-modifying-dashboards`).
   reported, never silently skipped.
 - **Check filter decisions before every create.** Advance approval to
   migrate the dashboard does not authorize removing a selector.
-- **Check every panel.** Report unvalidated panels. Hold them in coordinated
-  migrations. In standalone runs save them only with explicit acceptance.
 - **No guessed names.** A panel built on an unconfirmed metric or key is a
   panel that shows "No data" and looks migrated.
 - **Do not improve the dashboard.** Migrate what is there. Suggestions go in
