@@ -7,6 +7,7 @@
 - Query patterns: resource filter, time filters, attributes, variables
 - Searching the String `body`: predicates that use the skip indexes, OR of
   several patterns, punctuation, checking index use
+- Filtering `attributes_string`: predicates that use the map skip indexes
 - Panel templates: timeseries, table, payload size
 - Checklist
 
@@ -193,6 +194,27 @@ block shows what the query scans. No `Skip` block, or kept equal to total, means
 that the predicate does not match the index expression or that the token is too
 common.
 
+## Filtering `attributes_string`
+
+Two skip indexes serve `attributes_string`: `attributes_string_idx_key` on
+`mapKeys(attributes_string)` (`tokenbf_v1(1024, 2, 0)`) and
+`attributes_string_idx_val` on `mapValues(attributes_string)`
+(`ngrambf_v1(4, 5000, 2, 0)`). Unlike `body`, both store raw keys and values, not
+lowercased text.
+
+- Prefer a promoted column (`attribute_string_<key>`) when one exists.
+- On unpromoted keys, filter directly with `attributes_string['key'] = 'value'`,
+  `attributes_string['key'] IN (...)`, or `attributes_string['key'] LIKE '%substr%'`
+  (with at least a 4-character substring for `ngrambf_v1(4, ...)`).
+- Use `mapContains(attributes_string, 'key')` for existence checks.
+- Avoid `match(...)`, `position(...)`, `positionCaseInsensitive(...)`, or
+  `lower(...)` as the sole predicate on `attributes_string['key']`. If you need
+  regex or case-insensitive matching, pair it with an index-eligible `AND`
+  predicate first (for example `attributes_string['route'] LIKE '%checkout%'`).
+- In an authorized ClickHouse CLI session, check the `Skip` blocks for
+  `attributes_string_idx_key` and `attributes_string_idx_val` under
+  `EXPLAIN indexes=1`.
+
 ## Panel templates
 
 ### Timeseries
@@ -257,6 +279,10 @@ Explorer filter `id=<log_id>` then opens each log.
 - [ ] The query reads the body column that the workspace fills.
 - [ ] Body searches use `lower(body)` with `LIKE` or `hasToken`, and an OR of
       patterns has a shared condition before it.
+- [ ] `attributes_string` filters avoid `match`, `position`,
+      `positionCaseInsensitive`, and `lower` as the sole predicate; use direct
+      `=`, `IN`, `LIKE` (4+ char substring), or `mapContains` so the map skip
+      indexes can prune.
 - [ ] Selected-field columns replace map access where they exist.
 - [ ] Every non-aggregated `SELECT` expression, including a computed one such as
       `JSONExtractString(body, 'kind')`, is in `GROUP BY`.

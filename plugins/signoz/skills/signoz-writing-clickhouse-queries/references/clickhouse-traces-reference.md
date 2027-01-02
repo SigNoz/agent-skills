@@ -5,6 +5,7 @@
 - Tables: spans, resource fingerprints, error events
 - Query patterns: resource filter, time filters, columns to prefer, attribute
   access, variables
+- Filtering `attributes_string`: predicates that use the map skip indexes
 - Panel templates: timeseries, table
 - Checklist
 
@@ -128,6 +129,28 @@ SigNoz fills `$start_datetime` and `$end_datetime` (DateTime) and
 `signoz_execute_builder_query`, and, in a session without the MCP server, for
 `POST /api/v5/query_range` with the `SIGNOZ-API-KEY` header.
 
+## Filtering `attributes_string`
+
+Two skip indexes serve `attributes_string`: `attributes_string_idx_key` on
+`mapKeys(attributes_string)` (`tokenbf_v1(1024, 2, 0)`) and
+`attributes_string_idx_val` on `mapValues(attributes_string)`
+(`ngrambf_v1(4, 5000, 2, 0)`). Both store raw keys and values, not lowercased
+text.
+
+- Prefer pre-extracted columns (`http_method`, `http_url`, `db_name`) or promoted
+  columns (`attribute_string_<key>`) first.
+- On unpromoted keys, filter directly with `attributes_string['key'] = 'value'`,
+  `attributes_string['key'] IN (...)`, or `attributes_string['key'] LIKE '%substr%'`
+  (with at least a 4-character substring for `ngrambf_v1(4, ...)`).
+- Use `mapContains(attributes_string, 'key')` for existence checks.
+- Avoid `match(...)`, `position(...)`, `positionCaseInsensitive(...)`, or
+  `lower(...)` as the sole predicate on `attributes_string['key']`. If you need
+  regex or case-insensitive matching, pair it with an index-eligible `AND`
+  predicate first (for example `attributes_string['route'] LIKE '%checkout%'`).
+- In an authorized ClickHouse CLI session, check the `Skip` blocks for
+  `attributes_string_idx_key` and `attributes_string_idx_val` under
+  `EXPLAIN indexes=1`.
+
 ## Panel templates
 
 ### Timeseries
@@ -181,6 +204,10 @@ SETTINGS log_comment = 'signoz-writing-clickhouse-queries skill | YYYY-MM-DD'
 - [ ] Every table that has them filters on its time and bucket columns, with `- 1800`
       on the start, including each side of a join.
 - [ ] Pre-extracted and indexed columns replace map access where they exist.
+- [ ] `attributes_string` filters avoid `match`, `position`,
+      `positionCaseInsensitive`, and `lower` as the sole predicate; use direct
+      `=`, `IN`, `LIKE` (4+ char substring), or `mapContains` so the map skip
+      indexes can prune.
 - [ ] Every non-aggregated `SELECT` expression, including a computed one, is in
       `GROUP BY`.
 - [ ] Every table name has the `distributed_` prefix.
